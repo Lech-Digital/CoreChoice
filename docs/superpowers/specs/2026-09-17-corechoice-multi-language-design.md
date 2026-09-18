@@ -181,16 +181,27 @@ summaries are lossy. Therefore, at implementation time, each language's source i
 by reading the IPIP page directly, and the verified URL plus translator attribution is
 recorded in a comment beside that language's items.
 
-Best evidence at design time, to be confirmed:
+**VERIFIED 2026-09-19** by reading `https://ipip.ori.org/newItemTranslations.htm` and each
+linked page directly, as this section requires. The design-time table was wrong about Polish.
 
-| Language | Official 50-item translation |
-|---|---|
-| German | Yes — `German50-itemBigFiveFactorMarkers.htm` (Angleitner, Hempel, Langert, Spinath) |
-| Spanish | Yes — `SpanishBig-FiveFactorMarkers.htm` |
-| French | Yes — `French50-itemBigFiveFactorMarkers&Conservatism.htm`, **Canadian French** |
-| Polish | Yes — Pachalska, University of Gdańsk |
-| Italian | Unconfirmed; IPIP's Italian entries may cover NEO instruments only |
-| Dutch | **No** — Dutch entries cover Mini-IPIP and IPIP-NEO-120, not the 50-item markers |
+| Language | Official 50-item Big-Five **markers** | Source |
+|---|---|---|
+| German | **Yes** | `German50-itemBigFiveFactorMarkers.htm` |
+| Spanish | **Yes** | `SpanishBig-FiveFactorMarkers.htm` |
+| French | **Yes** (Canadian French) | `French50-itemBigFiveFactorMarkers&Conservatism.htm` |
+| Polish | **No** | Only `PolishMini-IPIP.htm` — the 20-item Donnellan et al. mini-IPIP, provided by Paweł Atroszko. Not Pachalska, and not the 50-item markers. |
+| Italian | **No** | Only `ItalianIPIP-NEO5domains.html` (Vianello), `ItalianIPIP-NEO-120.htm`, `Italian=IPIP-MPQ.html` |
+| Dutch | **No** | Only `DutchMini-IPIP.htm`, `DutchIPIP-NEO-120.htm` |
+
+**The Italian entry is a trap and must not be adopted by mistake.** `ItalianIPIP-NEO5domains.html`
+is titled "IPIP Representation of the 5 NEO-PI-R Broad Domains" and *does* contain 50 items, so any
+summary scanning for "Italian" and "50 items" reports a match. It is a different instrument from the
+lexical Big-Five factor markers: different items, different provenance, and the reverse-keying this
+app pins by item number does not transfer. Using it would leave the scoring intact and the thing
+being measured silently changed — the exact failure this section exists to prevent.
+
+So **three** of the six need CoreChoice's own translation and therefore carry the
+*View original in English* affordance: Polish, Italian and Dutch.
 
 **Structure.** `IpipItemBank` keeps what it owns today — id, trait, reverse-keyed flag — and
 gains per-language text tables plus a provenance flag:
