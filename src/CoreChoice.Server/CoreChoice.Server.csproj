@@ -16,5 +16,9 @@
   <ItemGroup>
     <ProjectReference Include="..\CoreChoice.Core\CoreChoice.Core.csproj" />
     <InternalsVisibleTo Include="CoreChoice.Server.Tests" />
+    <!-- The eval suite seeds and reads PromptTemplate rows directly to assemble a real prompt
+         against the real model; it is a test project like CoreChoice.Server.Tests, just one that
+         is never part of the normal `dotnet test` run (see tests/CoreChoice.Evals/README.md). -->
+    <InternalsVisibleTo Include="CoreChoice.Evals" />
   </ItemGroup>
 </Project>
