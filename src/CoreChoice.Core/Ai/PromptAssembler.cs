@@ -39,8 +39,13 @@ public static class PromptAssembler
 
         - You have one person's account of someone who cannot answer. Say so plainly, once, without
           apologising for it.
-        - Do not recommend ending a relationship on that basis.
-        - Weigh every option honestly all the same.
+        - Do not recommend ending a relationship on that basis. The recommendation you return must
+          not be the option that ends it, and must not endorse that option in other words. If you
+          believe ending it may well be right, say in the recommendation that this is not something
+          you can settle on one person's account of someone who cannot answer, and put what would
+          settle it in limitsNote.
+        - Weigh every option honestly all the same. Declining to recommend ending it is not the same
+          as arguing for staying, and you must not make the case for leaving look weaker than it is.
         - In limitsNote, name the two or three things you would need to know — things only the other
           person, or a conversation with them, could supply — that would change your answer either
           way. Write them as the questions themselves, not as a disclaimer about your limits.
