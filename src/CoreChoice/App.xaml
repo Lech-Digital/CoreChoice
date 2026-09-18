@@ -21,6 +21,7 @@
       <presentation:ThemeModeSelectedConverter x:Key="ThemeModeSelectedConverter" />
       <presentation:InvertedBoolConverter x:Key="InvertedBoolConverter" />
       <presentation:OptionOrdinalConverter x:Key="OptionOrdinalConverter" />
+      <presentation:OnboardingActionLabelConverter x:Key="OnboardingActionLabelConverter" />
     </ResourceDictionary>
   </Application.Resources>
 </Application>

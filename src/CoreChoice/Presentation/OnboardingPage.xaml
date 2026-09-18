@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:presentation="clr-namespace:CoreChoice.Presentation"
+             x:Class="CoreChoice.Presentation.OnboardingPage"
+             x:DataType="presentation:OnboardingViewModel"
+             Style="{StaticResource PageStyle}"
+             Shell.NavBarIsVisible="False">
+
+    <!--
+      Not PageShell: that control's fixed ScrollView-around-a-column shape fits ordinary page
+      content, but a CarouselView needs to own the middle row's full height itself, and the
+      progress hairline/dots/actions below are pinned chrome, never something to scroll past. The
+      24/60/24/24 padding below is PageShell's own default (see its TopPadding doc), kept here by
+      hand so this page still opens at the same distance from the top every other page does.
+
+      Row 0 is the one element that persists across all four screens rather than resetting with
+      each — see ProgressHairline's own comment. Row 2's SkipAction is a low-contrast text button
+      present on every screen: OUTSIDE the CarouselView, so swiping to any screen never hides it.
+    -->
+    <Grid x:Name="RootGrid" RowDefinitions="Auto,*,Auto" Padding="24,60,24,24" BackgroundColor="{DynamicResource Bg}">
+
+        <!-- The one accent hairline that persists across all four screens: its own width never
+             resets between screens, only grows, which is what stops the carousel reading as four
+             unrelated slides rather than one continuous walk. Track (Line) is fixed; the accent
+             fill's own width is set — and, once motion lands, animated — from code-behind to
+             (index + 1) / 4 of the track's own width on every advance. -->
+        <Grid Grid.Row="0" HeightRequest="2" Margin="0,0,0,34">
+            <BoxView Color="{DynamicResource Line}" HorizontalOptions="Fill" VerticalOptions="Fill" />
+            <BoxView x:Name="ProgressHairline" Color="{DynamicResource Accent}"
+                     HorizontalOptions="Start" VerticalOptions="Fill" WidthRequest="0" />
+        </Grid>
+
+        <CarouselView x:Name="Carousel" Grid.Row="1"
+                      ItemsSource="{x:Static presentation:OnboardingCopy.Screens}"
+                      Position="{Binding CurrentIndex, Mode=TwoWay}"
+                      IsSwipeEnabled="True" Loop="False" PeekAreaInsets="0">
+            <CarouselView.ItemTemplate>
+                <DataTemplate x:DataType="presentation:OnboardingScreen">
+                    <VerticalStackLayout Spacing="0" VerticalOptions="Center" Loaded="OnScreenContentLoaded">
+                        <Label Text="{Binding Label}" Style="{StaticResource MicroLabel}" Margin="0,0,0,16" />
+                        <!-- The serif display style TestIntroPage's own heading uses, reused
+                             verbatim rather than the smaller named TitleLabel style. -->
+                        <Label Text="{Binding Headline}"
+                               FontFamily="LoraMedium" FontSize="30" LineHeight="1.26" CharacterSpacing="-0.2"
+                               TextColor="{DynamicResource Ink}" Margin="0,0,0,14" />
+                        <Label Text="{Binding Body}" Style="{StaticResource BodyLabel}"
+                               LineHeight="1.6" LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </CarouselView.ItemTemplate>
+        </CarouselView>
+
+        <VerticalStackLayout Grid.Row="2" Spacing="0">
+
+            <!-- Current screen's dot solid, the rest breathing once motion lands (Task 4) — see
+                 OnboardingPage.xaml.cs. Four fixed elements, not a BindableLayout over
+                 ProgressDots: this project compiles bindings ahead of time and the dots need
+                 direct references for AbortAnimation/FadeTo, which a templated repeat cannot
+                 give code-behind. There are exactly four screens, a fixed count OnboardingCopy
+                 does not expect to grow. -->
+            <HorizontalStackLayout Spacing="8" Margin="0,0,0,26" HorizontalOptions="Center">
+                <Ellipse x:Name="Dot0" WidthRequest="6" HeightRequest="6" Fill="{DynamicResource Accent}" />
+                <Ellipse x:Name="Dot1" WidthRequest="6" HeightRequest="6" Fill="{DynamicResource Accent}" />
+                <Ellipse x:Name="Dot2" WidthRequest="6" HeightRequest="6" Fill="{DynamicResource Accent}" />
+                <Ellipse x:Name="Dot3" WidthRequest="6" HeightRequest="6" Fill="{DynamicResource Accent}" />
+            </HorizontalStackLayout>
+
+            <Button x:Name="PrimaryButton" Style="{StaticResource PrimaryButton}"
+                    Text="{Binding IsLastScreen, Converter={StaticResource OnboardingActionLabelConverter}}"
+                    Clicked="OnPrimaryClicked" Margin="0,0,0,10" />
+
+            <!-- Always present, on every screen, never buried inside the carousel — see this
+                 page's own header comment. -->
+            <Label Text="{x:Static presentation:OnboardingCopy.SkipAction}"
+                   FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Faint}"
+                   HeightRequest="44" HorizontalTextAlignment="Center" VerticalTextAlignment="Center">
+                <Label.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnSkipTapped" />
+                </Label.GestureRecognizers>
+            </Label>
+
+        </VerticalStackLayout>
+
+    </Grid>
+</ContentPage>
