@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using CoreChoice.Application;
+using CoreChoice.Domain;
 using Microsoft.Extensions.Logging;
 
 namespace CoreChoice.Ai;
@@ -140,5 +141,26 @@ internal static class GeminiTransport
             throw new MalformedAdvisorResponseException("empty candidate text");
 
         return text;
+    }
+
+    /// <summary>
+    /// Reads Gemini's <c>usageMetadata</c> block, shared by both callers so a framing call's cost
+    /// can be recorded exactly the same way an analysis call's already was. Missing or malformed
+    /// fields read as zero rather than throwing — a lost token count is not a reason to fail a
+    /// response that otherwise parsed.
+    /// </summary>
+    public static TokenUsage ReadUsage(JsonElement root)
+    {
+        if (!root.TryGetProperty("usageMetadata", out var usage))
+            return TokenUsage.Empty;
+
+        static int Read(JsonElement e, string name) =>
+            e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n)
+                ? n : 0;
+
+        return new TokenUsage(
+            Read(usage, "promptTokenCount"),
+            Read(usage, "candidatesTokenCount"),
+            Read(usage, "totalTokenCount"));
     }
 }

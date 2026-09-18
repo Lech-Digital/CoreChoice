@@ -45,7 +45,7 @@ public sealed class GeminiClient(
     {
         using var doc = GeminiTransport.ParseEnvelope(responseJson);
 
-        var usage = ReadUsage(doc.RootElement);
+        var usage = GeminiTransport.ReadUsage(doc.RootElement);
 
         var text = GeminiTransport.ExtractCandidateText(doc.RootElement);
 
@@ -91,21 +91,6 @@ public sealed class GeminiClient(
 
     private static IReadOnlyList<string> Clean(string[]? values) =>
         (values ?? []).Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v.Trim()).ToList();
-
-    private static TokenUsage ReadUsage(JsonElement root)
-    {
-        if (!root.TryGetProperty("usageMetadata", out var usage))
-            return TokenUsage.Empty;
-
-        static int Read(JsonElement e, string name) =>
-            e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n)
-                ? n : 0;
-
-        return new TokenUsage(
-            Read(usage, "promptTokenCount"),
-            Read(usage, "candidatesTokenCount"),
-            Read(usage, "totalTokenCount"));
-    }
 
     private sealed class Payload
     {

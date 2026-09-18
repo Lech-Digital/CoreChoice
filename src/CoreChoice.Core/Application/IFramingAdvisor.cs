@@ -1,14 +1,19 @@
+using CoreChoice.Domain;
+
 namespace CoreChoice.Application;
 
 /// <summary>
 /// What the framing step made of a free-text description: the options it thinks the person is
-/// weighing, and what it noticed about the situation.
+/// weighing, what it noticed about the situation, and what the call cost in tokens — carried back
+/// the same way an analysis carries its own <see cref="TokenUsage"/>, so the framing endpoint can
+/// record cost accounting without ever recording the description.
 /// </summary>
 public sealed record FramedDilemma(
     IReadOnlyList<string> Options,
     bool Interpersonal,
     bool ContextThin,
-    string? ContextPrompt);
+    string? ContextPrompt,
+    TokenUsage Usage);
 
 /// <summary>
 /// Drafts the options a person is weighing from the way they described their situation.

@@ -88,6 +88,8 @@ public sealed class GeminiFramingAdvisor(
     {
         using var doc = GeminiTransport.ParseEnvelope(responseJson);
 
+        var usage = GeminiTransport.ReadUsage(doc.RootElement);
+
         var text = GeminiTransport.ExtractCandidateText(doc.RootElement);
 
         Payload? payload;
@@ -108,10 +110,30 @@ public sealed class GeminiFramingAdvisor(
                 $"{Dilemma.MinOptions}-{Dilemma.MaxOptions}");
 
         return new FramedDilemma(
-            payload.Options.Select(o => o.Trim()).ToList(),
+            payload.Options.Select(RequireOption).ToList(),
             payload.Interpersonal,
             payload.ContextThin,
-            string.IsNullOrWhiteSpace(payload.ContextPrompt) ? null : payload.ContextPrompt.Trim());
+            string.IsNullOrWhiteSpace(payload.ContextPrompt) ? null : payload.ContextPrompt.Trim(),
+            usage);
+    }
+
+    /// <summary>
+    /// Same validation <see cref="Dilemma.Create"/> already applies to a person-typed option,
+    /// applied here to a model-drafted one: blank and over-length are both rejected, and a null
+    /// array element (valid JSON — <c>["a", null]</c> deserializes into a list with a null entry)
+    /// is caught here rather than throwing a NullReferenceException three lines later. Both read as
+    /// the same failure the count check above already raises: an advisor response that does not fit
+    /// what the rest of the system can accept is malformed, not a 500.
+    /// </summary>
+    private static string RequireOption(string? option)
+    {
+        var trimmed = option?.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+            throw new MalformedAdvisorResponseException("framing returned a blank option");
+        if (trimmed.Length > Dilemma.MaxOptionLength)
+            throw new MalformedAdvisorResponseException(
+                $"framing returned an option over {Dilemma.MaxOptionLength} characters");
+        return trimmed;
     }
 
     private sealed class Payload

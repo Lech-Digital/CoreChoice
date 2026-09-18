@@ -41,5 +41,6 @@ public sealed class FakeFramingAdvisor : IFramingAdvisor
             Options: ["Option A", "Option B"],
             Interpersonal: false,
             ContextThin: false,
-            ContextPrompt: null));
+            ContextPrompt: null,
+            Usage: TokenUsage.Empty));
 }
