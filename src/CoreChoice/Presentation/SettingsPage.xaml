@@ -214,6 +214,28 @@
 
                 </VerticalStackLayout>
 
+                <!-- ===== The test ===== -->
+                <!-- The one way back into onboarding once it has already been seen — see this
+                     page's own OnAppearing, which loads OnboardingEntryLabel fresh every time this
+                     screen is opened, and OnOnboardingEntryTapped, which pushes OnboardingPage
+                     MODALLY over AppShell rather than swapping the root page back: dismissing it
+                     must always return here, never strand anyone outside the tab bar. -->
+                <Label Text="The test" Style="{StaticResource SectionHeading}" Margin="0,34,0,14" />
+
+                <Grid MinimumHeightRequest="44">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnOnboardingEntryTapped" />
+                    </Grid.GestureRecognizers>
+                    <Border Style="{StaticResource CardBorder}" />
+                    <Grid Padding="15,14" ColumnDefinitions="*,Auto">
+                        <Label Grid.Column="0" Text="{Binding OnboardingEntryLabel}"
+                               FontFamily="DMSansMedium" FontSize="15" TextColor="{DynamicResource Ink}"
+                               VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="&#8250;" FontFamily="DMSans" FontSize="18"
+                               TextColor="{DynamicResource Faint}" VerticalOptions="Center" />
+                    </Grid>
+                </Grid>
+
             </VerticalStackLayout>
         </controls:PageShell.MainContent>
 

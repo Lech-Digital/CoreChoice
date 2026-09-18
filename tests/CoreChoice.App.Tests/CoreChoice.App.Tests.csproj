@@ -89,5 +89,9 @@
     <!-- Framing batch 1: the Ask flow's describe-then-confirm copy, MAUI-free by design like
          OnboardingCopy.cs and WaitingLineComposer.cs above. -->
     <Compile Include="..\..\src\CoreChoice\Presentation\AskCopy.cs" Link="Presentation\AskCopy.cs" />
+    <!-- Onboarding batch 2: the shared "Take the test / Resume · N of Total / Retake the test"
+         label, MAUI-free by design, read by both SettingsViewModel above and DilemmaViewModel
+         below. -->
+    <Compile Include="..\..\src\CoreChoice\Presentation\TestProgressLabel.cs" Link="Linked\TestProgressLabel.cs" />
   </ItemGroup>
 </Project>

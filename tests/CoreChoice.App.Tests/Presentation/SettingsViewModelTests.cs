@@ -1,3 +1,5 @@
+using CoreChoice.Application;
+using CoreChoice.Domain;
 using CoreChoice.Presentation;
 using CoreChoice.Services;
 using FluentAssertions;
@@ -7,6 +9,15 @@ namespace CoreChoice.App.Tests.Presentation;
 
 public class SettingsViewModelTests
 {
+    private static SettingsViewModel BuildVm(IThemeStore? store = null, IProfileRepository? repository = null)
+    {
+        store ??= Substitute.For<IThemeStore>();
+        if (store.Current == default)
+            store.Current.Returns(AppearanceChoice.Default);
+
+        return new SettingsViewModel(store, repository ?? new FakeProfileRepository());
+    }
+
     [Fact]
     public void Constructor_WhenTheStoreAlreadyHoldsAChoice_ShouldExposeItAsSelected()
     {
@@ -15,7 +26,7 @@ public class SettingsViewModelTests
         store.Current.Returns(new AppearanceChoice(Palette.Still, ThemeMode.Light));
 
         // Act
-        var vm = new SettingsViewModel(store);
+        var vm = BuildVm(store);
 
         // Assert
         vm.SelectedPalette.Should().Be(Palette.Still);
@@ -28,7 +39,7 @@ public class SettingsViewModelTests
         // Arrange
         var store = Substitute.For<IThemeStore>();
         store.Current.Returns(new AppearanceChoice(Palette.Considered, ThemeMode.Dark));
-        var vm = new SettingsViewModel(store);
+        var vm = BuildVm(store);
 
         // Act
         vm.Select(Palette.Composed);
@@ -44,7 +55,7 @@ public class SettingsViewModelTests
         // Arrange
         var store = Substitute.For<IThemeStore>();
         store.Current.Returns(new AppearanceChoice(Palette.Considered, ThemeMode.Dark));
-        var vm = new SettingsViewModel(store);
+        var vm = BuildVm(store);
 
         // Act
         vm.Select(ThemeMode.System);
@@ -60,7 +71,7 @@ public class SettingsViewModelTests
         // Arrange — choosing a mode must not silently discard an earlier palette choice.
         var store = Substitute.For<IThemeStore>();
         store.Current.Returns(new AppearanceChoice(Palette.Considered, ThemeMode.Dark));
-        var vm = new SettingsViewModel(store);
+        var vm = BuildVm(store);
         vm.Select(Palette.Still);
 
         // Act
@@ -78,7 +89,7 @@ public class SettingsViewModelTests
         store.Current.Returns(AppearanceChoice.Default);
 
         // Act
-        var vm = new SettingsViewModel(store);
+        var vm = BuildVm(store);
 
         // Assert
         vm.Palettes.Select(p => p.Value).Should().BeEquivalentTo(
@@ -98,9 +109,57 @@ public class SettingsViewModelTests
         store.Current.Returns(AppearanceChoice.Default);
 
         // Act
-        var vm = new SettingsViewModel(store);
+        var vm = BuildVm(store);
 
         // Assert
         vm.Palettes.Single(p => p.Value == palette).Description.Should().Be(expectedDescription);
+    }
+
+    // ===== The onboarding/test entry, reflecting real progress =====
+
+    [Fact]
+    public async Task LoadAsync_OnAFreshInstall_ShouldLabelTheEntryTakeTheTest()
+    {
+        // Arrange
+        var vm = BuildVm(repository: new FakeProfileRepository());
+
+        // Act
+        await vm.LoadAsync();
+
+        // Assert
+        vm.OnboardingEntryLabel.Should().Be("Take the test");
+    }
+
+    [Fact]
+    public async Task LoadAsync_WithSomeButNotAllItemsAnswered_ShouldLabelTheEntryResumeWithProgress()
+    {
+        // Arrange
+        var repository = new FakeProfileRepository();
+        repository.SeedAnswers(Enumerable.Range(1, 12).Select(n => new KeyValuePair<int, int>(n, 3)));
+        var vm = BuildVm(repository: repository);
+
+        // Act
+        await vm.LoadAsync();
+
+        // Assert
+        vm.OnboardingEntryLabel.Should().Be($"Resume · 12 of {IpipItemBank.ItemCount}");
+    }
+
+    [Fact]
+    public async Task LoadAsync_WhenAProfileAlreadyExists_ShouldLabelTheEntryRetake()
+    {
+        // Arrange — a finished test with a profile already scored from it.
+        var repository = new FakeProfileRepository();
+        repository.SeedAnswers(IpipItemBank.Items.Select(i => new KeyValuePair<int, int>(i.Number, 3)));
+        await repository.SaveProfileAsync(new OceanProfile(
+            TraitScore.From(50), TraitScore.From(50), TraitScore.From(50),
+            TraitScore.From(50), TraitScore.From(50)));
+        var vm = BuildVm(repository: repository);
+
+        // Act
+        await vm.LoadAsync();
+
+        // Assert
+        vm.OnboardingEntryLabel.Should().Be("Retake the test");
     }
 }

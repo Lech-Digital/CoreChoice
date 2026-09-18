@@ -1,4 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CoreChoice.Application;
+using CoreChoice.Domain;
 using CoreChoice.Services;
 
 namespace CoreChoice.Presentation;
@@ -22,6 +24,7 @@ public sealed record PaletteOption(Palette Value, string Name, string Descriptio
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly IThemeStore _themeStore;
+    private readonly IProfileRepository _repository;
 
     /// <summary>The three palettes offered today, in display order. Copy is approved verbatim;
     /// the hex pair is each palette's own dark-form ground and accent, used only to paint its
@@ -47,12 +50,21 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private ThemeMode selectedMode;
 
+    /// <summary>The label for the row that opens onboarding back up — "Take the test" with
+    /// nothing answered, "Resume · N of Total" partway through, "Retake the test" once a profile
+    /// has been scored. Set from <see cref="OnboardingCopy.StartTestAction"/> until
+    /// <see cref="LoadAsync"/> resolves the real state, so the row never flashes a wrong label
+    /// even for the instant before that finishes.</summary>
+    [ObservableProperty]
+    private string onboardingEntryLabel = OnboardingCopy.StartTestAction;
+
     /// <summary>Reads whatever <paramref name="themeStore"/> already holds, so the screen opens
     /// with the correct row and mode already marked — never a blank or default-looking picker for
     /// someone who chose something else last time.</summary>
-    public SettingsViewModel(IThemeStore themeStore)
+    public SettingsViewModel(IThemeStore themeStore, IProfileRepository repository)
     {
         _themeStore = themeStore;
+        _repository = repository;
         selectedPalette = themeStore.Current.Palette;
         selectedMode = themeStore.Current.Mode;
     }
@@ -71,5 +83,18 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         SelectedMode = mode;
         _themeStore.Set(new AppearanceChoice(SelectedPalette, mode));
+    }
+
+    /// <summary>
+    /// Loads the test's real progress and recomputes <see cref="OnboardingEntryLabel"/> from it —
+    /// the same three numbers <see cref="TestIntroViewModel.LoadAsync"/> already reads, via the
+    /// shared <see cref="TestProgressLabel"/> composer rather than a second copy of that decision.
+    /// Called once, from the page's own <c>OnAppearing</c>.
+    /// </summary>
+    public async Task LoadAsync(CancellationToken ct = default)
+    {
+        var answers = await _repository.LoadAnswersAsync(ct);
+        var profile = await _repository.LoadProfileAsync(ct);
+        OnboardingEntryLabel = TestProgressLabel.For(answers.Responses.Count, IpipItemBank.ItemCount, profile.IsPresent);
     }
 }

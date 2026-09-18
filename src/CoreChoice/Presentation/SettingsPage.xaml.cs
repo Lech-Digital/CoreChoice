@@ -11,12 +11,45 @@ namespace CoreChoice.Presentation;
 public partial class SettingsPage : ContentPage
 {
     private readonly SettingsViewModel _viewModel;
+    private readonly Func<OnboardingPage> _onboardingPageFactory;
 
-    public SettingsPage(SettingsViewModel viewModel)
+    public SettingsPage(SettingsViewModel viewModel, Func<OnboardingPage> onboardingPageFactory)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _onboardingPageFactory = onboardingPageFactory;
         BindingContext = viewModel;
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        await _viewModel.LoadAsync();
+    }
+
+    /// <summary>
+    /// Re-entry into onboarding: a fresh <see cref="OnboardingPage"/> (a new instance every tap,
+    /// so it always starts at screen one) pushed MODALLY over the already-running
+    /// <c>AppShell</c> rather than a root-page swap back to <c>OnboardingShell</c> — a root swap
+    /// could strand someone outside the tab bar if anything went wrong getting back to
+    /// <c>AppShell</c>. Popping the modal on <see cref="OnboardingPage.Completed"/> always returns
+    /// here, to the tab this was opened from, and never touches
+    /// <c>IOnboardingStore.HasSeenOnboarding</c> itself — <see cref="OnboardingViewModel.Skip"/>/
+    /// <see cref="OnboardingViewModel.Finish"/> already did, and this page has no reason to.
+    /// </summary>
+    private async void OnOnboardingEntryTapped(object? sender, EventArgs e)
+    {
+        var page = _onboardingPageFactory();
+        page.Completed += OnOnboardingPageCompleted;
+        await Navigation.PushModalAsync(page);
+    }
+
+    private async void OnOnboardingPageCompleted(object? sender, EventArgs e)
+    {
+        if (sender is OnboardingPage page)
+            page.Completed -= OnOnboardingPageCompleted;
+
+        await Navigation.PopModalAsync();
     }
 
     private void OnDarkTapped(object? sender, EventArgs e) => _viewModel.Select(ThemeMode.Dark);

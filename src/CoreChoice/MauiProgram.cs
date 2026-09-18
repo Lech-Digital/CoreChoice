@@ -118,6 +118,20 @@ public static class MauiProgram
         builder.Services.AddTransient<SettingsViewModel>();
         builder.Services.AddTransient<SettingsPage>();
 
+        // Onboarding: the four-screen carousel shown on first launch, and re-entered modally from
+        // SettingsPage. PreferencesOnboardingStore touches Preferences, so — like ThemeService —
+        // it is registered only behind its MAUI-free interface, never as its own concrete type.
+        builder.Services.AddSingleton<IOnboardingStore, PreferencesOnboardingStore>();
+        builder.Services.AddSingleton<IReducedMotionPreference, AndroidReducedMotionPreference>();
+        builder.Services.AddTransient<OnboardingViewModel>();
+        builder.Services.AddTransient<OnboardingPage>();
+        builder.Services.AddTransient<OnboardingShell>();
+        // SettingsPage needs a FRESH OnboardingPage on every re-entry (so it always starts back at
+        // screen one), not the single instance AddTransient<OnboardingPage> above would resolve
+        // once and then hold onto for SettingsPage's own lifetime — hence a factory delegate
+        // rather than a direct constructor dependency on OnboardingPage itself.
+        builder.Services.AddTransient<Func<OnboardingPage>>(sp => () => sp.GetRequiredService<OnboardingPage>());
+
 #if DEBUG
         builder.Logging.AddDebug();
 #endif
