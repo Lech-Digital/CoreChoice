@@ -78,6 +78,19 @@ assemblies are packaged as `lib/<abi>/lib_*.dll.so`, not under `assets/`:
 
 ```sh
 unzip -l <apk> | grep -c 'lib_CoreChoice.dll.so'   # must be >= 1
+
+**That check is for a Debug APK only.** A Release build is AOT-compiled and packages the same
+code under different names — `lib/<abi>/libassemblies.<abi>.blob.so` for the assemblies plus
+`lib/<abi>/libaot-CoreChoice.dll.so` and `libaot-CoreChoice.Core.dll.so` for the AOT images.
+Grepping a Release APK for the Debug pattern returns 0 and looks exactly like a broken build:
+
+```sh
+unzip -l <release-apk> | grep -cE 'libaot-CoreChoice\.dll\.so|libassemblies'   # must be >= 1
+```
+
+`jarsigner -verify` on either artifact prints `jar verified.` followed by a PKIX warning about
+an invalid certificate chain. That warning is expected and not a problem: the upload key is
+self-signed, so there is no CA chain to build. Google Play re-signs with the app signing key.
 ```
 
 **2. `ProcessMauiFonts` can go stale and silently ship no fonts.** If the build log says
