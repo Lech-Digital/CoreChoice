@@ -77,7 +77,11 @@
     <Compile Include="..\..\src\CoreChoice\Presentation\AnswersViewModel.cs" Link="Linked\AnswersViewModel.cs" />
     <Compile Include="..\..\src\CoreChoice\Presentation\AnswerDetailViewModel.cs" Link="Linked\AnswerDetailViewModel.cs" />
     <!-- Onboarding batch 1: the copy composer and the view model/store abstraction behind the
-         onboarding shell, both MAUI-free by design like everything else linked above. -->
+         onboarding shell, both MAUI-free by design like everything else linked above.
+         PreferencesOnboardingStore.cs touches Preferences and stays unlinked, same as
+         ThemeService.cs. -->
     <Compile Include="..\..\src\CoreChoice\Presentation\OnboardingCopy.cs" Link="Presentation\OnboardingCopy.cs" />
+    <Compile Include="..\..\src\CoreChoice\Services\IOnboardingStore.cs" Link="Linked\IOnboardingStore.cs" />
+    <Compile Include="..\..\src\CoreChoice\Presentation\OnboardingViewModel.cs" Link="Linked\OnboardingViewModel.cs" />
   </ItemGroup>
 </Project>
