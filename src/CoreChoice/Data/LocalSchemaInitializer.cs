@@ -31,6 +31,50 @@ internal static class LocalSchemaInitializer
         AddColumnIfMissing(db, "DilemmaOptionsJson", "TEXT NOT NULL DEFAULT '[]'");
         AddColumnIfMissing(db, "LimitsNote", "TEXT NOT NULL DEFAULT ''");
         AddColumnIfMissing(db, "Interpersonal", "INTEGER NOT NULL DEFAULT 0");
+
+        // The Framings table is new, not a column on an existing table: EnsureCreated above will
+        // create it for a brand-new database from the current model, but does nothing for a
+        // database that already exists (it already found a Decisions table and considers the
+        // schema "done"). Without this, a device that installed CoreChoice before framing existed
+        // would throw "no such table: Framings" the first time it tried to save one.
+        CreateTableIfMissing(db, "Framings", """
+            CREATE TABLE "Framings" (
+                "FramingId" TEXT NOT NULL CONSTRAINT "PK_Framings" PRIMARY KEY,
+                "Description" TEXT NOT NULL,
+                "OptionsJson" TEXT NOT NULL,
+                "Interpersonal" INTEGER NOT NULL,
+                "ContextPrompt" TEXT NULL,
+                "Redeemed" INTEGER NOT NULL,
+                "SavedAt" INTEGER NOT NULL
+            );
+            """);
+    }
+
+    private static void CreateTableIfMissing(LocalDbContext db, string table, string createTableSql)
+    {
+        var connection = db.Database.GetDbConnection();
+        var wasClosed = connection.State != ConnectionState.Open;
+        if (wasClosed) connection.Open();
+        try
+        {
+            using var check = connection.CreateCommand();
+            check.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = @table";
+            var parameter = check.CreateParameter();
+            parameter.ParameterName = "@table";
+            parameter.Value = table;
+            check.Parameters.Add(parameter);
+
+            var exists = Convert.ToInt64(check.ExecuteScalar()) > 0;
+            if (exists) return;
+
+            using var create = connection.CreateCommand();
+            create.CommandText = createTableSql;
+            create.ExecuteNonQuery();
+        }
+        finally
+        {
+            if (wasClosed) connection.Close();
+        }
     }
 
     private static void AddColumnIfMissing(LocalDbContext db, string column, string definition)

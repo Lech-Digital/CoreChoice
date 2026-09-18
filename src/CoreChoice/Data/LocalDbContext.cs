@@ -90,6 +90,29 @@ internal sealed class DecisionRow
 }
 
 /// <summary>
+/// A framing drafted by <c>POST /api/dilemma/frame</c> and kept on the device, never on the
+/// server. <see cref="Options"/> is held as JSON exactly the way <see cref="DecisionRow.OptionsJson"/>
+/// already is: read and written whole, never queried across.
+/// </summary>
+internal sealed class FramingRow
+{
+    public Guid FramingId { get; set; }
+
+    public string Description { get; set; } = string.Empty;
+
+    /// <summary>The drafted options (two or three), as a JSON array.</summary>
+    public string OptionsJson { get; set; } = "[]";
+
+    public bool Interpersonal { get; set; }
+
+    public string? ContextPrompt { get; set; }
+
+    public bool Redeemed { get; set; }
+
+    public DateTimeOffset SavedAt { get; set; }
+}
+
+/// <summary>
 /// On-device storage for the personality test. No MAUI types belong here: the database path is
 /// supplied by the caller through <see cref="DbContextOptions{TContext}"/>, so this class (and the
 /// test project that links it by source) never needs to resolve <c>FileSystem.AppDataDirectory</c>.
@@ -101,6 +124,8 @@ internal sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) :
     public DbSet<ProfileRow> Profiles => Set<ProfileRow>();
 
     public DbSet<DecisionRow> Decisions => Set<DecisionRow>();
+
+    public DbSet<FramingRow> Framings => Set<FramingRow>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -126,6 +151,14 @@ internal sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) :
             e.Property(x => x.AskedAt).HasConversion(Ticks.To, Ticks.From);
             // History is listed newest-first on every visit, so the sort is the access pattern.
             e.HasIndex(x => x.AskedAt);
+        });
+
+        b.Entity<FramingRow>(e =>
+        {
+            e.HasKey(x => x.FramingId);
+            e.Property(x => x.SavedAt).HasConversion(Ticks.To, Ticks.From);
+            // Unredeemed framings are listed newest-first, same access pattern as Decisions.
+            e.HasIndex(x => x.SavedAt);
         });
     }
 
