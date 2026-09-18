@@ -240,6 +240,18 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
                     "Too many requests right now. Please wait a moment and try again.");
 
             default:
+                // A status code with no dedicated case above (a 400 validation failure is the
+                // realistic one) still carries the server's own plain-text explanation in its
+                // `error` field. EnsureSuccessStatusCode()'s own message never reads the body, so
+                // without this a legible reason the server already gave in plain text — e.g. "An
+                // option cannot be empty. (Parameter 'optionA')" — was thrown away, and diagnosing
+                // it meant reading server logs and reproducing the call by hand. When there is no
+                // such field (a route that returns no body at all), fall back to the framework's
+                // own message rather than inventing one.
+                var detail = await ReadErrorFieldAsync(response, ct);
+                if (detail is not null)
+                    throw new HttpRequestException(detail, null, response.StatusCode);
+
                 response.EnsureSuccessStatusCode();
                 break;
         }

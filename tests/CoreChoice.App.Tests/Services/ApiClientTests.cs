@@ -144,6 +144,42 @@ public class ApiClientTests
     }
 
     [Fact]
+    public async Task AnalyseAsync_When400WithAnErrorField_ShouldThrowWithTheServersMessage()
+    {
+        // Arrange — a validation failure the server explains in plain text (e.g. an empty
+        // option). EnsureSuccessStatusCode() alone never reads the body, so without surfacing
+        // this field the actual reason is thrown away and only visible in server logs.
+        var handler = new StubHttpMessageHandler(
+            StubHttpMessageHandler.Json(
+                """{"error":"An option cannot be empty. (Parameter 'optionA')"}""",
+                HttpStatusCode.BadRequest));
+        var client = Build(handler);
+
+        // Act
+        Func<Task> act = async () => await client.AnalyseAsync(RequestWith(ScoredProfile));
+
+        // Assert
+        var ex = await act.Should().ThrowAsync<HttpRequestException>();
+        ex.Which.Message.Should().Be("An option cannot be empty. (Parameter 'optionA')");
+    }
+
+    [Fact]
+    public async Task AnalyseAsync_When400WithNoErrorField_ShouldStillThrowRatherThanSucceed()
+    {
+        // Arrange — no body to read at all; falls back to EnsureSuccessStatusCode()'s own
+        // message rather than inventing a detail that was never sent.
+        var handler = new StubHttpMessageHandler(
+            StubHttpMessageHandler.Json("{}", HttpStatusCode.BadRequest));
+        var client = Build(handler);
+
+        // Act
+        Func<Task> act = async () => await client.AnalyseAsync(RequestWith(ScoredProfile));
+
+        // Assert
+        await act.Should().ThrowAsync<HttpRequestException>();
+    }
+
+    [Fact]
     public async Task AnalyseAsync_WhenProfileIsNone_ShouldSendANullProfile()
     {
         // Arrange

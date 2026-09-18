@@ -152,15 +152,23 @@ public sealed partial class AnalysisViewModel(IDecisionClient client, IDecisionH
                 // perfect history, so a storage failure here is swallowed, never surfaced.
             }
         }
-        catch (InsufficientCoinsException)
+        catch (InsufficientCoinsException ex)
         {
-            ErrorMessage = "You are out of analyses.";
+            // ex.Message already carries both numbers ("This costs {required} coin(s); the
+            // balance is {available}.") — repeating them by hand here would risk drifting from
+            // what the exception actually carries.
+            ErrorMessage = $"{ex.Message} Get more coins to continue.";
             CanRetry = false;
             IsOutOfCoins = true;
         }
-        catch (DecisionUnavailableException)
+        catch (DecisionUnavailableException ex)
         {
-            ErrorMessage = "The advisor could not be reached. Your coin was not spent.";
+            // ex.Message is always one of CoreChoiceApiClient's own short, person-facing
+            // sentences ("The server could not be reached.", "The request timed out.", the
+            // advisor being temporarily unavailable, or a rate limit) — using it here is what
+            // lets this screen say which of those actually happened, instead of flattening all
+            // of them into one guess.
+            ErrorMessage = $"{ex.Message} Your coin was not spent.";
             CanRetry = true;
         }
         catch (MalformedAdvisorResponseException)

@@ -125,9 +125,10 @@ public class AnalysisViewModelTests
     public static TheoryData<Exception, string, bool, bool> FailureCases()
     {
         var data = new TheoryData<Exception, string, bool, bool>();
-        data.Add(new InsufficientCoinsException(required: 1, available: 0), "You are out of analyses.", false, true);
-        data.Add(new DecisionUnavailableException("offline"),
-            "The advisor could not be reached. Your coin was not spent.", true, false);
+        data.Add(new InsufficientCoinsException(required: 1, available: 0),
+            "This costs 1 coin(s); the balance is 0. Get more coins to continue.", false, true);
+        data.Add(new DecisionUnavailableException("The server could not be reached."),
+            "The server could not be reached. Your coin was not spent.", true, false);
         data.Add(new MalformedAdvisorResponseException("bad json"),
             "That came back unusable. Your coin was not spent.", true, false);
         data.Add(new InvalidOperationException("anything else"),
@@ -202,6 +203,60 @@ public class AnalysisViewModelTests
 
         // Assert
         vm.IsWorking.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AskAsync_WhenOutOfCoins_ShouldSurfaceTheRequiredAndAvailableCounts()
+    {
+        // Arrange — the exception carries both numbers; the message must actually use them,
+        // not a fixed "you're out of analyses" sentence that could not tell 3-and-1 from 9-and-8.
+        var client = Substitute.For<IDecisionClient>();
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>())
+            .ThrowsForAnyArgs(new InsufficientCoinsException(required: 3, available: 1));
+        var vm = BuildViewModel(client);
+
+        // Act
+        await vm.AskAsync(BuildRequest());
+
+        // Assert
+        vm.ErrorMessage.Should().Contain("3").And.Contain("1");
+        vm.IsOutOfCoins.Should().BeTrue();
+        vm.CanRetry.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AskAsync_WhenDecisionUnavailableBecauseTheServerIsUnreachable_ShouldSaySoDistinctly()
+    {
+        // Arrange
+        var client = Substitute.For<IDecisionClient>();
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>())
+            .ThrowsForAnyArgs(new DecisionUnavailableException("The server could not be reached."));
+        var vm = BuildViewModel(client);
+
+        // Act
+        await vm.AskAsync(BuildRequest());
+
+        // Assert
+        vm.ErrorMessage.Should().Be("The server could not be reached. Your coin was not spent.");
+        vm.CanRetry.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AskAsync_WhenDecisionUnavailableBecauseTheRequestTimedOut_ShouldSaySoDistinctly()
+    {
+        // Arrange — the same exception TYPE as the unreachable-server case above, but a
+        // different reason; the two must not collapse into the same sentence.
+        var client = Substitute.For<IDecisionClient>();
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>())
+            .ThrowsForAnyArgs(new DecisionUnavailableException("The request timed out."));
+        var vm = BuildViewModel(client);
+
+        // Act
+        await vm.AskAsync(BuildRequest());
+
+        // Assert
+        vm.ErrorMessage.Should().Be("The request timed out. Your coin was not spent.");
+        vm.CanRetry.Should().BeTrue();
     }
 
     [Fact]
