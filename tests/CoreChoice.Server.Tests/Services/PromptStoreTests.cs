@@ -43,7 +43,7 @@ public class PromptStoreTests
     }
 
     [Fact]
-    public async Task GetActivePromptAsync_ForASeededPersona_ShouldReturnVersionOne()
+    public async Task GetActivePromptAsync_ForASeededPersona_ShouldReturnVersionTwo()
     {
         // Arrange
         var store = await BuildSeededAsync();
@@ -53,7 +53,7 @@ public class PromptStoreTests
 
         // Assert
         prompt.Should().NotBeNull();
-        prompt!.Version.Should().Be(1);
+        prompt!.Version.Should().Be(2);
         prompt.Template.Should().NotBeNullOrWhiteSpace();
     }
 

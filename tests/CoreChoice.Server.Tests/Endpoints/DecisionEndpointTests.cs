@@ -242,7 +242,7 @@ public class DecisionEndpointTests
         log.OutputTokens.Should().Be(50);
         log.TotalTokens.Should().Be(150);
         log.PersonaId.Should().Be("pure-logic");
-        log.PromptVersion.Should().Be(1);
+        log.PromptVersion.Should().Be(2);
         log.Success.Should().BeTrue();
         log.DeviceHash.Should().NotBe(device.ToString(), "the raw device id must not be stored");
     }
@@ -267,7 +267,7 @@ public class DecisionEndpointTests
         log.Success.Should().BeFalse();
         log.TotalTokens.Should().Be(0);
         log.PersonaId.Should().Be("pure-logic");
-        log.PromptVersion.Should().Be(1);
+        log.PromptVersion.Should().Be(2);
     }
 
     [Fact]
@@ -290,7 +290,7 @@ public class DecisionEndpointTests
         log.Success.Should().BeFalse();
         log.TotalTokens.Should().Be(0);
         log.PersonaId.Should().Be("pure-logic");
-        log.PromptVersion.Should().Be(1);
+        log.PromptVersion.Should().Be(2);
     }
 
     [Fact]
