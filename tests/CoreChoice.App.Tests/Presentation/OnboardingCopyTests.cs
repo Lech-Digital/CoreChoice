@@ -42,11 +42,14 @@ public class OnboardingCopyTests
     [Fact]
     public void Screens_WhatItWillNotDo_ShouldSayItHearsOneSide()
     {
-        // Arrange & Act
+        // Arrange & Act — asserted across the whole screen rather than one field. Saying it in
+        // the headline AND the body reads as a stutter; which of the two carries it is a copy
+        // decision, that the screen says it at all is the requirement.
         var screen = OnboardingCopy.Screens[3];
+        var whole = $"{screen.Headline} {screen.Body}".ToLowerInvariant();
 
         // Assert
-        screen.Body.ToLowerInvariant().Should().Contain("one side");
+        whole.Should().Contain("one side");
     }
 
     [Fact]

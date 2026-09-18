@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A person describes their situation in their own words; the app proposes the two or three options it thinks they are weighing; they correct them and ask. The description becomes the context the advisor was previously starved of, and a paid-for framing is never lost.
+**Goal:** A person describes their situation in their own words; the app proposes the two or three options it thinks it is between; they correct them and ask. The description becomes the context the advisor was previously starved of, and a paid-for framing is never lost.
 
 **Architecture:** The Ask tab becomes one page with two states rather than two routes. `CoreChoiceApiClient` gains `FrameAsync`, calling the live `POST /api/dilemma/frame`. Framings are saved to local SQLite the moment they return — asked or not — so a coin already spent can always be returned to. The analysis presents the `FramingId` receipt, so a described decision and a typed decision each cost exactly one coin.
 
@@ -261,7 +261,7 @@ Exact strings, asserted on, so the multi-language work translates rather than hu
 
 - [ ] **Step 1: Write the failing test**
 
-Assert every member is non-empty, that `DescribeAction` and `SubmitAction` differ, that `ConfirmHeading` is tentative rather than declarative (it must not contain "Your options are"; the spec is explicit that "Sounds like you're weighing" invites correction where a declarative heading does not), and that `ManualEscapeHatch` mentions options.
+Assert every member is non-empty, that `DescribeAction` and `SubmitAction` differ, that `ConfirmHeading` is tentative rather than declarative (it must not contain "Your options are"; the spec is explicit that a tentative "Sounds like…" invites correction where a declarative heading does not), and that `ManualEscapeHatch` mentions options.
 
 - [ ] **Step 2: Run it and watch it fail**
 
@@ -277,7 +277,7 @@ public static string DescribePlaceholder =>
     "Things have been bad for months and I don't know if I'm giving up too early.";
 public static string DescribeAction => "Continue";
 public static string ManualEscapeHatch => "I already know my two options";
-public static string ConfirmHeading => "Sounds like you're weighing";
+public static string ConfirmHeading => "Sounds like you're deciding between";
 public static string ConfirmHelp => "Change these if they're not right. They're a guess from what you wrote.";
 public static string AddContextHeading => "One more thing, if you want";
 public static string SubmitAction => "Get the answer";
@@ -346,7 +346,7 @@ Keep the weight slider and persona footer exactly as they are.
 
 ```bash
 git add src/CoreChoice/Presentation/DilemmaViewModel.cs tests/CoreChoice.App.Tests/
-git commit -m "Ask: describe first, then confirm what you're weighing"
+git commit -m "Ask: describe first, then confirm what it is between"
 ```
 
 ---
@@ -439,7 +439,7 @@ Replace `Screens_HowToAsk_ShouldDescribeTheTwoOptionFlowThatExistsToday` with `S
 new("How to ask",
     "Say it the way you'd say it out loud",
     "Describe what's going on in your own words. CoreChoice works out what you're actually "
-    + "weighing and shows you — change it if it's wrong, then pick who answers."),
+    + "deciding between and shows you — change it if it's wrong, then pick who answers."),
 ```
 
 - [ ] **Step 4: Run the suite** → PASS

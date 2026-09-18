@@ -13,7 +13,7 @@
             <VerticalStackLayout Spacing="0">
 
                 <!-- The gear that used to live here is gone: Settings is now its own bottom tab. -->
-                <Label Text="What are you weighing?"
+                <Label Text="What are you trying to decide?"
                        FontFamily="LoraMedium" FontSize="28" LineHeight="1.26" CharacterSpacing="-0.2"
                        TextColor="{DynamicResource Ink}" VerticalOptions="Start" Margin="0,0,0,8" />
 

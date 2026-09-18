@@ -27,13 +27,13 @@ public static class OnboardingCopy
             + "ask a question or not. It changes how you are advised, not whether you are."),
 
         new("How to ask",
-            "Name the two things you are weighing",
+            "Name the two things it's between",
             "Write down the two options as you would say them out loud, add anything that "
             + "matters, and say how much rides on it. Then pick who answers."),
 
         new("What it will not do",
-            "It only ever hears your side",
-            "It only ever hears one side of this — yours. Ask about a partner, a friend or "
+            "It only ever hears one side",
+            "Ask about a partner, a friend or "
             + "family and it will say so plainly. On a decision about someone who is not here, "
             + "it will not tell you to end things — it will tell you what it would need to find "
             + "out."),
