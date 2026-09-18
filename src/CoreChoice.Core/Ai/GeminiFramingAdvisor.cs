@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CoreChoice.Application;
@@ -63,7 +61,9 @@ public sealed class GeminiFramingAdvisor(
             },
         };
 
-        var json = await SendWithRetryAsync($"v1beta/models/{_options.Model}:generateContent", request, ct);
+        var json = await GeminiTransport.SendWithRetryAsync(
+            http, _options, $"v1beta/models/{_options.Model}:generateContent", request, logger,
+            " while framing", ct);
         return Read(json);
     }
 
@@ -86,128 +86,33 @@ public sealed class GeminiFramingAdvisor(
 
     private static FramedDilemma Read(string responseJson)
     {
-        JsonDocument doc;
+        using var doc = GeminiTransport.ParseEnvelope(responseJson);
+
+        var text = GeminiTransport.ExtractCandidateText(doc.RootElement);
+
+        Payload? payload;
         try
         {
-            doc = JsonDocument.Parse(responseJson);
+            payload = JsonSerializer.Deserialize<Payload>(text);
         }
         catch (JsonException ex)
         {
-            throw new MalformedAdvisorResponseException($"envelope was not JSON: {ex.Message}");
+            throw new MalformedAdvisorResponseException($"framing was not JSON: {ex.Message}");
         }
 
-        using (doc)
-        {
-            if (!doc.RootElement.TryGetProperty("candidates", out var candidates)
-                || candidates.ValueKind != JsonValueKind.Array
-                || candidates.GetArrayLength() == 0)
-                throw new MalformedAdvisorResponseException("no candidates returned");
+        if (payload?.Options is null
+            || payload.Options.Count < Dilemma.MinOptions
+            || payload.Options.Count > Dilemma.MaxOptions)
+            throw new MalformedAdvisorResponseException(
+                $"framing returned {payload?.Options?.Count ?? 0} option(s), expected " +
+                $"{Dilemma.MinOptions}-{Dilemma.MaxOptions}");
 
-            var candidate = candidates[0];
-
-            if (!candidate.TryGetProperty("content", out var content))
-                throw new MalformedAdvisorResponseException(
-                    "candidate has no content (this is what a safety-blocked candidate looks like)");
-
-            if (!content.TryGetProperty("parts", out var parts))
-                throw new MalformedAdvisorResponseException("content has no parts");
-
-            if (parts.ValueKind != JsonValueKind.Array || parts.GetArrayLength() == 0)
-                throw new MalformedAdvisorResponseException("parts was empty");
-
-            if (!parts[0].TryGetProperty("text", out var textElement))
-                throw new MalformedAdvisorResponseException("parts[0] has no text");
-
-            var text = textElement.GetString();
-
-            if (string.IsNullOrWhiteSpace(text))
-                throw new MalformedAdvisorResponseException("empty candidate text");
-
-            Payload? payload;
-            try
-            {
-                payload = JsonSerializer.Deserialize<Payload>(text);
-            }
-            catch (JsonException ex)
-            {
-                throw new MalformedAdvisorResponseException($"framing was not JSON: {ex.Message}");
-            }
-
-            if (payload?.Options is null
-                || payload.Options.Count < Dilemma.MinOptions
-                || payload.Options.Count > Dilemma.MaxOptions)
-                throw new MalformedAdvisorResponseException(
-                    $"framing returned {payload?.Options?.Count ?? 0} option(s), expected " +
-                    $"{Dilemma.MinOptions}-{Dilemma.MaxOptions}");
-
-            return new FramedDilemma(
-                payload.Options.Select(o => o.Trim()).ToList(),
-                payload.Interpersonal,
-                payload.ContextThin,
-                string.IsNullOrWhiteSpace(payload.ContextPrompt) ? null : payload.ContextPrompt.Trim());
-        }
+        return new FramedDilemma(
+            payload.Options.Select(o => o.Trim()).ToList(),
+            payload.Interpersonal,
+            payload.ContextThin,
+            string.IsNullOrWhiteSpace(payload.ContextPrompt) ? null : payload.ContextPrompt.Trim());
     }
-
-    private async Task<string> SendWithRetryAsync(string url, object request, CancellationToken ct)
-    {
-        for (var attempt = 1; ; attempt++)
-        {
-            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, url)
-            {
-                Content = JsonContent.Create(request),
-            };
-            httpRequest.Headers.Add("X-goog-api-key", _options.ApiKey);
-
-            HttpResponseMessage response;
-            try
-            {
-                response = await http.SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, ct);
-            }
-            catch (HttpRequestException ex)
-            {
-                if (attempt >= _options.MaxAttempts)
-                    throw new DecisionUnavailableException("The advisor could not be reached.", ex);
-                await BackoffAsync(attempt, ct);
-                continue;
-            }
-
-            using (response)
-            {
-                if (response.IsSuccessStatusCode)
-                {
-                    try
-                    {
-                        return await response.Content.ReadAsStringAsync(ct);
-                    }
-                    catch (HttpRequestException ex)
-                    {
-                        if (attempt >= _options.MaxAttempts)
-                            throw new DecisionUnavailableException("The advisor could not be reached.", ex);
-                        await BackoffAsync(attempt, ct);
-                        continue;
-                    }
-                }
-
-                var retryable = response.StatusCode
-                    is HttpStatusCode.TooManyRequests
-                    or HttpStatusCode.ServiceUnavailable
-                    or HttpStatusCode.InternalServerError;
-
-                if (!retryable || attempt >= _options.MaxAttempts)
-                {
-                    logger?.LogWarning("Gemini returned {Status} after {Attempts} attempt(s) while framing.",
-                        (int)response.StatusCode, attempt);
-                    throw new DecisionUnavailableException(
-                        $"The advisor returned {(int)response.StatusCode}.");
-                }
-            }
-
-            await BackoffAsync(attempt, ct);
-        }
-    }
-
-    private static Task BackoffAsync(int attempt, CancellationToken ct) =>
-        Task.Delay(TimeSpan.FromMilliseconds(200 * Math.Pow(2, attempt - 1)), ct);
 
     private sealed class Payload
     {
