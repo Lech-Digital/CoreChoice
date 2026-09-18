@@ -2,8 +2,8 @@
 
 **Date:** 2026-09-18
 **Status:** Accepted
-**Ships as:** 1.2.0 (`ApplicationDisplayVersion` 1.2.0, `ApplicationVersion` **3**)
-**Sequences behind:** the multi-language design (1.1.0/2), which is specced but not yet in the csproj
+**Ships as:** 1.1.0 (`ApplicationDisplayVersion` 1.1.0, `ApplicationVersion` **2**)
+**Sequences behind:** nothing — the multi-language design is specced but not yet implemented, so this ships ahead of it, as the second release
 
 ## Goal
 

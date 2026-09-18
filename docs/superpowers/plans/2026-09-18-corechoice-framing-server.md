@@ -14,7 +14,7 @@
 
 ## Global Constraints
 
-- **Sequences behind** the multi-language work (1.1.0/2). This plan ships in 1.2.0/3.
+- **Sequences behind** nothing — the multi-language work is not yet implemented, so this plan ships ahead of it, in 1.1.0/2.
 - **Prompt text is never edited in place.** New `PromptTemplate` rows at `Version = 2` with `IsActive` flipped; `UsageLog.PromptVersion` must keep meaning one exact prompt. `ContentSeed.cs` is updated so fresh databases match, but the seed is not the deployment — production needs the `DEPLOY.md` SQL.
 - **The refund invariant is untouchable.** Every path that spends a coin refunds it if anything afterwards fails, including a caller disconnecting mid-request. Compensating actions use `CancellationToken.None`, never the request's token. Existing coin tests must pass unmodified.
 - **Nothing the person types is persisted server-side.** The framing receipt is a `Guid` and two booleans. No description, no options, no context.
