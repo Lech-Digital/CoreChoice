@@ -591,6 +591,58 @@ public class DecisionEndpointTests
         (await BalanceAsync(client, device)).Should().Be(before);
     }
 
+    [Fact]
+    public async Task Generate_WhenPrepaidAndTheAdvisorFails_ShouldRestoreTheReceiptSoTheRetryIsStillFree()
+    {
+        // Arrange — the receipt is the coin for a prepaid analysis: burning it because our own
+        // advisor call failed would cost the person a coin on a transient outage, in their
+        // disfavour, contradicting the refund invariant. The advisor throws for the first attempt,
+        // then is reconfigured to succeed for the retry against the SAME framingId.
+        var gemini = Substitute.For<IGeminiClient>();
+        gemini.AnalyseAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Throws(new DecisionUnavailableException("down"));
+        var (client, device, framingId) = await FramedAsync(gemini);
+
+        // Act
+        var firstAttempt = await client.PostAsJsonAsync("/api/decisions", Body(device, framingId: framingId));
+
+        gemini.AnalyseAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(Ok());
+        var balanceBeforeRetry = await BalanceAsync(client, device);
+        var retryResponse = await client.PostAsJsonAsync("/api/decisions", Body(device, framingId: framingId));
+
+        // Assert — the first attempt failed as expected...
+        firstAttempt.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+
+        // ...and the receipt was restored, so the retry against the same framingId still redeems
+        // it and spends no coin.
+        retryResponse.StatusCode.Should().Be(HttpStatusCode.OK,
+            "the receipt was restored, so the retry must still be able to redeem it");
+        (await BalanceAsync(client, device)).Should().Be(balanceBeforeRetry,
+            "the retry is paid for by the restored receipt, not a fresh coin");
+    }
+
+    [Fact]
+    public async Task Generate_WhenPrepaidAndTheAdvisorFails_ShouldStillNotRefundACoin()
+    {
+        // Arrange — both invariants must hold together: no coin refunded (none was spent at this
+        // call — the framing call spent it) AND the receipt restored (covered by the sibling test
+        // above). This test pins the balance half.
+        var gemini = Substitute.For<IGeminiClient>();
+        gemini.AnalyseAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Throws(new DecisionUnavailableException("down"));
+        var (client, device, framingId) = await FramedAsync(gemini);
+        var before = await BalanceAsync(client, device);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", Body(device, framingId: framingId));
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        (await BalanceAsync(client, device)).Should().Be(before,
+            "no coin was spent at analysis time, so none may be minted back by a refund");
+    }
+
     private static async Task<int> BalanceAsync(HttpClient client, Guid device)
     {
         var response = await client.GetFromJsonAsync<BalanceDto>($"/api/coins/{device}");
