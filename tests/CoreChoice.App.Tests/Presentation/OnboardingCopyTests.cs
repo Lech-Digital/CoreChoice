@@ -1,0 +1,60 @@
+using CoreChoice.Presentation;
+using FluentAssertions;
+
+namespace CoreChoice.App.Tests.Presentation;
+
+public class OnboardingCopyTests
+{
+    [Fact]
+    public void Screens_ShouldBeFourInTheSpecifiedOrder()
+    {
+        // Arrange & Act
+        var screens = OnboardingCopy.Screens;
+
+        // Assert
+        screens.Should().HaveCount(4);
+        screens.Select(s => s.Label).Should().Equal(
+            "What this is", "Why the profile", "How to ask", "What it will not do");
+    }
+
+    [Fact]
+    public void Screens_ShouldEachCarryAHeadlineAndBody()
+    {
+        // Arrange & Act
+        var screens = OnboardingCopy.Screens;
+
+        // Assert
+        screens.Should().OnlyContain(s =>
+            !string.IsNullOrWhiteSpace(s.Headline) && !string.IsNullOrWhiteSpace(s.Body));
+    }
+
+    [Fact]
+    public void Screens_HowToAsk_ShouldDescribeTheTwoOptionFlowThatExistsToday()
+    {
+        // Arrange — the describe-then-confirm flow is server-side only; the app still asks for
+        // two options, so teaching anything else would be misleading on first run.
+        var howToAsk = OnboardingCopy.Screens[2];
+
+        // Assert
+        howToAsk.Body.Should().Contain("two");
+    }
+
+    [Fact]
+    public void Screens_WhatItWillNotDo_ShouldSayItHearsOneSide()
+    {
+        // Arrange & Act
+        var screen = OnboardingCopy.Screens[3];
+
+        // Assert
+        screen.Body.ToLowerInvariant().Should().Contain("one side");
+    }
+
+    [Fact]
+    public void Actions_ShouldAllBeNonEmpty()
+    {
+        // Arrange & Act & Assert
+        OnboardingCopy.SkipAction.Should().NotBeNullOrWhiteSpace();
+        OnboardingCopy.NextAction.Should().NotBeNullOrWhiteSpace();
+        OnboardingCopy.StartTestAction.Should().NotBeNullOrWhiteSpace();
+    }
+}
