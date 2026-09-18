@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CoreChoice.Application;
 using CoreChoice.Domain;
@@ -7,48 +8,89 @@ namespace CoreChoice.Presentation;
 /// <summary>Which free-text field a dictation request should fill.</summary>
 public enum DilemmaField
 {
+    Description,
     OptionA,
     OptionB,
-    Context,
 }
 
 /// <summary>
-/// Backs "What are you weighing?" — the two options, optional context, and how much rides on the
-/// choice. No MAUI type appears anywhere in this file: <c>CoreChoice.App.Tests</c> links it in by
-/// source, and a converter or helper that touched <c>Microsoft.Maui.*</c> here would silently drop
-/// out of test coverage entirely (see <c>PresentationMath.cs</c>'s doc comment for the story of
-/// exactly that happening to every converter in this app).
+/// The Ask tab's two states: free-text <see cref="AskStage.Describe"/> first, then
+/// <see cref="AskStage.Confirm"/> — the two or three options a framing (or the person, by hand)
+/// drafted, editable before anything is spent asking about them.
+/// </summary>
+public enum AskStage
+{
+    Describe,
+    Confirm,
+}
+
+/// <summary>
+/// Backs the Ask tab: describe the situation, let <see cref="IFramingClient"/> draft two or three
+/// options from it, confirm or correct them, then submit. No MAUI type appears anywhere in this
+/// file: <c>CoreChoice.App.Tests</c> links it in by source, and a converter or helper that touched
+/// <c>Microsoft.Maui.*</c> here would silently drop out of test coverage entirely (see
+/// <c>PresentationMath.cs</c>'s doc comment for the story of exactly that happening to every
+/// converter in this app).
 ///
 /// Building the actual <see cref="Dilemma"/> is deferred to <see cref="BuildRequestAsync"/> rather
-/// than attempted on every keystroke: <see cref="Dilemma.Create"/> throws on an over-length option,
-/// and a screen that constructs its domain object on every character typed would crash mid-sentence
-/// the moment a person went one letter past the limit. <see cref="CanSubmit"/> is the guard that
-/// keeps that constructor call from ever running against invalid input.
+/// than attempted on every keystroke: <see cref="Dilemma.Create"/> throws on an over-length
+/// option, and a screen that constructs its domain object on every character typed would crash
+/// mid-sentence the moment a person went one letter past the limit. <see cref="CanSubmit"/> is the
+/// guard that keeps that constructor call from ever running against invalid input.
 /// </summary>
 public sealed partial class DilemmaViewModel(
-    IProfileRepository repository, IVoiceDictation dictation, IPersonaCatalog personaCatalog)
+    IProfileRepository repository,
+    IVoiceDictation dictation,
+    IPersonaCatalog personaCatalog,
+    IFramingClient framingClient,
+    IFramingStore framingStore)
     : ObservableObject
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanSubmit))]
-    [NotifyPropertyChangedFor(nameof(OptionACounter))]
-    [NotifyPropertyChangedFor(nameof(ShowOptionACounter))]
-    [NotifyPropertyChangedFor(nameof(OptionAIsOverLimit))]
-    private string optionA = string.Empty;
+    private AskStage stage = AskStage.Describe;
 
+    /// <summary>What the person typed on the Describe screen. This is what becomes
+    /// <see cref="Dilemma.Context"/> on submit — the whole point of this flow is that the advisor
+    /// finally sees it, rather than the two bare option strings the old single-stage form sent
+    /// alone.</summary>
+    [ObservableProperty]
+    private string description = string.Empty;
+
+    /// <summary>
+    /// The two or three options currently on screen — drafted by <see cref="FrameAsync"/>, typed by
+    /// hand after <see cref="SkipToManualEntry"/>, or restored by <see cref="LoadFromPastDecision"/>.
+    /// Always has at least two entries and never more than three: <see cref="RemoveOptionAt"/> is
+    /// the only way this collection shrinks, and it refuses to go below the floor. There is
+    /// deliberately no way to grow it past three — the product's thesis is that more options is
+    /// the problem this exists to stop, not a feature to add back in.
+    /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSubmit))]
-    [NotifyPropertyChangedFor(nameof(OptionBCounter))]
-    [NotifyPropertyChangedFor(nameof(ShowOptionBCounter))]
-    [NotifyPropertyChangedFor(nameof(OptionBIsOverLimit))]
-    private string optionB = string.Empty;
+    [NotifyPropertyChangedFor(nameof(CanRemoveOption))]
+    private ObservableCollection<string> options = new() { string.Empty, string.Empty };
 
+    /// <summary>A follow-up question from the framing response when the description was too thin
+    /// to analyse confidently — <c>null</c> when there was nothing to ask, including after
+    /// <see cref="SkipToManualEntry"/> or a failed framing.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanSubmit))]
-    [NotifyPropertyChangedFor(nameof(ContextCounter))]
-    [NotifyPropertyChangedFor(nameof(ShowContextCounter))]
-    [NotifyPropertyChangedFor(nameof(ContextIsOverLimit))]
-    private string context = string.Empty;
+    private string? contextPrompt;
+
+    /// <summary>The person's answer to <see cref="ContextPrompt"/>, if any. Appended to
+    /// <see cref="Description"/> on submit — see <see cref="FollowUpAnswered"/>.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FollowUpAnswered))]
+    private string contextAnswer = string.Empty;
+
+    /// <summary>The receipt from a successful framing, so the analysis it paid for redeems it
+    /// rather than charging a second coin. <c>null</c> after <see cref="SkipToManualEntry"/> or a
+    /// failed framing — there is no receipt to redeem in either case.</summary>
+    [ObservableProperty]
+    private Guid? framingId;
+
+    /// <summary>True the moment a framing attempt has thrown, so the Confirm screen can show a
+    /// quiet note rather than nothing at all. Cleared at the start of every new attempt.</summary>
+    [ObservableProperty]
+    private bool framingFailed;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WeightLabel))]
@@ -101,51 +143,56 @@ public sealed partial class DilemmaViewModel(
     public string WeightLabel => DecisionWeightLabel.For(Weight);
 
     /// <summary>
-    /// False until both options are non-empty and within <see cref="Dilemma.MaxOptionLength"/>,
-    /// and the optional context (if any) is within <see cref="Dilemma.MaxContextLength"/>. This is
-    /// the only thing standing between a person's typing and <see cref="Dilemma.Create"/>'s
-    /// constructor-time throw: an option one character over the limit must disable the button, not
-    /// crash the screen the moment it happens.
+    /// True once <see cref="Options"/> has more than the floor of <see cref="Dilemma.MinOptions"/>,
+    /// so a remove affordance in the Confirm screen can disable itself at two rather than let
+    /// <see cref="RemoveOptionAt"/> be tapped uselessly.
     /// </summary>
+    public bool CanRemoveOption => Options.Count > Dilemma.MinOptions;
+
+    /// <summary>Whether <see cref="ContextAnswer"/> holds a real answer to <see cref="ContextPrompt"/>
+    /// — the flag <see cref="BuildRequestAsync"/> uses to decide whether anything gets appended to
+    /// <see cref="Description"/>, and the value <c>GenerateDecisionRequest.FollowUpAnswered</c>
+    /// ultimately carries. Deliberately independent of whether <see cref="ContextPrompt"/> is
+    /// non-null: a stale answer left over from a previous framing must never silently reappear
+    /// once the prompt it answered is gone.</summary>
+    public bool FollowUpAnswered => ContextPrompt is not null && !string.IsNullOrWhiteSpace(ContextAnswer);
+
     // A counter that appears only near the limit, and never truncates. Silently cutting a paste
     // decides FOR the person which words they lose, always from the end — which is where the
     // qualifier that changes the meaning usually sits. Keeping every character and refusing to
     // submit lets them choose what goes.
     private const double CounterAppearsAt = 0.8;
 
-    public string OptionACounter => $"{OptionA.Trim().Length} / {Dilemma.MaxOptionLength}";
+    /// <summary>"{length} / {max}" for the option at <paramref name="index"/> — the per-field
+    /// counter the Confirm screen's <c>BindableLayout</c> renders once per option, replacing the
+    /// old fixed <c>OptionACounter</c>/<c>OptionBCounter</c> pair now that there can be three.</summary>
+    public string OptionCounter(int index) => $"{OptionTextAt(index).Trim().Length} / {Dilemma.MaxOptionLength}";
 
-    public string OptionBCounter => $"{OptionB.Trim().Length} / {Dilemma.MaxOptionLength}";
+    /// <summary>Whether the counter for the option at <paramref name="index"/> should even be shown
+    /// — only once that option is close to the limit, same threshold as before.</summary>
+    public bool ShowOptionCounter(int index) => NearLimit(OptionTextAt(index), Dilemma.MaxOptionLength);
 
-    public string ContextCounter => $"{Context.Trim().Length} / {Dilemma.MaxContextLength}";
+    /// <summary>Whether the option at <paramref name="index"/> is over the limit — the domain
+    /// constructor would throw here; <see cref="CanSubmit"/> is what stops that from happening.</summary>
+    public bool OptionIsOverLimit(int index) => OptionTextAt(index).Trim().Length > Dilemma.MaxOptionLength;
 
-    public bool ShowOptionACounter => NearLimit(OptionA, Dilemma.MaxOptionLength);
-
-    public bool ShowOptionBCounter => NearLimit(OptionB, Dilemma.MaxOptionLength);
-
-    public bool ShowContextCounter => NearLimit(Context, Dilemma.MaxContextLength);
-
-    public bool OptionAIsOverLimit => OptionA.Trim().Length > Dilemma.MaxOptionLength;
-
-    public bool OptionBIsOverLimit => OptionB.Trim().Length > Dilemma.MaxOptionLength;
-
-    public bool ContextIsOverLimit => Context.Trim().Length > Dilemma.MaxContextLength;
+    private string OptionTextAt(int index) => index >= 0 && index < Options.Count ? Options[index] : string.Empty;
 
     private static bool NearLimit(string value, int limit) =>
         value.Trim().Length >= limit * CounterAppearsAt;
 
-    public bool CanSubmit => IsValidOption(OptionA) && IsValidOption(OptionB) && IsValidContext(Context);
+    /// <summary>
+    /// False until every option is non-empty and within <see cref="Dilemma.MaxOptionLength"/>.
+    /// Context is never part of this gate: <see cref="BuildRequestAsync"/> caps the combined
+    /// context itself rather than ever letting a long description or answer block submission —
+    /// see <see cref="CombineContext"/>.
+    /// </summary>
+    public bool CanSubmit => Options.Count >= Dilemma.MinOptions && Options.All(IsValidOption);
 
     private static bool IsValidOption(string value)
     {
         var trimmed = value.Trim();
         return trimmed.Length is > 0 and <= Dilemma.MaxOptionLength;
-    }
-
-    private static bool IsValidContext(string value)
-    {
-        var trimmed = value.Trim();
-        return trimmed.Length == 0 || trimmed.Length <= Dilemma.MaxContextLength;
     }
 
     /// <summary>
@@ -166,16 +213,102 @@ public sealed partial class DilemmaViewModel(
 
         switch (field)
         {
+            case DilemmaField.Description:
+                Description = heard;
+                break;
             case DilemmaField.OptionA:
-                OptionA = heard;
+                SetOptionAt(0, heard);
                 break;
             case DilemmaField.OptionB:
-                OptionB = heard;
-                break;
-            case DilemmaField.Context:
-                Context = heard;
+                SetOptionAt(1, heard);
                 break;
         }
+    }
+
+    private void SetOptionAt(int index, string value)
+    {
+        while (Options.Count <= index)
+            Options.Add(string.Empty);
+
+        Options[index] = value;
+        OnPropertyChanged(nameof(CanSubmit));
+    }
+
+    /// <summary>
+    /// Drafts two or three options from <see cref="Description"/> via <see cref="IFramingClient"/>,
+    /// then moves to <see cref="AskStage.Confirm"/> either way. A framing that throws — no coins,
+    /// the advisor down, a timeout, a malformed response, anything — must never be a dead end: the
+    /// spec is explicit that "a degraded feature must never be the thing that stops someone
+    /// asking", so failure lands on the exact same Confirm screen a success would, just with two
+    /// empty fields to fill in by hand and <see cref="FramingFailed"/> set for a quiet note.
+    /// </summary>
+    public async Task FrameAsync(CancellationToken ct = default)
+    {
+        FramingFailed = false;
+
+        try
+        {
+            var result = await framingClient.FrameAsync(Description, ct);
+
+            FramingId = result.FramingId;
+            ContextPrompt = result.ContextPrompt;
+            ContextAnswer = string.Empty;
+            Options = new ObservableCollection<string>(result.Options);
+
+            // Saved the instant it returns, asked or not — the coin is already spent the moment
+            // the server answered, and that must never be lost even if the person never submits.
+            await framingStore.SaveAsync(
+                new SavedFraming(
+                    result.FramingId,
+                    Description,
+                    result.Options,
+                    result.Interpersonal,
+                    result.ContextPrompt,
+                    DateTimeOffset.UtcNow),
+                ct);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            FramingFailed = true;
+            FramingId = null;
+            ContextPrompt = null;
+            ContextAnswer = string.Empty;
+            Options = new ObservableCollection<string> { string.Empty, string.Empty };
+        }
+
+        Stage = AskStage.Confirm;
+    }
+
+    /// <summary>
+    /// The escape hatch for someone who already knows their two options and does not want to
+    /// describe anything first — the same landing spot a failed framing reaches: Confirm, with two
+    /// empty fields, no receipt to redeem, and nothing to ask about.
+    /// </summary>
+    public void SkipToManualEntry()
+    {
+        FramingFailed = false;
+        FramingId = null;
+        ContextPrompt = null;
+        ContextAnswer = string.Empty;
+        Options = new ObservableCollection<string> { string.Empty, string.Empty };
+        Stage = AskStage.Confirm;
+    }
+
+    /// <summary>
+    /// Removes the option at <paramref name="index"/>, unless doing so would drop below the floor
+    /// of two — three is a ceiling on this screen, never a fixed count, but two is a hard floor
+    /// with no control anywhere to go beneath it.
+    /// </summary>
+    public void RemoveOptionAt(int index)
+    {
+        if (Options.Count <= Dilemma.MinOptions)
+            return;
+        if (index < 0 || index >= Options.Count)
+            return;
+
+        Options.RemoveAt(index);
+        OnPropertyChanged(nameof(CanSubmit));
+        OnPropertyChanged(nameof(CanRemoveOption));
     }
 
     /// <summary>
@@ -229,21 +362,26 @@ public sealed partial class DilemmaViewModel(
     }
 
     /// <summary>
-    /// "Ask this again" — puts a past decision's two options, context and weight back into this
-    /// screen so they can be reworded, re-weighed, or handed to a different advisor. Deliberately
-    /// leaves <see cref="Persona"/> unset rather than restoring the one that answered before:
-    /// setting <see cref="Weight"/> below already fires <see cref="OnWeightChanged(int)"/>, which clears
-    /// any persona and recomputes the suggestion for it, so "change advisor" falls out of the
-    /// existing weight-change behaviour rather than needing a case of its own. Nothing here spends
-    /// a coin — that only ever happens when the rebuilt request is actually submitted, exactly as
-    /// a fresh question would.
+    /// "Ask this again" — puts a past decision's options, context and weight back into this
+    /// screen, straight onto the Confirm state, so they can be reworded, re-weighed, or handed to
+    /// a different advisor. Deliberately leaves <see cref="Persona"/> unset rather than restoring
+    /// the one that answered before: setting <see cref="Weight"/> below already fires
+    /// <see cref="OnWeightChanged(int)"/>, which clears any persona and recomputes the suggestion
+    /// for it, so "change advisor" falls out of the existing weight-change behaviour rather than
+    /// needing a case of its own. No receipt rides along — a re-asked decision costs a fresh coin
+    /// like any other, exactly as before. Nothing here spends one either way: that only ever
+    /// happens when the rebuilt request is actually submitted, exactly as a fresh question would.
     /// </summary>
     public void LoadFromPastDecision(PastDecision decision)
     {
-        OptionA = decision.Dilemma.Options[0];
-        OptionB = decision.Dilemma.Options[1];
-        Context = decision.Dilemma.Context ?? string.Empty;
+        FramingFailed = false;
+        FramingId = null;
+        ContextPrompt = null;
+        ContextAnswer = string.Empty;
+        Options = new ObservableCollection<string>(decision.Dilemma.Options);
+        Description = decision.Dilemma.Context ?? string.Empty;
         Weight = Math.Clamp(decision.Weight.Value, DecisionWeight.Min, DecisionWeight.Max);
+        Stage = AskStage.Confirm;
     }
 
     /// <summary>
@@ -252,6 +390,12 @@ public sealed partial class DilemmaViewModel(
     /// been chosen yet. The profile is read fresh from storage rather than cached on this view
     /// model, so a request built right after finishing the test picks up the just-saved profile
     /// without this screen needing to know that happened.
+    ///
+    /// <see cref="FramingId"/> deliberately does not ride inside the returned
+    /// <see cref="DecisionRequest"/> — it stays on this view model for the caller to carry
+    /// alongside the request (the same way <see cref="FooterDisplayName"/> already travels
+    /// separately today), so that a manual-entry submission with no framing at all is not forced
+    /// to invent one.
     /// </summary>
     public async Task<DecisionRequest?> BuildRequestAsync(CancellationToken ct = default)
     {
@@ -261,10 +405,39 @@ public sealed partial class DilemmaViewModel(
         if (!PersonaId.TryFrom(persona.Id, out var personaId))
             return null;
 
-        var dilemma = Dilemma.Create([OptionA, OptionB], Context);
+        var context = CombineContext(Description, FollowUpAnswered ? ContextAnswer : string.Empty);
+        var dilemma = Dilemma.Create(Options.ToList(), context);
         var profile = await repository.LoadProfileAsync(ct);
         var clampedWeight = Math.Clamp(Weight, DecisionWeight.Min, DecisionWeight.Max);
 
         return new DecisionRequest(dilemma, profile, personaId, DecisionWeight.From(clampedWeight));
     }
+
+    /// <summary>
+    /// The description plus, when the follow-up was answered, that answer appended — capped at
+    /// <see cref="Dilemma.MaxContextLength"/>. The description is never the thing trimmed away to
+    /// make room: it is the entire reason this flow exists, so when the two together overflow the
+    /// cap, the appended answer is what gets cut, first partially and then entirely if the
+    /// description alone already fills the budget. Only when the description itself exceeds the
+    /// cap is it truncated, and only as the last resort with nothing else left to trim.
+    /// </summary>
+    private static string CombineContext(string description, string answer)
+    {
+        var trimmedDescription = description.Trim();
+        var trimmedAnswer = answer.Trim();
+
+        if (trimmedAnswer.Length == 0)
+            return Truncate(trimmedDescription, Dilemma.MaxContextLength);
+
+        var combined = $"{trimmedDescription} {trimmedAnswer}";
+        if (combined.Length <= Dilemma.MaxContextLength)
+            return combined;
+
+        var budget = Dilemma.MaxContextLength - trimmedDescription.Length - 1; // 1 for the joining space
+        return budget > 0
+            ? $"{trimmedDescription} {trimmedAnswer[..budget]}"
+            : Truncate(trimmedDescription, Dilemma.MaxContextLength);
+    }
+
+    private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
 }

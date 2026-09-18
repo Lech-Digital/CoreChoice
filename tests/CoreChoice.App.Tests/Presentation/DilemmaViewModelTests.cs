@@ -38,9 +38,266 @@ public class DilemmaViewModelTests
         return catalog;
     }
 
+    private static IFramingClient SucceedingFramingClient(FramingResult result)
+    {
+        var client = Substitute.For<IFramingClient>();
+        client.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(result);
+        return client;
+    }
+
+    private static IFramingClient FailingFramingClient(Exception exception)
+    {
+        var client = Substitute.For<IFramingClient>();
+        client.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).ThrowsForAnyArgs(exception);
+        return client;
+    }
+
     private static DilemmaViewModel BuildVm(
-        IProfileRepository? repository = null, IVoiceDictation? dictation = null, IPersonaCatalog? personaCatalog = null) =>
-        new(repository ?? new FakeProfileRepository(), dictation ?? AvailableDictation(), personaCatalog ?? OfflineCatalog());
+        IProfileRepository? repository = null,
+        IVoiceDictation? dictation = null,
+        IPersonaCatalog? personaCatalog = null,
+        IFramingClient? framingClient = null,
+        IFramingStore? framingStore = null) =>
+        new(repository ?? new FakeProfileRepository(),
+            dictation ?? AvailableDictation(),
+            personaCatalog ?? OfflineCatalog(),
+            framingClient ?? Substitute.For<IFramingClient>(),
+            framingStore ?? Substitute.For<IFramingStore>());
+
+    private static readonly PersonaSummary SamplePersona =
+        new("the-pragmatist", "The Pragmatist", "Cost, time, effort and how easily it is undone");
+
+    // ===== Stage =====
+
+    [Fact]
+    public void Stage_Initially_ShouldBeDescribe()
+    {
+        // Arrange
+        var vm = BuildVm();
+
+        // Act & Assert
+        vm.Stage.Should().Be(AskStage.Describe);
+    }
+
+    // ===== FrameAsync =====
+
+    [Fact]
+    public async Task FrameAsync_OnSuccess_ShouldMoveToConfirmWithTheDraftedOptions()
+    {
+        // Arrange
+        var result = new FramingResult(Guid.NewGuid(), ["Leave now", "Stay", "Say it first"], true, false, null, 4);
+        var vm = BuildVm(framingClient: SucceedingFramingClient(result));
+        vm.Description = "Things have been bad for months.";
+
+        // Act
+        await vm.FrameAsync();
+
+        // Assert
+        vm.Stage.Should().Be(AskStage.Confirm);
+        vm.Options.Should().Equal("Leave now", "Stay", "Say it first");
+        vm.FramingFailed.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task FrameAsync_OnSuccess_ShouldSetTheFramingIdAndContextPrompt()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var result = new FramingResult(id, ["Leave now", "Stay"], true, true, "How long has this been going on?", 4);
+        var vm = BuildVm(framingClient: SucceedingFramingClient(result));
+        vm.Description = "Things have been bad.";
+
+        // Act
+        await vm.FrameAsync();
+
+        // Assert
+        vm.FramingId.Should().Be(id);
+        vm.ContextPrompt.Should().Be("How long has this been going on?");
+    }
+
+    [Fact]
+    public async Task FrameAsync_OnSuccess_ShouldSaveTheFramingLocallyEvenBeforeItIsAsked()
+    {
+        // Arrange — the coin is already spent the instant the server answers, so this must be
+        // saved regardless of whether the drafted options are ever submitted.
+        var id = Guid.NewGuid();
+        var options = new List<string> { "Leave now", "Stay" };
+        var result = new FramingResult(id, options, true, true, "How long has this been going on?", 4);
+        var framingStore = Substitute.For<IFramingStore>();
+        var vm = BuildVm(framingClient: SucceedingFramingClient(result), framingStore: framingStore);
+        vm.Description = "Things have been bad for months.";
+
+        // Act
+        await vm.FrameAsync();
+
+        // Assert
+        await framingStore.Received(1).SaveAsync(
+            Arg.Is<SavedFraming>(f =>
+                f.FramingId == id
+                && f.Description == "Things have been bad for months."
+                && f.Options.SequenceEqual(options)
+                && f.Interpersonal
+                && f.ContextPrompt == "How long has this been going on?"),
+            Arg.Any<CancellationToken>());
+    }
+
+    public static IEnumerable<object[]> FramingFailureExceptions()
+    {
+        yield return [new InsufficientCoinsException(1, 0)];
+        yield return [new DecisionUnavailableException("the advisor is down")];
+        yield return [new MalformedAdvisorResponseException("not JSON")];
+        yield return [new HttpRequestException("no signal")];
+    }
+
+    [Theory]
+    [MemberData(nameof(FramingFailureExceptions))]
+    public async Task FrameAsync_WhenItFails_ShouldFallThroughToManualEntryNotBlock(Exception exception)
+    {
+        // Arrange — no coins, the advisor down, a malformed reply, no signal at all: whichever it
+        // is, this must never be a dead end. "A degraded feature must never be the thing that
+        // stops someone asking."
+        var vm = BuildVm(framingClient: FailingFramingClient(exception));
+        vm.Description = "Things have been bad for months.";
+
+        // Act
+        await vm.FrameAsync();
+
+        // Assert
+        vm.Stage.Should().Be(AskStage.Confirm);
+        vm.Options.Should().Equal(string.Empty, string.Empty);
+        vm.FramingId.Should().BeNull();
+        vm.ContextPrompt.Should().BeNull();
+        vm.FramingFailed.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task FrameAsync_WhenItFails_ShouldNotSaveAnything()
+    {
+        // Arrange
+        var framingStore = Substitute.For<IFramingStore>();
+        var vm = BuildVm(
+            framingClient: FailingFramingClient(new DecisionUnavailableException("down")),
+            framingStore: framingStore);
+        vm.Description = "Things have been bad.";
+
+        // Act
+        await vm.FrameAsync();
+
+        // Assert — there is no receipt, so there is nothing to save.
+        await framingStore.DidNotReceive().SaveAsync(Arg.Any<SavedFraming>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task FrameAsync_WhenItFailsAfterAnEarlierSuccess_ShouldClearThePreviousReceipt()
+    {
+        // Arrange — a second attempt (after editing the description and trying again) that fails
+        // must not leave a stale receipt from the first, successful one lying around.
+        var succeeded = new FramingResult(Guid.NewGuid(), ["Leave now", "Stay"], false, true, "Anything else?", 4);
+        var client = Substitute.For<IFramingClient>();
+        client.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(succeeded);
+        var vm = BuildVm(framingClient: client);
+        vm.Description = "First description.";
+        await vm.FrameAsync();
+
+        // Act — reconfigure the same client to fail, as if the advisor went down between attempts.
+        client.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsForAnyArgs(new DecisionUnavailableException("down"));
+        vm.Description = "Second description.";
+        await vm.FrameAsync();
+
+        // Assert
+        vm.FramingId.Should().BeNull();
+        vm.ContextPrompt.Should().BeNull();
+        vm.FramingFailed.Should().BeTrue();
+    }
+
+    // ===== SkipToManualEntry =====
+
+    [Fact]
+    public void SkipToManualEntry_ShouldMoveToConfirmWithTwoEmptyOptions()
+    {
+        // Arrange
+        var vm = BuildVm();
+
+        // Act
+        vm.SkipToManualEntry();
+
+        // Assert
+        vm.Stage.Should().Be(AskStage.Confirm);
+        vm.Options.Should().Equal(string.Empty, string.Empty);
+        vm.FramingId.Should().BeNull();
+        vm.ContextPrompt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task SkipToManualEntry_ShouldClearAnyFramingReceiptAlreadyDrafted()
+    {
+        // Arrange — someone who framed, didn't like the result, and bailed to type it themselves.
+        var result = new FramingResult(Guid.NewGuid(), ["Leave now", "Stay", "Say it first"], false, true, "Anything else?", 4);
+        var vm = BuildVm(framingClient: SucceedingFramingClient(result));
+        vm.Description = "desc";
+        await vm.FrameAsync();
+
+        // Act
+        vm.SkipToManualEntry();
+
+        // Assert
+        vm.FramingId.Should().BeNull();
+        vm.ContextPrompt.Should().BeNull();
+        vm.Options.Should().Equal(string.Empty, string.Empty);
+    }
+
+    // ===== RemoveOptionAt / CanRemoveOption =====
+
+    [Fact]
+    public void RemoveOptionAt_WithThreeOptions_ShouldLeaveTwo()
+    {
+        // Arrange
+        var vm = BuildVm();
+        vm.Options.Add("Say it first");
+
+        // Act
+        vm.RemoveOptionAt(2);
+
+        // Assert
+        vm.Options.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void RemoveOptionAt_WithTwoOptions_ShouldDoNothing()
+    {
+        // Arrange — the floor is two: there is no control anywhere that goes below it.
+        var vm = BuildVm();
+        vm.Options[0] = "Quit my job";
+        vm.Options[1] = "Keep my job";
+
+        // Act
+        vm.RemoveOptionAt(0);
+
+        // Assert
+        vm.Options.Should().Equal("Quit my job", "Keep my job");
+    }
+
+    [Fact]
+    public void CanRemoveOption_WithTwoOptions_ShouldBeFalse()
+    {
+        // Arrange
+        var vm = BuildVm();
+
+        // Act & Assert
+        vm.CanRemoveOption.Should().BeFalse();
+    }
+
+    [Fact]
+    public void CanRemoveOption_WithThreeOptions_ShouldBeTrue()
+    {
+        // Arrange
+        var vm = BuildVm();
+        vm.Options.Add("Say it first");
+
+        // Act & Assert
+        vm.CanRemoveOption.Should().BeTrue();
+    }
 
     // ===== CanSubmit =====
 
@@ -64,10 +321,23 @@ public class DilemmaViewModelTests
         var vm = BuildVm();
 
         // Act
-        vm.OptionA = a;
-        vm.OptionB = b;
+        vm.Options[0] = a;
+        vm.Options[1] = b;
 
         // Assert
+        vm.CanSubmit.Should().BeFalse();
+    }
+
+    [Fact]
+    public void CanSubmit_WithABlankOption_ShouldBeFalse()
+    {
+        // Arrange — three options on screen, the third one still blank.
+        var vm = BuildVm();
+        vm.Options[0] = "Leave now";
+        vm.Options[1] = "Stay";
+        vm.Options.Add("   ");
+
+        // Act & Assert
         vm.CanSubmit.Should().BeFalse();
     }
 
@@ -78,8 +348,8 @@ public class DilemmaViewModelTests
         var vm = BuildVm();
 
         // Act
-        vm.OptionA = "Quit my job";
-        vm.OptionB = "Keep my job";
+        vm.Options[0] = "Quit my job";
+        vm.Options[1] = "Keep my job";
 
         // Assert
         vm.CanSubmit.Should().BeTrue();
@@ -92,8 +362,8 @@ public class DilemmaViewModelTests
         var vm = BuildVm();
 
         // Act
-        vm.OptionA = new string('a', Dilemma.MaxOptionLength);
-        vm.OptionB = "Keep my job";
+        vm.Options[0] = new string('a', Dilemma.MaxOptionLength);
+        vm.Options[1] = "Keep my job";
 
         // Assert
         vm.CanSubmit.Should().BeTrue();
@@ -108,8 +378,8 @@ public class DilemmaViewModelTests
         // Act
         var act = () =>
         {
-            vm.OptionA = new string('a', Dilemma.MaxOptionLength + 1);
-            vm.OptionB = "Keep my job";
+            vm.Options[0] = new string('a', Dilemma.MaxOptionLength + 1);
+            vm.Options[1] = "Keep my job";
         };
 
         // Assert
@@ -118,39 +388,68 @@ public class DilemmaViewModelTests
     }
 
     [Fact]
-    public void CanSubmit_WhenContextExceedsMaxLength_ShouldBeFalse()
+    public void CanSubmit_WhenDescriptionIsExtremelyLong_ShouldStillBeTrueGivenValidOptions()
     {
-        // Arrange
+        // Arrange — context is never part of this gate: BuildRequestAsync caps the combined
+        // context itself rather than blocking submission on it.
         var vm = BuildVm();
-        vm.OptionA = "Quit my job";
-        vm.OptionB = "Keep my job";
+        vm.Options[0] = "Quit my job";
+        vm.Options[1] = "Keep my job";
 
         // Act
-        vm.Context = new string('c', Dilemma.MaxContextLength + 1);
-
-        // Assert
-        vm.CanSubmit.Should().BeFalse();
-    }
-
-    [Fact]
-    public void CanSubmit_WhenContextIsWhitespaceOnly_ShouldStillBeTrue()
-    {
-        // Arrange
-        var vm = BuildVm();
-        vm.OptionA = "Quit my job";
-        vm.OptionB = "Keep my job";
-
-        // Act
-        vm.Context = "   ";
+        vm.Description = new string('d', Dilemma.MaxContextLength * 2);
 
         // Assert
         vm.CanSubmit.Should().BeTrue();
     }
 
-    // ===== BuildRequestAsync =====
+    // ===== Per-option counters =====
 
-    private static readonly PersonaSummary SamplePersona =
-        new("the-pragmatist", "The Pragmatist", "Cost, time, effort and how easily it is undone");
+    [Fact]
+    public void OptionCounter_ForAGivenIndex_ShouldCountThatOptionsTrimmedLength()
+    {
+        // Arrange
+        var vm = BuildVm();
+        vm.Options[0] = "Quit my job";
+
+        // Act & Assert
+        vm.OptionCounter(0).Should().Be($"11 / {Dilemma.MaxOptionLength}");
+    }
+
+    [Fact]
+    public void OptionIsOverLimit_WhenAnOptionExceedsMaxLength_ShouldBeTrue()
+    {
+        // Arrange
+        var vm = BuildVm();
+        vm.Options[0] = new string('a', Dilemma.MaxOptionLength + 1);
+
+        // Act & Assert
+        vm.OptionIsOverLimit(0).Should().BeTrue();
+    }
+
+    [Fact]
+    public void ShowOptionCounter_WhenNearTheLimit_ShouldBeTrue()
+    {
+        // Arrange
+        var vm = BuildVm();
+        vm.Options[0] = new string('a', (int)(Dilemma.MaxOptionLength * 0.85));
+
+        // Act & Assert
+        vm.ShowOptionCounter(0).Should().BeTrue();
+    }
+
+    [Fact]
+    public void ShowOptionCounter_WellBelowTheLimit_ShouldBeFalse()
+    {
+        // Arrange
+        var vm = BuildVm();
+        vm.Options[0] = "Quit my job";
+
+        // Act & Assert
+        vm.ShowOptionCounter(0).Should().BeFalse();
+    }
+
+    // ===== BuildRequestAsync =====
 
     [Fact]
     public async Task BuildRequestAsync_WhenCanSubmitIsFalse_ShouldReturnNull()
@@ -171,8 +470,8 @@ public class DilemmaViewModelTests
     {
         // Arrange
         var vm = BuildVm();
-        vm.OptionA = "Quit my job";
-        vm.OptionB = "Keep my job";
+        vm.Options[0] = "Quit my job";
+        vm.Options[1] = "Keep my job";
 
         // Act
         var request = await vm.BuildRequestAsync();
@@ -186,8 +485,8 @@ public class DilemmaViewModelTests
     {
         // Arrange — FakeProfileRepository's LoadProfileAsync defaults to OceanProfile.None.
         var vm = BuildVm();
-        vm.OptionA = "Quit my job";
-        vm.OptionB = "Keep my job";
+        vm.Options[0] = "Quit my job";
+        vm.Options[1] = "Keep my job";
         vm.Persona = SamplePersona;
 
         // Act
@@ -209,8 +508,8 @@ public class DilemmaViewModelTests
             TraitScore.From(30), TraitScore.From(70));
         await repository.SaveProfileAsync(stored);
         var vm = BuildVm(repository: repository);
-        vm.OptionA = "Quit my job";
-        vm.OptionB = "Keep my job";
+        vm.Options[0] = "Quit my job";
+        vm.Options[1] = "Keep my job";
         vm.Persona = SamplePersona;
 
         // Act
@@ -221,13 +520,13 @@ public class DilemmaViewModelTests
     }
 
     [Fact]
-    public async Task BuildRequestAsync_WithWhitespaceOnlyContext_ShouldMapToNullContext()
+    public async Task BuildRequestAsync_WithEmptyDescriptionAndNoAnswer_ShouldMapToNullContext()
     {
         // Arrange
         var vm = BuildVm();
-        vm.OptionA = "Quit my job";
-        vm.OptionB = "Keep my job";
-        vm.Context = "   ";
+        vm.Options[0] = "Quit my job";
+        vm.Options[1] = "Keep my job";
+        vm.Description = "   ";
         vm.Persona = SamplePersona;
 
         // Act
@@ -242,9 +541,9 @@ public class DilemmaViewModelTests
     {
         // Arrange
         var vm = BuildVm();
-        vm.OptionA = "Quit my job";
-        vm.OptionB = "Keep my job";
-        vm.Context = "I have savings";
+        vm.Options[0] = "Quit my job";
+        vm.Options[1] = "Keep my job";
+        vm.Description = "I have savings";
         vm.Weight = 4;
         vm.Persona = SamplePersona;
 
@@ -257,6 +556,120 @@ public class DilemmaViewModelTests
         request.Dilemma.Context.Should().Be("I have savings");
         request.Weight.Value.Should().Be(4);
         request.Persona.Value.Should().Be("the-pragmatist");
+    }
+
+    [Fact]
+    public async Task BuildRequestAsync_WithThreeOptions_ShouldMapAllThree()
+    {
+        // Arrange
+        var vm = BuildVm();
+        vm.Options[0] = "Quit my job";
+        vm.Options[1] = "Keep my job";
+        vm.Options.Add("Go part-time");
+        vm.Persona = SamplePersona;
+
+        // Act
+        var request = await vm.BuildRequestAsync();
+
+        // Assert
+        request!.Dilemma.Options.Should().Equal("Quit my job", "Keep my job", "Go part-time");
+    }
+
+    [Fact]
+    public async Task BuildRequestAsync_WhenDescriptionAloneExceedsMax_ShouldTruncateItAsLastResort()
+    {
+        // Arrange — the last-resort case: nothing left to trim but the description itself.
+        var vm = BuildVm();
+        vm.Options[0] = "Quit my job";
+        vm.Options[1] = "Keep my job";
+        vm.Description = new string('d', Dilemma.MaxContextLength + 50);
+        vm.Persona = SamplePersona;
+
+        // Act
+        var request = await vm.BuildRequestAsync();
+
+        // Assert
+        request!.Dilemma.Context!.Length.Should().Be(Dilemma.MaxContextLength);
+    }
+
+    // ===== Submit: description as context, and the framing id carried alongside =====
+
+    [Fact]
+    public async Task Submit_ShouldSendTheDescriptionAsContextAndCarryTheFramingId()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var result = new FramingResult(id, ["Leave now", "Stay"], false, false, null, 4);
+        var vm = BuildVm(framingClient: SucceedingFramingClient(result));
+        vm.Description = "Things have been bad for months.";
+
+        // Act
+        await vm.FrameAsync();
+        vm.Persona = SamplePersona;
+        var request = await vm.BuildRequestAsync();
+
+        // Assert — the description becomes the context the advisor sees, and the receipt stays
+        // on the view model for the caller to carry alongside the request.
+        request.Should().NotBeNull();
+        request!.Dilemma.Context.Should().Be("Things have been bad for months.");
+        vm.FramingId.Should().Be(id);
+    }
+
+    [Fact]
+    public async Task Submit_WithAnAnsweredFollowUp_ShouldAppendItToTheContext()
+    {
+        // Arrange
+        var result = new FramingResult(
+            Guid.NewGuid(), ["Leave now", "Stay"], false, true, "How long has this been going on?", 4);
+        var vm = BuildVm(framingClient: SucceedingFramingClient(result));
+        vm.Description = "Things have been bad.";
+        await vm.FrameAsync();
+        vm.ContextAnswer = "About six months.";
+        vm.Persona = SamplePersona;
+
+        // Act
+        var request = await vm.BuildRequestAsync();
+
+        // Assert
+        request!.Dilemma.Context.Should().Be("Things have been bad. About six months.");
+    }
+
+    [Fact]
+    public async Task Submit_WithAnUnansweredFollowUp_ShouldNotAppendAnything()
+    {
+        // Arrange — the prompt came back, but the person never answered it.
+        var result = new FramingResult(
+            Guid.NewGuid(), ["Leave now", "Stay"], false, true, "How long has this been going on?", 4);
+        var vm = BuildVm(framingClient: SucceedingFramingClient(result));
+        vm.Description = "Things have been bad.";
+        await vm.FrameAsync();
+        vm.Persona = SamplePersona;
+
+        // Act
+        var request = await vm.BuildRequestAsync();
+
+        // Assert
+        request!.Dilemma.Context.Should().Be("Things have been bad.");
+    }
+
+    [Fact]
+    public async Task Submit_WhenTheCombinedContextExceedsMax_ShouldTrimTheAnswerNotTheDescription()
+    {
+        // Arrange — the description must never be the thing that gets cut to make room.
+        var description = new string('d', Dilemma.MaxContextLength - 10);
+        var result = new FramingResult(Guid.NewGuid(), ["Leave now", "Stay"], false, true, "Anything else?", 4);
+        var vm = BuildVm(framingClient: SucceedingFramingClient(result));
+        vm.Description = description;
+        await vm.FrameAsync();
+        vm.ContextAnswer = new string('a', 100);
+        vm.Persona = SamplePersona;
+
+        // Act
+        var request = await vm.BuildRequestAsync();
+
+        // Assert
+        request!.Dilemma.Context.Should().StartWith(description);
+        request.Dilemma.Context!.Length.Should().Be(Dilemma.MaxContextLength);
     }
 
     // ===== Dictation =====
@@ -289,17 +702,17 @@ public class DilemmaViewModelTests
         var vm = BuildVm(dictation: dictation);
 
         // Act
-        await vm.DictateAsync(DilemmaField.OptionA);
+        await vm.DictateAsync(DilemmaField.Description);
 
         // Assert
-        vm.OptionA.Should().BeEmpty();
+        vm.Description.Should().BeEmpty();
         await dictation.DidNotReceive().ListenAsync(Arg.Any<CancellationToken>());
     }
 
     [Theory]
+    [InlineData(DilemmaField.Description)]
     [InlineData(DilemmaField.OptionA)]
     [InlineData(DilemmaField.OptionB)]
-    [InlineData(DilemmaField.Context)]
     public async Task DictateAsync_WhenAvailableAndSomethingIsHeard_ShouldFillTheRequestedField(DilemmaField field)
     {
         // Arrange
@@ -311,9 +724,9 @@ public class DilemmaViewModelTests
         // Assert
         var actual = field switch
         {
-            DilemmaField.OptionA => vm.OptionA,
-            DilemmaField.OptionB => vm.OptionB,
-            DilemmaField.Context => vm.Context,
+            DilemmaField.Description => vm.Description,
+            DilemmaField.OptionA => vm.Options[0],
+            DilemmaField.OptionB => vm.Options[1],
             _ => throw new ArgumentOutOfRangeException(nameof(field)),
         };
         actual.Should().Be("quit my job");
@@ -324,13 +737,13 @@ public class DilemmaViewModelTests
     {
         // Arrange — cancellation or silence: ListenAsync returns null rather than throwing.
         var vm = BuildVm(dictation: AvailableDictation(heard: null));
-        vm.OptionA = "existing text";
+        vm.Options[0] = "existing text";
 
         // Act
         await vm.DictateAsync(DilemmaField.OptionA);
 
         // Assert
-        vm.OptionA.Should().Be("existing text");
+        vm.Options[0].Should().Be("existing text");
     }
 
     // ===== WeightLabel =====
@@ -503,10 +916,23 @@ public class DilemmaViewModelTests
         vm.LoadFromPastDecision(BuildPastDecision());
 
         // Assert
-        vm.OptionA.Should().Be("Quit my job");
-        vm.OptionB.Should().Be("Stay put");
-        vm.Context.Should().Be("Eight months of savings.");
+        vm.Options.Should().Equal("Quit my job", "Stay put");
+        vm.Description.Should().Be("Eight months of savings.");
         vm.Weight.Should().Be(4);
+    }
+
+    [Fact]
+    public void LoadFromPastDecision_ShouldMoveStraightToConfirm()
+    {
+        // Arrange — restoring an exact past decision has nothing to describe; it lands directly
+        // on the options.
+        var vm = BuildVm();
+
+        // Act
+        vm.LoadFromPastDecision(BuildPastDecision());
+
+        // Assert
+        vm.Stage.Should().Be(AskStage.Confirm);
     }
 
     [Fact]
@@ -525,7 +951,7 @@ public class DilemmaViewModelTests
     }
 
     [Fact]
-    public void LoadFromPastDecision_WithNoStoredContext_ShouldLeaveContextEmptyRatherThanNull()
+    public void LoadFromPastDecision_WithNoStoredContext_ShouldLeaveDescriptionEmptyRatherThanNull()
     {
         // Arrange
         var vm = BuildVm();
@@ -534,7 +960,21 @@ public class DilemmaViewModelTests
         vm.LoadFromPastDecision(BuildPastDecision(context: null));
 
         // Assert
-        vm.Context.Should().Be(string.Empty);
+        vm.Description.Should().Be(string.Empty);
+    }
+
+    [Fact]
+    public void LoadFromPastDecision_ShouldClearAnyExistingFramingReceipt()
+    {
+        // Arrange — a re-ask never carries a stale receipt from whatever was on screen before.
+        var vm = BuildVm();
+
+        // Act
+        vm.LoadFromPastDecision(BuildPastDecision());
+
+        // Assert
+        vm.FramingId.Should().BeNull();
+        vm.ContextPrompt.Should().BeNull();
     }
 
     [Fact]
@@ -542,9 +982,9 @@ public class DilemmaViewModelTests
     {
         // Arrange — this is the safety invariant that matters most: re-loading a past decision
         // must be indistinguishable, cost-wise, from opening the Ask screen fresh. Nothing here
-        // calls a decision client or coin ledger at all, so there is nothing to assert on except
-        // that the screen still requires an explicit persona (and therefore an explicit submit)
-        // before a request can be built.
+        // calls a decision client, framing client, or coin ledger at all, so there is nothing to
+        // assert on except that the screen still requires an explicit persona (and therefore an
+        // explicit submit) before a request can be built.
         var vm = BuildVm();
 
         // Act

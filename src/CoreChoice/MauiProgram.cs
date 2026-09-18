@@ -57,6 +57,7 @@ public static class MauiProgram
         builder.Services.AddTransient<IDecisionClient>(sp => sp.GetRequiredService<CoreChoiceApiClient>());
         builder.Services.AddTransient<ICoinLedgerClient>(sp => sp.GetRequiredService<CoreChoiceApiClient>());
         builder.Services.AddTransient<IPersonaCatalog>(sp => sp.GetRequiredService<CoreChoiceApiClient>());
+        builder.Services.AddTransient<IFramingClient>(sp => sp.GetRequiredService<CoreChoiceApiClient>());
 
         // Voice dictation for the dilemma fields. The permission prompt happens inside
         // AndroidVoiceDictation.ListenAsync, at the moment the mic is tapped — never here.
@@ -71,6 +72,7 @@ public static class MauiProgram
             options.UseSqlite($"Data Source={databasePath}"));
         builder.Services.AddSingleton<IProfileRepository, SqliteProfileRepository>();
         builder.Services.AddSingleton<IDecisionHistory, SqliteDecisionHistory>();
+        builder.Services.AddSingleton<IFramingStore, SqliteFramingStore>();
 
         // The personality-test flow: intro, the 50 items, and the free result.
         builder.Services.AddTransient<TestIntroViewModel>();
