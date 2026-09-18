@@ -72,6 +72,22 @@
             </VerticalStackLayout>
         </Border>
 
+        <!-- LimitsNote is empty unless Interpersonal is true (see DecisionAnalysis's own doc
+             comment); IsNotEmptyConverter is the app's existing mechanism for "shown only when
+             non-empty" (see CoinsPage.xaml / ProfilePage.xaml), used here rather than inventing a
+             second one alongside IsPersonalized's plain-bool check above. Same visual treatment
+             and theme tokens as the PersonalityNote card immediately above it. -->
+        <Border Style="{StaticResource AccentCardBorder}" Padding="18,18,18,20" Margin="0,0,0,22"
+                IsVisible="{Binding Analysis.LimitsNote, Converter={StaticResource IsNotEmptyConverter}}">
+            <VerticalStackLayout Spacing="11">
+                <Label Text="WHAT WOULD CHANGE THIS ANSWER" Style="{StaticResource MicroLabel}"
+                       TextColor="{DynamicResource Accent}" FontSize="11" />
+                <Label Text="{Binding Analysis.LimitsNote}"
+                       FontFamily="Lora" FontSize="16" LineHeight="1.6"
+                       TextColor="{DynamicResource InkSoft}" LineBreakMode="WordWrap" />
+            </VerticalStackLayout>
+        </Border>
+
         <VerticalStackLayout Spacing="15" BindableLayout.ItemsSource="{Binding Analysis.Reasoning}">
             <BindableLayout.ItemTemplate>
                 <DataTemplate x:DataType="x:String">
