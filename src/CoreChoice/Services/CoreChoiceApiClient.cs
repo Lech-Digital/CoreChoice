@@ -14,7 +14,7 @@ namespace CoreChoice.Services;
 /// understand — a screen should never see a bare <see cref="HttpRequestException"/> or status code.
 /// </summary>
 internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity deviceIdentity, IOptions<ApiOptions> options)
-    : IDecisionClient, ICoinLedgerClient, IPersonaCatalog
+    : IDecisionClient, ICoinLedgerClient, IPersonaCatalog, IFramingClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -104,6 +104,19 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
                 throw new MalformedAdvisorResponseException(
                     $"unexpected status {(int)response.StatusCode} from promo redemption");
         }
+    }
+
+    /// <summary>
+    /// Calls <c>POST /api/dilemma/frame</c>. The description leaves the device only in this one
+    /// request body — never logged, never sent anywhere else, and never echoed back by the
+    /// server's response, which is why <see cref="FramingResult"/> has no field for it.
+    /// </summary>
+    public async Task<FramingResult> FrameAsync(string description, CancellationToken ct = default)
+    {
+        var deviceId = await deviceIdentity.GetOrCreateAsync(ct);
+        var response = await SendAsync(HttpMethod.Post, "api/dilemma/frame", new { deviceId, description }, ct);
+        var dto = await ReadAsync<FramingResponseDto>(response, ct);
+        return new FramingResult(dto.FramingId, dto.Options, dto.Interpersonal, dto.ContextThin, dto.ContextPrompt, dto.Balance);
     }
 
     public async Task<IReadOnlyList<PersonaSummary>> GetPersonasAsync(CancellationToken ct = default)
@@ -327,6 +340,14 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
     private sealed record PromoRedeemDto(int CoinsGranted, int Balance);
 
     private sealed record PersonaDto(string Id, string DisplayName, string Description);
+
+    private sealed record FramingResponseDto(
+        Guid FramingId,
+        IReadOnlyList<string> Options,
+        bool Interpersonal,
+        bool ContextThin,
+        string? ContextPrompt,
+        int Balance);
 
     private sealed record OptionAssessmentDto(
         string Option, IReadOnlyList<string> Strengths, IReadOnlyList<string> Risks);
