@@ -29,6 +29,13 @@ public class GeminiClientTests
         new(new HttpClient(handler) { BaseAddress = new Uri("https://example.test/") },
             Options.Create(new GeminiOptions { ApiKey = apiKey, Model = "gemini-flash-lite-latest" }));
 
+    private static GeminiClient ClientReturning(string analysisJson)
+    {
+        var handler = new StubHttpMessageHandler(
+            StubHttpMessageHandler.Json(StubHttpMessageHandler.Envelope(analysisJson)));
+        return Build(handler);
+    }
+
     [Fact]
     public async Task AnalyseAsync_WithAValidResponse_ShouldReturnTheAnalysisAndUsage()
     {
@@ -44,7 +51,7 @@ public class GeminiClientTests
         result.Analysis.Recommendation.Should().Be("Take the job in Berlin");
         result.Analysis.Confidence.Should().Be(68);
         result.Analysis.Reasoning.Should().HaveCount(2);
-        result.Analysis.OptionA.Strengths.Should().ContainSingle();
+        result.Analysis.Options[0].Strengths.Should().ContainSingle();
         result.Analysis.IsPersonalized.Should().BeTrue();
         result.Usage.PromptTokens.Should().Be(120);
         result.Usage.OutputTokens.Should().Be(80);
@@ -101,9 +108,13 @@ public class GeminiClientTests
               "recommendation": "Take the job in Berlin",
               "confidence": {{confidence.ToString(System.Globalization.CultureInfo.InvariantCulture)}},
               "reasoning": ["The upside compounds", "The downside is bounded"],
-              "optionA": { "strengths": ["Growth"], "risks": ["Uprooting"] },
-              "optionB": { "strengths": ["Stability"], "risks": ["Stagnation"] },
-              "personalityNote": "Your high openness favours the unfamiliar option."
+              "options": [
+                { "option": "Take the job in Berlin", "strengths": ["Growth"], "risks": ["Uprooting"] },
+                { "option": "Stay put", "strengths": ["Stability"], "risks": ["Stagnation"] }
+              ],
+              "personalityNote": "Your high openness favours the unfamiliar option.",
+              "limitsNote": "",
+              "interpersonal": false
             }
             """;
         var handler = new StubHttpMessageHandler(
@@ -289,5 +300,46 @@ public class GeminiClientTests
         handler.CallCount.Should().Be(2);
         result.Analysis.Recommendation.Should().Be("Take the job in Berlin");
         result.Analysis.Confidence.Should().Be(68);
+    }
+
+    [Fact]
+    public async Task AnalyseAsync_WithThreeOptionsReturned_ShouldMapThemInOrder()
+    {
+        // Arrange
+        var json = """
+        {"recommendation":"Say it first","confidence":45,"reasoning":["you have not said it"],
+         "options":[{"option":"Leave now","strengths":["clean"],"risks":["final"]},
+                    {"option":"Stay","strengths":["familiar"],"risks":["unchanged"]},
+                    {"option":"Say it first","strengths":["honest"],"risks":["hard"]}],
+         "personalityNote":"","limitsNote":"What would he say has changed?","interpersonal":true}
+        """;
+        var client = ClientReturning(json);
+
+        // Act
+        var result = await client.AnalyseAsync("system", "user", personalized: false);
+
+        // Assert
+        result.Analysis.Options.Select(o => o.Option)
+            .Should().Equal("Leave now", "Stay", "Say it first");
+        result.Analysis.Interpersonal.Should().BeTrue();
+        result.Analysis.LimitsNote.Should().Be("What would he say has changed?");
+    }
+
+    [Fact]
+    public async Task AnalyseAsync_WithFewerThanTwoOptions_ShouldThrowMalformed()
+    {
+        // Arrange
+        var json = """
+        {"recommendation":"x","confidence":45,"reasoning":[],
+         "options":[{"option":"Only one","strengths":[],"risks":[]}],
+         "personalityNote":"","limitsNote":"","interpersonal":false}
+        """;
+        var client = ClientReturning(json);
+
+        // Act
+        var act = async () => await client.AnalyseAsync("system", "user", personalized: false);
+
+        // Assert
+        await act.Should().ThrowAsync<MalformedAdvisorResponseException>();
     }
 }

@@ -88,9 +88,13 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
           "recommendation": "Take the job in Berlin",
           "confidence": 68,
           "reasoning": ["The upside compounds", "The downside is bounded"],
-          "optionA": { "strengths": ["Growth"], "risks": ["Uprooting"] },
-          "optionB": { "strengths": ["Stability"], "risks": ["Stagnation"] },
-          "personalityNote": "Your high openness favours the unfamiliar option."
+          "options": [
+            { "option": "Take the job in Berlin", "strengths": ["Growth"], "risks": ["Uprooting"] },
+            { "option": "Stay put", "strengths": ["Stability"], "risks": ["Stagnation"] }
+          ],
+          "personalityNote": "Your high openness favours the unfamiliar option.",
+          "limitsNote": "",
+          "interpersonal": false
         }
         """;
 }

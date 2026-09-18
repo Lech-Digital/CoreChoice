@@ -93,8 +93,15 @@ public sealed class GeminiClient(
                 throw new MalformedAdvisorResponseException($"analysis was not JSON: {ex.Message}");
             }
 
-            if (payload?.Recommendation is null or "" || payload.OptionA is null || payload.OptionB is null)
+            if (payload?.Recommendation is null or "")
                 throw new MalformedAdvisorResponseException("analysis did not match the schema");
+
+            if (payload.Options is null
+                || payload.Options.Count < Dilemma.MinOptions
+                || payload.Options.Count > Dilemma.MaxOptions)
+                throw new MalformedAdvisorResponseException(
+                    $"analysis returned {payload.Options?.Count ?? 0} option(s), expected " +
+                    $"{Dilemma.MinOptions}-{Dilemma.MaxOptions}");
 
             var analysis = new DecisionAnalysis(
                 payload.Recommendation.Trim(),
@@ -104,10 +111,14 @@ public sealed class GeminiClient(
                 // model that ignores the schema) and then round to the nearest whole point.
                 (int)Math.Round(Math.Clamp(payload.Confidence, 0, 100), MidpointRounding.AwayFromZero),
                 Clean(payload.Reasoning),
-                new OptionAssessment("A", Clean(payload.OptionA.Strengths), Clean(payload.OptionA.Risks)),
-                new OptionAssessment("B", Clean(payload.OptionB.Strengths), Clean(payload.OptionB.Risks)),
+                payload.Options
+                    .Select(o => new OptionAssessment(
+                        o.Option?.Trim() ?? string.Empty, Clean(o.Strengths), Clean(o.Risks)))
+                    .ToList(),
                 payload.PersonalityNote?.Trim() ?? string.Empty,
-                personalized);
+                personalized,
+                payload.LimitsNote?.Trim() ?? string.Empty,
+                payload.Interpersonal);
 
             return new DecisionResult(analysis, usage);
         }
@@ -197,12 +208,14 @@ public sealed class GeminiClient(
         [JsonPropertyName("recommendation")] public string? Recommendation { get; set; }
         [JsonPropertyName("confidence")] public double Confidence { get; set; }
         [JsonPropertyName("reasoning")] public string[]? Reasoning { get; set; }
-        [JsonPropertyName("optionA")] public Side? OptionA { get; set; }
-        [JsonPropertyName("optionB")] public Side? OptionB { get; set; }
+        [JsonPropertyName("options")] public List<OptionPayload>? Options { get; set; }
         [JsonPropertyName("personalityNote")] public string? PersonalityNote { get; set; }
+        [JsonPropertyName("limitsNote")] public string? LimitsNote { get; set; }
+        [JsonPropertyName("interpersonal")] public bool Interpersonal { get; set; }
 
-        internal sealed class Side
+        internal sealed class OptionPayload
         {
+            [JsonPropertyName("option")] public string? Option { get; set; }
             [JsonPropertyName("strengths")] public string[]? Strengths { get; set; }
             [JsonPropertyName("risks")] public string[]? Risks { get; set; }
         }

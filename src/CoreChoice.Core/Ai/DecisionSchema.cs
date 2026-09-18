@@ -14,10 +14,11 @@ internal static class DecisionSchema
         type = "OBJECT",
         properties = new
         {
+            option = new { type = "STRING" },
             strengths = new { type = "ARRAY", items = new { type = "STRING" } },
             risks = new { type = "ARRAY", items = new { type = "STRING" } },
         },
-        required = new[] { "strengths", "risks" },
+        required = new[] { "option", "strengths", "risks" },
     };
 
     public static object Value => new
@@ -33,10 +34,15 @@ internal static class DecisionSchema
             // our side — see GeminiClient.Payload.Confidence, which is a double for the same reason.
             confidence = new { type = "NUMBER" },
             reasoning = new { type = "ARRAY", items = new { type = "STRING" } },
-            optionA = OptionSchema,
-            optionB = OptionSchema,
+            options = new { type = "ARRAY", items = OptionSchema },
             personalityNote = new { type = "STRING" },
+            limitsNote = new { type = "STRING" },
+            interpersonal = new { type = "BOOLEAN" },
         },
-        required = new[] { "recommendation", "confidence", "reasoning", "optionA", "optionB", "personalityNote" },
+        required = new[]
+        {
+            "recommendation", "confidence", "reasoning", "options",
+            "personalityNote", "limitsNote", "interpersonal",
+        },
     };
 }

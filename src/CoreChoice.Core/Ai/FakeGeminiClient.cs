@@ -16,10 +16,15 @@ public sealed class FakeGeminiClient : IGeminiClient
             Recommendation: "Option A",
             Confidence: 60,
             Reasoning: ["This is a stub response because no Gemini key is configured."],
-            OptionA: new OptionAssessment("A", ["stubbed strength"], ["stubbed risk"]),
-            OptionB: new OptionAssessment("B", ["stubbed strength"], ["stubbed risk"]),
+            Options:
+            [
+                new OptionAssessment("A", ["stubbed strength"], ["stubbed risk"]),
+                new OptionAssessment("B", ["stubbed strength"], ["stubbed risk"]),
+            ],
             PersonalityNote: personalized ? "Stubbed personality note." : string.Empty,
-            IsPersonalized: personalized);
+            IsPersonalized: personalized,
+            LimitsNote: string.Empty,
+            Interpersonal: false);
 
         return Task.FromResult(new DecisionResult(analysis, TokenUsage.Empty));
     }
