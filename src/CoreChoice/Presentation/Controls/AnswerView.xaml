@@ -2,6 +2,7 @@
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:controls="clr-namespace:CoreChoice.Presentation.Controls"
+             xmlns:presentation="clr-namespace:CoreChoice.Presentation"
              xmlns:domain="clr-namespace:CoreChoice.Domain;assembly=CoreChoice.Core"
              x:Class="CoreChoice.Presentation.Controls.AnswerView"
              x:Name="Root">
@@ -137,6 +138,26 @@
                 </DataTemplate>
             </BindableLayout.ItemTemplate>
         </VerticalStackLayout>
+
+        <!-- The long-term nudge into the test: shown only when THIS analysis came back
+             unpersonalized (no profile existed when it was asked) — the one moment the pitch is
+             concrete, a felt loss, rather than promised. The server already sets
+             Analysis.IsPersonalized false for a profile-less analysis (see the "BECAUSE IT IS YOU
+             ASKING" card above, which is the same flag's positive case), so nothing new is wired
+             up here beyond reading it. -->
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="0,24,0,0"
+              IsVisible="{Binding Analysis.IsPersonalized, Converter={StaticResource InvertedBoolConverter}}">
+            <Label Grid.Column="0" Text="{x:Static presentation:AskCopy.GenericAnswerNote}"
+                   FontFamily="DMSans" FontSize="13" LineHeight="1.5"
+                   TextColor="{DynamicResource Faint}" VerticalTextAlignment="Center" LineBreakMode="WordWrap" />
+            <Label Grid.Column="1" Text="{x:Static presentation:AskCopy.GenericAnswerAction}"
+                   FontFamily="DMSansMedium" FontSize="13" TextColor="{DynamicResource Accent}"
+                   VerticalTextAlignment="Center">
+                <Label.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnTakeTheTestTapped" />
+                </Label.GestureRecognizers>
+            </Label>
+        </Grid>
 
     </VerticalStackLayout>
 </ContentView>

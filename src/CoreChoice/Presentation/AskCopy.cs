@@ -67,4 +67,16 @@ public static class AskCopy
 
     /// <summary>The dictation button over the Describe screen's free-text box.</summary>
     public static string SpeakAction => "Speak";
+
+    /// <summary>Headline over the post-skip strip's own progress label
+    /// (<c>DilemmaViewModel.SkipStripLabel</c>) — shown only once, while no profile exists yet
+    /// and the strip has not been dismissed.</summary>
+    public static string SkipStripHeadline => "The advice gets sharper once it knows you";
+
+    /// <summary>The quiet line an answer closes with when it was not personalized — the one
+    /// moment the pitch for the test is concrete (a felt loss) rather than promised.</summary>
+    public static string GenericAnswerNote => "This was general advice — I don't know you yet.";
+
+    /// <summary>The link beside <see cref="GenericAnswerNote"/> into the test.</summary>
+    public static string GenericAnswerAction => "Take the test";
 }

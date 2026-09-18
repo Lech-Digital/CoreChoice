@@ -50,4 +50,12 @@ public partial class AnswerView : ContentView
         get => (bool)GetValue(ShowBothSidesProperty);
         set => SetValue(ShowBothSidesProperty, value);
     }
+
+    /// <summary>The long-term nudge's own link into the test — the same Profile tab route
+    /// <c>DilemmaPage</c>'s post-skip strip reaches. Navigating from a shared control rather than
+    /// its own host page is unusual, but there is no clean way to expose it as a bindable command
+    /// without a view model this control does not have (see this file's own header comment on why
+    /// <c>AnalysisViewModel</c> and <c>AnswerDetailViewModel</c> cannot share one).</summary>
+    private async void OnTakeTheTestTapped(object? sender, EventArgs e) =>
+        await Shell.Current.GoToAsync($"//{nameof(TestIntroPage)}");
 }

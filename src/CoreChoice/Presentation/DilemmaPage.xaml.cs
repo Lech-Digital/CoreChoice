@@ -55,6 +55,16 @@ public partial class DilemmaPage : ContentPage, IQueryAttributable
     private void OnSkipToManualEntryTapped(object? sender, EventArgs e) =>
         _viewModel.SkipToManualEntry();
 
+    /// <summary>The post-skip strip's own dismiss control — hides the strip for good, without
+    /// touching the test itself.</summary>
+    private void OnDismissSkipStripTapped(object? sender, EventArgs e) =>
+        _viewModel.DismissSkipStrip();
+
+    /// <summary>The post-skip strip's link into the test — the same Profile tab
+    /// <c>TestIntroPage.OnAskAQuestionTapped</c> already reaches from the opposite direction.</summary>
+    private async void OnTakeTheTestTapped(object? sender, EventArgs e) =>
+        await Shell.Current.GoToAsync($"//{nameof(TestIntroPage)}");
+
     /// <summary>A row of "you started this" on the Describe screen — the Grid's own
     /// <c>BindingContext</c> (set by the enclosing <c>DataTemplate</c>) is the tapped
     /// <see cref="ResumableFraming"/>.</summary>

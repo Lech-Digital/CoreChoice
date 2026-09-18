@@ -1,6 +1,7 @@
 using CoreChoice.Application;
 using CoreChoice.Domain;
 using CoreChoice.Presentation;
+using CoreChoice.Services;
 using FluentAssertions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -57,12 +58,14 @@ public class DilemmaViewModelTests
         IVoiceDictation? dictation = null,
         IPersonaCatalog? personaCatalog = null,
         IFramingClient? framingClient = null,
-        IFramingStore? framingStore = null) =>
+        IFramingStore? framingStore = null,
+        IOnboardingStore? onboardingStore = null) =>
         new(repository ?? new FakeProfileRepository(),
             dictation ?? AvailableDictation(),
             personaCatalog ?? OfflineCatalog(),
             framingClient ?? Substitute.For<IFramingClient>(),
-            framingStore ?? Substitute.For<IFramingStore>());
+            framingStore ?? Substitute.For<IFramingStore>(),
+            onboardingStore ?? Substitute.For<IOnboardingStore>());
 
     private static readonly PersonaSummary SamplePersona =
         new("the-pragmatist", "The Pragmatist", "Cost, time, effort and how easily it is undone");
@@ -1228,5 +1231,93 @@ public class DilemmaViewModelTests
         // Assert
         vm.Stage.Should().Be(AskStage.Describe);
         vm.FramingId.Should().BeNull();
+    }
+
+    // ===== The post-skip strip =====
+
+    [Fact]
+    public async Task InitializeAsync_WithNoProfileAndNotDismissed_ShouldShowTheStripLabelledTakeTheTest()
+    {
+        // Arrange
+        var onboardingStore = Substitute.For<IOnboardingStore>();
+        onboardingStore.SkipStripDismissed.Returns(false);
+        var vm = BuildVm(onboardingStore: onboardingStore);
+
+        // Act
+        await vm.InitializeAsync();
+
+        // Assert
+        vm.ShowSkipStrip.Should().BeTrue();
+        vm.SkipStripLabel.Should().Be("Take the test");
+    }
+
+    [Fact]
+    public async Task InitializeAsync_WithSomeButNotAllItemsAnswered_ShouldShowTheStripWithResumeProgress()
+    {
+        // Arrange
+        var repository = new FakeProfileRepository();
+        repository.SeedAnswers(Enumerable.Range(1, 7).Select(n => new KeyValuePair<int, int>(n, 3)));
+        var onboardingStore = Substitute.For<IOnboardingStore>();
+        onboardingStore.SkipStripDismissed.Returns(false);
+        var vm = BuildVm(repository: repository, onboardingStore: onboardingStore);
+
+        // Act
+        await vm.InitializeAsync();
+
+        // Assert
+        vm.ShowSkipStrip.Should().BeTrue();
+        vm.SkipStripLabel.Should().Be($"Resume · 7 of {IpipItemBank.ItemCount}");
+    }
+
+    [Fact]
+    public async Task InitializeAsync_WhenAProfileAlreadyExists_ShouldNeverShowTheStrip()
+    {
+        // Arrange — a finished, scored profile: the whole reason for the strip is gone.
+        var repository = new FakeProfileRepository();
+        repository.SeedAnswers(IpipItemBank.Items.Select(i => new KeyValuePair<int, int>(i.Number, 3)));
+        await repository.SaveProfileAsync(new OceanProfile(
+            TraitScore.From(50), TraitScore.From(50), TraitScore.From(50),
+            TraitScore.From(50), TraitScore.From(50)));
+        var onboardingStore = Substitute.For<IOnboardingStore>();
+        onboardingStore.SkipStripDismissed.Returns(false);
+        var vm = BuildVm(repository: repository, onboardingStore: onboardingStore);
+
+        // Act
+        await vm.InitializeAsync();
+
+        // Assert
+        vm.ShowSkipStrip.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task InitializeAsync_WhenAlreadyDismissed_ShouldNotShowTheStrip()
+    {
+        // Arrange
+        var onboardingStore = Substitute.For<IOnboardingStore>();
+        onboardingStore.SkipStripDismissed.Returns(true);
+        var vm = BuildVm(onboardingStore: onboardingStore);
+
+        // Act
+        await vm.InitializeAsync();
+
+        // Assert
+        vm.ShowSkipStrip.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task DismissSkipStrip_ShouldPersistDismissalAndHideTheStrip()
+    {
+        // Arrange
+        var onboardingStore = Substitute.For<IOnboardingStore>();
+        onboardingStore.SkipStripDismissed.Returns(false);
+        var vm = BuildVm(onboardingStore: onboardingStore);
+        await vm.InitializeAsync();
+
+        // Act
+        vm.DismissSkipStrip();
+
+        // Assert
+        vm.ShowSkipStrip.Should().BeFalse();
+        onboardingStore.Received(1).SkipStripDismissed = true;
     }
 }

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CoreChoice.Application;
 using CoreChoice.Domain;
+using CoreChoice.Services;
 
 namespace CoreChoice.Presentation;
 
@@ -97,7 +98,8 @@ public sealed partial class DilemmaViewModel(
     IVoiceDictation dictation,
     IPersonaCatalog personaCatalog,
     IFramingClient framingClient,
-    IFramingStore framingStore)
+    IFramingStore framingStore,
+    IOnboardingStore onboardingStore)
     : ObservableObject
 {
     [ObservableProperty]
@@ -174,6 +176,21 @@ public sealed partial class DilemmaViewModel(
     /// quiet note rather than nothing at all. Cleared at the start of every new attempt.</summary>
     [ObservableProperty]
     private bool framingFailed;
+
+    /// <summary>Whether the post-skip strip should show at all: no profile yet, and never
+    /// dismissed. Recomputed by <see cref="InitializeAsync"/> on every appearance, so dismissing
+    /// it once and later finishing the test (from elsewhere, e.g. the Profile tab) both take
+    /// effect the next time this screen is shown.</summary>
+    [ObservableProperty]
+    private bool showSkipStrip;
+
+    /// <summary>The strip's own action label — the same three-state text
+    /// <see cref="SettingsViewModel"/>'s onboarding row shows, via the shared
+    /// <see cref="TestProgressLabel"/> composer. In practice this strip is never visible once a
+    /// profile exists, so only the "Take the test" and "Resume · N of Total" states are ever seen
+    /// here.</summary>
+    [ObservableProperty]
+    private string skipStripLabel = OnboardingCopy.StartTestAction;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WeightLabel))]
@@ -438,6 +455,10 @@ public sealed partial class DilemmaViewModel(
         _profile = await repository.LoadProfileAsync(ct);
         RefreshSuggestedDisplayName();
 
+        var answers = await repository.LoadAnswersAsync(ct);
+        ShowSkipStrip = !_profile.IsPresent && !onboardingStore.SkipStripDismissed;
+        SkipStripLabel = TestProgressLabel.For(answers.Responses.Count, IpipItemBank.ItemCount, _profile.IsPresent);
+
         try
         {
             var personas = await personaCatalog.GetPersonasAsync(ct);
@@ -462,6 +483,16 @@ public sealed partial class DilemmaViewModel(
             // Describe screen from rendering. Nothing already drafted is lost either way: it stays
             // on disk and simply does not surface as resumable until the next successful load.
         }
+    }
+
+    /// <summary>Dismisses the post-skip strip for good — persisted immediately through
+    /// <see cref="IOnboardingStore.SkipStripDismissed"/>, the same store
+    /// <see cref="OnboardingViewModel"/> writes, so it never reappears on a later visit even
+    /// though nothing about the test's own progress has changed.</summary>
+    public void DismissSkipStrip()
+    {
+        onboardingStore.SkipStripDismissed = true;
+        ShowSkipStrip = false;
     }
 
     private static string FormatSavedAt(DateTimeOffset savedAt) =>

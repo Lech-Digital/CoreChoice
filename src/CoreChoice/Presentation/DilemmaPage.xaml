@@ -18,6 +18,35 @@
         <controls:PageShell.MainContent>
             <VerticalStackLayout Spacing="0">
 
+                <!-- ========================= POST-SKIP STRIP ========================= -->
+                <!-- Shown on both stages (never inside either's own IsVisible block) whenever
+                     there is no profile yet and the strip has not been dismissed —
+                     DilemmaViewModel.InitializeAsync recomputes both every time this screen
+                     appears. Dismissing it only hides it; it never touches the test itself. -->
+                <Border Style="{StaticResource CardBorder}" Padding="14,13" Margin="0,0,0,22"
+                        IsVisible="{Binding ShowSkipStrip}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Grid.Column="0" Spacing="4">
+                            <Label Text="{x:Static presentation:AskCopy.SkipStripHeadline}"
+                                   FontFamily="DMSans" FontSize="12.5" LineHeight="1.4"
+                                   TextColor="{DynamicResource Muted}" LineBreakMode="WordWrap" />
+                            <Label Text="{Binding SkipStripLabel}"
+                                   FontFamily="DMSansMedium" FontSize="13.5" TextColor="{DynamicResource Accent}">
+                                <Label.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnTakeTheTestTapped" />
+                                </Label.GestureRecognizers>
+                            </Label>
+                        </VerticalStackLayout>
+                        <Label Grid.Column="1" Text="&#10005;" FontFamily="DMSansMedium" FontSize="13"
+                               TextColor="{DynamicResource Faint}" WidthRequest="32" HeightRequest="32"
+                               HorizontalTextAlignment="Center" VerticalTextAlignment="Center">
+                            <Label.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnDismissSkipStripTapped" />
+                            </Label.GestureRecognizers>
+                        </Label>
+                    </Grid>
+                </Border>
+
                 <!-- ========================= DESCRIBE ========================= -->
                 <VerticalStackLayout Spacing="0" IsVisible="{Binding IsDescribeStage}">
 
