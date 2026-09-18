@@ -240,8 +240,8 @@ public sealed partial class DilemmaViewModel(
     /// </summary>
     public void LoadFromPastDecision(PastDecision decision)
     {
-        OptionA = decision.Dilemma.OptionA;
-        OptionB = decision.Dilemma.OptionB;
+        OptionA = decision.Dilemma.Options[0];
+        OptionB = decision.Dilemma.Options[1];
         Context = decision.Dilemma.Context ?? string.Empty;
         Weight = Math.Clamp(decision.Weight.Value, DecisionWeight.Min, DecisionWeight.Max);
     }
@@ -261,7 +261,7 @@ public sealed partial class DilemmaViewModel(
         if (!PersonaId.TryFrom(persona.Id, out var personaId))
             return null;
 
-        var dilemma = Dilemma.Create(OptionA, OptionB, Context);
+        var dilemma = Dilemma.Create([OptionA, OptionB], Context);
         var profile = await repository.LoadProfileAsync(ct);
         var clampedWeight = Math.Clamp(Weight, DecisionWeight.Min, DecisionWeight.Max);
 

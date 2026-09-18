@@ -121,8 +121,7 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
         var body = new
         {
             deviceId,
-            optionA = request.Dilemma.OptionA,
-            optionB = request.Dilemma.OptionB,
+            options = request.Dilemma.Options,
             context = request.Dilemma.Context,
             persona = request.Persona.Value,
             weight = request.Weight.Value,
@@ -139,6 +138,9 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
                     neuroticism = profile.Neuroticism.Value,
                 }
                 : null,
+            // Wired up by a later batch — accepted by the server now and ignored until then.
+            framingId = (Guid?)null,
+            followUpAnswered = false,
         };
 
         var response = await SendAsync(HttpMethod.Post, "api/decisions", body, ct);
@@ -148,10 +150,11 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
             dto.Recommendation,
             dto.Confidence,
             dto.Reasoning,
-            new OptionAssessment("A", dto.OptionA.Strengths, dto.OptionA.Risks),
-            new OptionAssessment("B", dto.OptionB.Strengths, dto.OptionB.Risks),
+            dto.Options.Select(o => new OptionAssessment(o.Option, o.Strengths, o.Risks)).ToList(),
             dto.PersonalityNote,
-            dto.Personalized);
+            dto.Personalized,
+            dto.LimitsNote,
+            dto.Interpersonal);
 
         return new AnalysedDecision(analysis, dto.Balance);
     }
@@ -307,15 +310,17 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
 
     private sealed record PersonaDto(string Id, string DisplayName, string Description);
 
-    private sealed record OptionAssessmentDto(IReadOnlyList<string> Strengths, IReadOnlyList<string> Risks);
+    private sealed record OptionAssessmentDto(
+        string Option, IReadOnlyList<string> Strengths, IReadOnlyList<string> Risks);
 
     private sealed record DecisionResponseDto(
         string Recommendation,
         int Confidence,
         IReadOnlyList<string> Reasoning,
-        OptionAssessmentDto OptionA,
-        OptionAssessmentDto OptionB,
+        IReadOnlyList<OptionAssessmentDto> Options,
         string PersonalityNote,
         bool Personalized,
+        string LimitsNote,
+        bool Interpersonal,
         int Balance);
 }

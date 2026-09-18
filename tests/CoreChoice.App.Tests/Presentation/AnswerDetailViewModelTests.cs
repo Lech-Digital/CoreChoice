@@ -10,13 +10,16 @@ public class AnswerDetailViewModelTests
 {
     private static PastDecision BuildDecision(long id = 1, int confidence = 82, bool personalized = true) => new(
         id,
-        Dilemma.Create("Quit my job", "Stay put", "Eight months of savings."),
+        Dilemma.Create(["Quit my job", "Stay put"], "Eight months of savings."),
         PersonaId.From("the-long-view"),
         DecisionWeight.From(4),
         new DecisionAnalysis("Keep the job.", confidence, ["Because"],
-            new OptionAssessment("Quit my job", ["Growth"], ["No income"]),
-            new OptionAssessment("Stay put", ["Stability"], ["Slower"]),
-            "Your openness will make leaping look like adventure.", personalized),
+            [
+                new OptionAssessment("Quit my job", ["Growth"], ["No income"]),
+                new OptionAssessment("Stay put", ["Stability"], ["Slower"]),
+            ],
+            "Your openness will make leaping look like adventure.", personalized,
+            LimitsNote: string.Empty, Interpersonal: false),
         new DateTimeOffset(2026, 9, 3, 14, 30, 0, TimeSpan.Zero));
 
     private static IDecisionHistory StubHistory(PastDecision? decision)
@@ -73,7 +76,7 @@ public class AnswerDetailViewModelTests
     {
         // Arrange
         var decision = new PastDecision(
-            1, Dilemma.Create("A", "B"), PersonaId.From("gut-check"), DecisionWeight.From(1),
+            1, Dilemma.Create(["A", "B"]), PersonaId.From("gut-check"), DecisionWeight.From(1),
             BuildDecision().Analysis, DateTimeOffset.UtcNow);
         var vm = new AnswerDetailViewModel(StubHistory(decision));
 

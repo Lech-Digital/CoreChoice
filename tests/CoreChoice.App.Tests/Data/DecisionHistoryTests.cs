@@ -13,13 +13,17 @@ public class DecisionHistoryTests
         "Keep the job. Build it on evenings and weekends.",
         68,
         ["The upside compounds", "The downside is bounded"],
-        new OptionAssessment("Quit", ["Growth"], ["No income"]),
-        new OptionAssessment("Stay", ["Stability"], ["Slower"]),
+        [
+            new OptionAssessment("Quit", ["Growth"], ["No income"]),
+            new OptionAssessment("Stay", ["Stability"], ["Slower"]),
+        ],
         "Your openness will make leaping look like adventure.",
-        true);
+        true,
+        LimitsNote: string.Empty,
+        Interpersonal: false);
 
     private static Dilemma ADilemma() =>
-        Dilemma.Create("Quit my job", "Keep the job", "Eight months of savings.");
+        Dilemma.Create(["Quit my job", "Keep the job"], "Eight months of savings.");
 
     [Fact]
     public async Task RecordAsync_ThenList_ShouldReturnEveryPartOfTheAnswer()
@@ -35,13 +39,13 @@ public class DecisionHistoryTests
         // Assert
         all.Should().HaveCount(1);
         var d = all[0];
-        d.Dilemma.OptionA.Should().Be("Quit my job");
+        d.Dilemma.Options[0].Should().Be("Quit my job");
         d.Dilemma.Context.Should().Be("Eight months of savings.");
         d.Persona.Value.Should().Be("the-long-view");
         d.Weight.Value.Should().Be(4);
         d.Analysis.Reasoning.Should().Equal("The upside compounds", "The downside is bounded");
-        d.Analysis.OptionA.Strengths.Should().Equal("Growth");
-        d.Analysis.OptionB.Risks.Should().Equal("Slower");
+        d.Analysis.Options[0].Strengths.Should().Equal("Growth");
+        d.Analysis.Options[1].Risks.Should().Equal("Slower");
         d.Analysis.IsPersonalized.Should().BeTrue();
         conn.Dispose();
     }
@@ -51,15 +55,15 @@ public class DecisionHistoryTests
     {
         // Arrange
         var (history, conn) = Build();
-        await history.RecordAsync(Dilemma.Create("First A", "First B", null), PersonaId.From("gut-check"), DecisionWeight.From(2), AnAnalysis());
+        await history.RecordAsync(Dilemma.Create(["First A", "First B"]), PersonaId.From("gut-check"), DecisionWeight.From(2), AnAnalysis());
         await Task.Delay(5);
-        await history.RecordAsync(Dilemma.Create("Second A", "Second B", null), PersonaId.From("pure-logic"), DecisionWeight.From(4), AnAnalysis());
+        await history.RecordAsync(Dilemma.Create(["Second A", "Second B"]), PersonaId.From("pure-logic"), DecisionWeight.From(4), AnAnalysis());
 
         // Act
         var all = await history.ListAsync();
 
         // Assert
-        all.Select(d => d.Dilemma.OptionA).Should().Equal("Second A", "First A");
+        all.Select(d => d.Dilemma.Options[0]).Should().Equal("Second A", "First A");
         conn.Dispose();
     }
 
@@ -68,8 +72,8 @@ public class DecisionHistoryTests
     {
         // Arrange — the record is the person's own; removing one must not disturb the rest.
         var (history, conn) = Build();
-        var keep = await history.RecordAsync(Dilemma.Create("Keep A", "Keep B", null), PersonaId.From("gut-check"), DecisionWeight.From(3), AnAnalysis());
-        var drop = await history.RecordAsync(Dilemma.Create("Drop A", "Drop B", null), PersonaId.From("gut-check"), DecisionWeight.From(3), AnAnalysis());
+        var keep = await history.RecordAsync(Dilemma.Create(["Keep A", "Keep B"]), PersonaId.From("gut-check"), DecisionWeight.From(3), AnAnalysis());
+        var drop = await history.RecordAsync(Dilemma.Create(["Drop A", "Drop B"]), PersonaId.From("gut-check"), DecisionWeight.From(3), AnAnalysis());
 
         // Act
         await history.DeleteAsync(drop);

@@ -252,8 +252,8 @@ public class DilemmaViewModelTests
         var request = await vm.BuildRequestAsync();
 
         // Assert
-        request!.Dilemma.OptionA.Should().Be("Quit my job");
-        request.Dilemma.OptionB.Should().Be("Keep my job");
+        request!.Dilemma.Options[0].Should().Be("Quit my job");
+        request.Dilemma.Options[1].Should().Be("Keep my job");
         request.Dilemma.Context.Should().Be("I have savings");
         request.Weight.Value.Should().Be(4);
         request.Persona.Value.Should().Be("the-pragmatist");
@@ -485,11 +485,12 @@ public class DilemmaViewModelTests
     private static PastDecision BuildPastDecision(string optionA = "Quit my job", string optionB = "Stay put",
         string? context = "Eight months of savings.", int weight = 4, string persona = "the-long-view") => new(
         Id: 7,
-        Dilemma: Dilemma.Create(optionA, optionB, context),
+        Dilemma: Dilemma.Create([optionA, optionB], context),
         Persona: PersonaId.From(persona),
         Weight: DecisionWeight.From(weight),
-        Analysis: new DecisionAnalysis("Rec", 60, ["Because"], new OptionAssessment(optionA, [], []),
-            new OptionAssessment(optionB, [], []), string.Empty, false),
+        Analysis: new DecisionAnalysis("Rec", 60, ["Because"],
+            [new OptionAssessment(optionA, [], []), new OptionAssessment(optionB, [], [])],
+            string.Empty, false, LimitsNote: string.Empty, Interpersonal: false),
         AskedAt: DateTimeOffset.UtcNow);
 
     [Fact]

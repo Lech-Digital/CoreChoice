@@ -52,9 +52,9 @@ public sealed partial class AnswerDetailViewModel(IDecisionHistory history) : Ob
 
     public string WeightLabel => Decision is null ? string.Empty : DecisionWeightLabel.For(Decision.Weight.Value);
 
-    public string OptionA => Decision?.Dilemma.OptionA ?? string.Empty;
+    public string OptionA => Decision?.Dilemma.Options[0] ?? string.Empty;
 
-    public string OptionB => Decision?.Dilemma.OptionB ?? string.Empty;
+    public string OptionB => Decision?.Dilemma.Options[1] ?? string.Empty;
 
     public string Context => Decision?.Dilemma.Context ?? string.Empty;
 

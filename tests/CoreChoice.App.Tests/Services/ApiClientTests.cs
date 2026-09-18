@@ -22,10 +22,14 @@ public class ApiClientTests
           "recommendation": "Take the job in Berlin",
           "confidence": 68,
           "reasoning": ["The upside compounds", "The downside is bounded"],
-          "optionA": { "strengths": ["Growth"], "risks": ["Uprooting"] },
-          "optionB": { "strengths": ["Stability"], "risks": ["Stagnation"] },
+          "options": [
+            { "option": "Take the Berlin job", "strengths": ["Growth"], "risks": ["Uprooting"] },
+            { "option": "Stay in Rotterdam", "strengths": ["Stability"], "risks": ["Stagnation"] }
+          ],
           "personalityNote": "Your high openness favours the unfamiliar option.",
           "personalized": true,
+          "limitsNote": "",
+          "interpersonal": false,
           "balance": 4
         }
         """;
@@ -44,7 +48,7 @@ public class ApiClientTests
 
     private static DecisionRequest RequestWith(OceanProfile profile) =>
         new(
-            Dilemma.Create("Take the Berlin job", "Stay in Rotterdam", "Family is here"),
+            Dilemma.Create(["Take the Berlin job", "Stay in Rotterdam"], "Family is here"),
             profile,
             PersonaId.From("pragmatic-friend"),
             DecisionWeight.From(4));
@@ -63,10 +67,10 @@ public class ApiClientTests
         result.Analysis.Recommendation.Should().Be("Take the job in Berlin");
         result.Analysis.Confidence.Should().Be(68);
         result.Analysis.Reasoning.Should().Equal("The upside compounds", "The downside is bounded");
-        result.Analysis.OptionA.Strengths.Should().Equal("Growth");
-        result.Analysis.OptionA.Risks.Should().Equal("Uprooting");
-        result.Analysis.OptionB.Strengths.Should().Equal("Stability");
-        result.Analysis.OptionB.Risks.Should().Equal("Stagnation");
+        result.Analysis.Options[0].Strengths.Should().Equal("Growth");
+        result.Analysis.Options[0].Risks.Should().Equal("Uprooting");
+        result.Analysis.Options[1].Strengths.Should().Equal("Stability");
+        result.Analysis.Options[1].Risks.Should().Equal("Stagnation");
         result.Analysis.PersonalityNote.Should().Be("Your high openness favours the unfamiliar option.");
         result.Analysis.IsPersonalized.Should().BeTrue();
         result.Balance.Should().Be(4);

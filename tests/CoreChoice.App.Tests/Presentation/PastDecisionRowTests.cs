@@ -9,12 +9,12 @@ public class PastDecisionRowTests
 {
     private static PastDecision BuildDecision(int confidence) => new(
         5,
-        Dilemma.Create("Move to Berlin", "Stay in Rotterdam"),
+        Dilemma.Create(["Move to Berlin", "Stay in Rotterdam"]),
         PersonaId.From("the-pragmatist"),
         DecisionWeight.From(3),
         new DecisionAnalysis("Move.", confidence, ["Because"],
-            new OptionAssessment("Move to Berlin", [], []), new OptionAssessment("Stay in Rotterdam", [], []),
-            string.Empty, false),
+            [new OptionAssessment("Move to Berlin", [], []), new OptionAssessment("Stay in Rotterdam", [], [])],
+            string.Empty, false, LimitsNote: string.Empty, Interpersonal: false),
         new DateTimeOffset(2026, 3, 14, 9, 5, 0, TimeSpan.Zero));
 
     [Fact]

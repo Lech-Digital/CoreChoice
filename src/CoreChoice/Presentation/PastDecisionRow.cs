@@ -13,8 +13,8 @@ public sealed record PastDecisionRow(long Id, string OptionA, string OptionB, st
 {
     public static PastDecisionRow From(PastDecision decision) => new(
         decision.Id,
-        decision.Dilemma.OptionA,
-        decision.Dilemma.OptionB,
+        decision.Dilemma.Options[0],
+        decision.Dilemma.Options[1],
         FormatAskedAt(decision.AskedAt),
         VerdictLabel.For(decision.Analysis.Confidence));
 

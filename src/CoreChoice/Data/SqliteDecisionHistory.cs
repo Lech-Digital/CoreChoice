@@ -45,16 +45,16 @@ internal sealed class SqliteDecisionHistory(IDbContextFactory<LocalDbContext> fa
 
         var row = new DecisionRow
         {
-            OptionA = dilemma.OptionA,
-            OptionB = dilemma.OptionB,
+            OptionA = dilemma.Options[0],
+            OptionB = dilemma.Options[1],
             Context = dilemma.Context,
             PersonaId = persona.Value,
             Weight = weight.Value,
             Recommendation = analysis.Recommendation,
             Confidence = analysis.Confidence,
             ReasoningJson = JsonSerializer.Serialize(analysis.Reasoning, Json),
-            OptionAJson = JsonSerializer.Serialize(analysis.OptionA, Json),
-            OptionBJson = JsonSerializer.Serialize(analysis.OptionB, Json),
+            OptionAJson = JsonSerializer.Serialize(analysis.Options[0], Json),
+            OptionBJson = JsonSerializer.Serialize(analysis.Options[1], Json),
             PersonalityNote = analysis.PersonalityNote,
             IsPersonalized = analysis.IsPersonalized,
             AskedAt = DateTimeOffset.UtcNow,
@@ -73,18 +73,22 @@ internal sealed class SqliteDecisionHistory(IDbContextFactory<LocalDbContext> fa
 
     private static PastDecision Map(DecisionRow row) => new(
         row.Id,
-        Dilemma.Create(row.OptionA, row.OptionB, row.Context),
+        Dilemma.Create([row.OptionA, row.OptionB], row.Context),
         Domain.PersonaId.From(row.PersonaId),
         DecisionWeight.From(row.Weight),
         new DecisionAnalysis(
             row.Recommendation,
             row.Confidence,
             JsonSerializer.Deserialize<List<string>>(row.ReasoningJson, Json) ?? [],
-            JsonSerializer.Deserialize<OptionAssessment>(row.OptionAJson, Json)
-                ?? new OptionAssessment(row.OptionA, [], []),
-            JsonSerializer.Deserialize<OptionAssessment>(row.OptionBJson, Json)
-                ?? new OptionAssessment(row.OptionB, [], []),
+            [
+                JsonSerializer.Deserialize<OptionAssessment>(row.OptionAJson, Json)
+                    ?? new OptionAssessment(row.OptionA, [], []),
+                JsonSerializer.Deserialize<OptionAssessment>(row.OptionBJson, Json)
+                    ?? new OptionAssessment(row.OptionB, [], []),
+            ],
             row.PersonalityNote,
-            row.IsPersonalized),
+            row.IsPersonalized,
+            LimitsNote: string.Empty,
+            Interpersonal: false),
         row.AskedAt);
 }

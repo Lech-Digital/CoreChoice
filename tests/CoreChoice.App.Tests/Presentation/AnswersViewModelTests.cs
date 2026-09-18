@@ -11,11 +11,12 @@ public class AnswersViewModelTests
 {
     private static PastDecision BuildDecision(long id, string optionA = "A", string optionB = "B", int confidence = 70) => new(
         id,
-        Dilemma.Create(optionA, optionB),
+        Dilemma.Create([optionA, optionB]),
         PersonaId.From("the-long-view"),
         DecisionWeight.From(3),
-        new DecisionAnalysis("Rec", confidence, ["Because"], new OptionAssessment(optionA, [], []),
-            new OptionAssessment(optionB, [], []), string.Empty, false),
+        new DecisionAnalysis("Rec", confidence, ["Because"],
+            [new OptionAssessment(optionA, [], []), new OptionAssessment(optionB, [], [])],
+            string.Empty, false, LimitsNote: string.Empty, Interpersonal: false),
         DateTimeOffset.UtcNow);
 
     private static IDecisionHistory StubHistory(params PastDecision[] decisions)

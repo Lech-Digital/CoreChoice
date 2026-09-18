@@ -10,7 +10,7 @@ namespace CoreChoice.App.Tests.Presentation;
 public class AnalysisViewModelTests
 {
     private static DecisionRequest BuildRequest(OceanProfile? profile = null) => new(
-        Dilemma.Create("Take the job", "Stay put"),
+        Dilemma.Create(["Take the job", "Stay put"]),
         profile ?? OceanProfile.None,
         PersonaId.From("the-long-view"),
         DecisionWeight.From(3));
@@ -22,10 +22,15 @@ public class AnalysisViewModelTests
         Recommendation: "Take the job.",
         Confidence: confidence,
         Reasoning: ["First reason.", "Second reason."],
-        OptionA: new OptionAssessment("A", ["Strength A"], ["Risk A"]),
-        OptionB: new OptionAssessment("B", ["Strength B"], ["Risk B"]),
+        Options:
+        [
+            new OptionAssessment("A", ["Strength A"], ["Risk A"]),
+            new OptionAssessment("B", ["Strength B"], ["Risk B"]),
+        ],
         PersonalityNote: "Because it is you asking.",
-        IsPersonalized: true);
+        IsPersonalized: true,
+        LimitsNote: string.Empty,
+        Interpersonal: false);
 
     private static IDecisionClient StubClient(AnalysedDecision result)
     {
