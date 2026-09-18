@@ -29,3 +29,17 @@ public sealed class FakeGeminiClient : IGeminiClient
         return Task.FromResult(new DecisionResult(analysis, TokenUsage.Empty));
     }
 }
+
+/// <summary>
+/// Stands in for the framing advisor when no API key is configured, so the no-API-key path still
+/// runs end to end. Registered by the composition root, not by tests.
+/// </summary>
+public sealed class FakeFramingAdvisor : IFramingAdvisor
+{
+    public Task<FramedDilemma> FrameAsync(string description, CancellationToken ct = default) =>
+        Task.FromResult(new FramedDilemma(
+            Options: ["Option A", "Option B"],
+            Interpersonal: false,
+            ContextThin: false,
+            ContextPrompt: null));
+}
