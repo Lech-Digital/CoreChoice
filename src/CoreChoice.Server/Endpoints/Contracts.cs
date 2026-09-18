@@ -45,6 +45,16 @@ internal sealed record RedeemCodeRequest(Guid DeviceId, string Code);
 
 internal sealed record RedeemCodeResponse(int CoinsGranted, int Balance);
 
+internal sealed record FrameDilemmaRequest(Guid DeviceId, string Description);
+
+internal sealed record FrameDilemmaResponse(
+    Guid FramingId,
+    IReadOnlyList<string> Options,
+    bool Interpersonal,
+    bool ContextThin,
+    string? ContextPrompt,
+    int Balance);
+
 internal sealed record CreatePromoRequest(string? Code, int? Coins, int? ExpiresInDays);
 
 internal sealed record PromoResponse(

@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using CoreChoice.Ai;
+using CoreChoice.Application;
 using CoreChoice.Server.Data;
 using CoreChoice.Server.Endpoints;
 using CoreChoice.Server.Services;
@@ -24,6 +25,7 @@ builder.Services.AddScoped<ICoinStore, SqliteCoinStore>();
 builder.Services.AddScoped<IPromptStore, SqlitePromptStore>();
 builder.Services.AddScoped<IGrantPolicy, SqliteGrantPolicy>();
 builder.Services.AddScoped<IPromoStore, SqlitePromoStore>();
+builder.Services.AddScoped<IFramingReceiptStore, SqliteFramingReceiptStore>();
 
 // ---- Origin hashing -------------------------------------------------------------------------
 // The cap must recognise a repeat origin without retaining addresses. A configured salt keeps the
@@ -60,10 +62,16 @@ if (!string.IsNullOrWhiteSpace(geminiKey))
         c.BaseAddress = new Uri("https://generativelanguage.googleapis.com/");
         c.Timeout = TimeSpan.FromSeconds(60);
     });
+    builder.Services.AddHttpClient<IFramingAdvisor, GeminiFramingAdvisor>(c =>
+    {
+        c.BaseAddress = new Uri("https://generativelanguage.googleapis.com/");
+        c.Timeout = TimeSpan.FromSeconds(60);
+    });
 }
 else
 {
     builder.Services.AddSingleton<IGeminiClient, FakeGeminiClient>();
+    builder.Services.AddSingleton<IFramingAdvisor, FakeFramingAdvisor>();
 }
 
 // ---- Rate limiting --------------------------------------------------------------------------
@@ -120,6 +128,9 @@ app.UseRateLimiter();
 
 // ---- Routes ---------------------------------------------------------------------------------
 app.MapPost("/api/decisions", DecisionEndpoint.Generate)
+    .RequireRateLimiting(RateLimitPolicies.Decide);
+
+app.MapPost("/api/dilemma/frame", FramingEndpoint.Frame)
     .RequireRateLimiting(RateLimitPolicies.Decide);
 
 app.MapGet("/api/coins/{deviceId:guid}", CoinsEndpoint.GetBalance)
