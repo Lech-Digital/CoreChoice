@@ -18,23 +18,25 @@ public class DecisionAnalysisTests
     }
 
     [Fact]
-    public void Analysis_ShouldCarryWhetherItWasPersonalized()
+    public void Analysis_WithThreeOptions_ShouldExposeThemInOrder()
     {
         // Arrange
-        var assessment = new OptionAssessment("Go", ["clear upside"], ["costly to undo"]);
+        var options = new[]
+        {
+            new OptionAssessment("Leave now", ["clean"], ["final"]),
+            new OptionAssessment("Stay", ["familiar"], ["unchanged"]),
+            new OptionAssessment("Say it first", ["honest"], ["hard"]),
+        };
 
         // Act
         var analysis = new DecisionAnalysis(
-            Recommendation: "Go",
-            Confidence: 72,
-            Reasoning: ["the upside compounds", "the downside is bounded"],
-            OptionA: assessment,
-            OptionB: new OptionAssessment("Stay", ["low risk"], ["opportunity cost"]),
-            PersonalityNote: "Your high openness favours the unfamiliar option.",
-            IsPersonalized: true);
+            "Say it first", 45, ["you have not said it"], options, "", false,
+            "I have heard your side only.", true);
 
         // Assert
-        analysis.IsPersonalized.Should().BeTrue();
-        analysis.Reasoning.Should().HaveCount(2);
+        analysis.Options.Select(o => o.Option)
+            .Should().Equal("Leave now", "Stay", "Say it first");
+        analysis.Interpersonal.Should().BeTrue();
+        analysis.LimitsNote.Should().NotBeEmpty();
     }
 }

@@ -10,12 +10,19 @@ public sealed record OptionAssessment(
 /// The advisor's answer. <paramref name="PersonalityNote"/> is the line that ties the analysis to
 /// this particular person; it is what the loading screen's copy is written to pay off, and it is
 /// empty for an unpersonalized analysis.
+///
+/// <paramref name="LimitsNote"/> is what the analysis could not know, written as the questions
+/// that would change the answer rather than as a disclaimer. It is empty unless
+/// <paramref name="Interpersonal"/> is true. The wording matters beyond this release: a future
+/// second-person feature would use these questions as its prompt, and boilerplate would be a dead
+/// end where open questions are a seam.
 /// </summary>
 public sealed record DecisionAnalysis(
     string Recommendation,
     int Confidence,
     IReadOnlyList<string> Reasoning,
-    OptionAssessment OptionA,
-    OptionAssessment OptionB,
+    IReadOnlyList<OptionAssessment> Options,
     string PersonalityNote,
-    bool IsPersonalized);
+    bool IsPersonalized,
+    string LimitsNote,
+    bool Interpersonal);
