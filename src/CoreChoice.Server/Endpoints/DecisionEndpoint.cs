@@ -16,6 +16,7 @@ internal static class DecisionEndpoint
         IPromptStore prompts,
         IGeminiClient gemini,
         IClientIpHasher hasher,
+        IFramingReceiptStore receipts,
         IDbContextFactory<ServerDbContext> dbFactory,
         IOptions<CoinOptions> coinOptions,
         ILogger<Program> logger,
@@ -54,8 +55,11 @@ internal static class DecisionEndpoint
         // try block that refunds on failure, or it inherits a window nothing refunds.
         var deviceHash = hasher.HashDevice(request.DeviceId);
 
-        // ---- 2. Spend ------------------------------------------------------------------------
-        if (!await coins.TrySpendAsync(request.DeviceId, price, ct))
+        // ---- 2. Spend, unless a framing receipt already paid for this decision ----------------
+        var prepaid = request.FramingId is { } framingId
+            && await receipts.TryRedeemAsync(framingId, request.DeviceId, ct);
+
+        if (!prepaid && !await coins.TrySpendAsync(request.DeviceId, price, ct))
         {
             var balance = await coins.GetBalanceAsync(request.DeviceId, ct);
             return Results.Json(
@@ -103,7 +107,12 @@ internal static class DecisionEndpoint
             // with it would return without touching the database — the coin is gone and nothing
             // throws to say so. CancellationToken.None guarantees the refund and its failure-path
             // log land regardless of what the request's own token is doing.
-            await coins.RefundAsync(request.DeviceId, price, CancellationToken.None);
+            //
+            // Conditional on prepaid: a prepaid analysis has no coin of its own to give back — the
+            // framing call already spent it, and the receipt is now consumed either way. Refunding
+            // here anyway would mint a coin the person never paid for.
+            if (!prepaid)
+                await coins.RefundAsync(request.DeviceId, price, CancellationToken.None);
             await TryLogUsageAsync(dbFactory, deviceHash, persona, prompt.Version, weight,
                 profile.IsPresent, TokenUsage.Empty, success: false, logger);
 
@@ -119,7 +128,9 @@ internal static class DecisionEndpoint
         {
             // Same principle as above: this branch is reached BECAUSE the request was cancelled, so
             // `ct` is exactly the token that must not be used to guard the compensating action.
-            await coins.RefundAsync(request.DeviceId, price, CancellationToken.None);
+            // Conditional on prepaid for the same reason as the 502 branch above.
+            if (!prepaid)
+                await coins.RefundAsync(request.DeviceId, price, CancellationToken.None);
             await TryLogUsageAsync(dbFactory, deviceHash, persona, prompt.Version, weight,
                 profile.IsPresent, TokenUsage.Empty, success: false, logger);
 
@@ -129,8 +140,11 @@ internal static class DecisionEndpoint
         catch
         {
             // Nothing is allowed to keep the coin. An unexpected failure is still our failure, and
-            // a cancelled `ct` must not be the reason the refund silently never happens.
-            await coins.RefundAsync(request.DeviceId, price, CancellationToken.None);
+            // a cancelled `ct` must not be the reason the refund silently never happens. Conditional
+            // on prepaid for the same reason as the two typed catch blocks above: a prepaid analysis
+            // has no coin of its own to give back.
+            if (!prepaid)
+                await coins.RefundAsync(request.DeviceId, price, CancellationToken.None);
             throw;
         }
     }

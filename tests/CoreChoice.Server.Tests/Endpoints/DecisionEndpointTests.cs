@@ -5,6 +5,7 @@ using CoreChoice.Application;
 using CoreChoice.Domain;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 
@@ -21,7 +22,9 @@ public class DecisionEndpointTests
             "note", true, "", false),
         new TokenUsage(100, 50, 150));
 
-    private static object Body(Guid device, string persona = "pure-logic", int weight = 3, object? profile = null) =>
+    private static object Body(
+        Guid device, string persona = "pure-logic", int weight = 3, object? profile = null,
+        Guid? framingId = null) =>
         new
         {
             deviceId = device,
@@ -30,7 +33,7 @@ public class DecisionEndpointTests
             persona,
             weight,
             profile,
-            framingId = (Guid?)null,
+            framingId,
             followUpAnswered = false,
         };
 
@@ -514,12 +517,131 @@ public class DecisionEndpointTests
         body!.Confidence.Should().Be(88);
     }
 
+    [Fact]
+    public async Task Generate_WithAnUnredeemedFramingId_ShouldNotSpendACoin()
+    {
+        // Arrange
+        var (client, device, framingId) = await FramedAsync();
+        var before = await BalanceAsync(client, device);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", Body(device, framingId: framingId));
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await BalanceAsync(client, device)).Should().Be(before);
+    }
+
+    [Fact]
+    public async Task Generate_ReusingAFramingId_ShouldSpendACoinTheSecondTime()
+    {
+        // Arrange
+        var (client, device, framingId) = await FramedAsync();
+
+        // Act
+        await client.PostAsJsonAsync("/api/decisions", Body(device, framingId: framingId));
+        var before = await BalanceAsync(client, device);
+        await client.PostAsJsonAsync("/api/decisions", Body(device, framingId: framingId));
+
+        // Assert
+        (await BalanceAsync(client, device)).Should().Be(before - 1);
+    }
+
+    [Fact]
+    public async Task Generate_WithEditedOptionsAndAValidReceipt_ShouldStillBeFree()
+    {
+        // Arrange — the coin bought the decision, not a particular wording.
+        var (client, device, framingId) = await FramedAsync();
+        var before = await BalanceAsync(client, device);
+        var body = new
+        {
+            deviceId = device,
+            options = new[] { "Something completely different", "And another thing" },
+            context = (string?)null,
+            persona = "pure-logic",
+            weight = 3,
+            profile = (object?)null,
+            framingId,
+            followUpAnswered = false,
+        };
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", body);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await BalanceAsync(client, device)).Should().Be(before);
+    }
+
+    [Fact]
+    public async Task Generate_WhenPrepaidAndTheAdvisorFails_ShouldNotRefundACoinItNeverSpent()
+    {
+        // Arrange — a prepaid analysis that fails must not mint a coin out of the refund path.
+        var gemini = Substitute.For<IGeminiClient>();
+        gemini.AnalyseAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Throws(new DecisionUnavailableException("down"));
+        var (client, device, framingId) = await FramedAsync(gemini);
+        var before = await BalanceAsync(client, device);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", Body(device, framingId: framingId));
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        (await BalanceAsync(client, device)).Should().Be(before);
+    }
+
+    private static async Task<int> BalanceAsync(HttpClient client, Guid device)
+    {
+        var response = await client.GetFromJsonAsync<BalanceDto>($"/api/coins/{device}");
+        return response!.Balance;
+    }
+
     private static async Task<(HttpClient Client, Guid Device)> BuildAndSeedAsync(IGeminiClient gemini)
     {
         var (client, _) = await BuildAsync(gemini);
         var device = Guid.NewGuid();
         await SeedAsync(client, device);
         return (client, device);
+    }
+
+    /// <summary>
+    /// Builds the real host with a stubbed <see cref="IFramingAdvisor"/>, seeds a device's coins,
+    /// spends one framing a receipt, and returns the client, the device id and the receipt's
+    /// framing id — the starting point for every "an analysis paid for by a receipt" test below.
+    /// </summary>
+    private static async Task<(HttpClient Client, Guid Device, Guid FramingId)> FramedAsync(IGeminiClient? gemini = null)
+    {
+        if (gemini is null)
+        {
+            // A caller who wants a specific gemini behaviour (e.g. throwing) passes its own
+            // substitute; absent that, this must succeed, or every test built on this helper would
+            // hit the catch-all's refund path instead of the success path it is trying to reach.
+            gemini = Substitute.For<IGeminiClient>();
+            gemini.AnalyseAsync(default!, default!, default, default).ReturnsForAnyArgs(Ok());
+        }
+
+        var advisor = Substitute.For<IFramingAdvisor>();
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new FramedDilemma(["Take the job", "Stay put"], false, false, null));
+
+        var baseFactory = new CoreChoiceAppFactory(gemini);
+        var factory = baseFactory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll(typeof(IFramingAdvisor));
+            services.AddSingleton(advisor);
+        }));
+
+        var client = factory.CreateClient();
+        var device = Guid.NewGuid();
+        await SeedAsync(client, device);
+
+        var response = await client.PostAsJsonAsync("/api/dilemma/frame",
+            new { deviceId = device, description = "Should I take the job in Berlin or stay put?" });
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadFromJsonAsync<FrameResponseDto>();
+
+        return (client, device, body!.FramingId);
     }
 
     private static async Task<Server.Data.UsageLog> SingleUsageLogAsync(CoreChoiceAppFactory factory)
@@ -542,4 +664,8 @@ public class DecisionEndpointTests
         string LimitsNote, bool Interpersonal, int Balance);
 
     private sealed record BalanceDto(Guid DeviceId, int Balance);
+
+    private sealed record FrameResponseDto(
+        Guid FramingId, List<string> Options, bool Interpersonal,
+        bool ContextThin, string? ContextPrompt, int Balance);
 }
