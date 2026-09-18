@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using CoreChoice.Ai;
 using CoreChoice.Application;
 using CoreChoice.Domain;
+using CoreChoice.Server.Services;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -54,6 +55,68 @@ public class FramingEndpointTests
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
         (await BalanceAsync(client, device)).Should().Be(before);
+    }
+
+    [Fact]
+    public async Task Frame_WhenTheAdvisorFailsAndTheRefundThrows_ShouldStillReturnServiceUnavailableAndLog()
+    {
+        // Arrange — mirrors DecisionEndpointTests' equivalent for Fix 6: the three refunds in
+        // FramingEndpoint's catch blocks were unguarded, so a refund that itself throws turned a
+        // handled 503 into a bare 500 AND kept the user's coin. Guarding it through the shared
+        // CompensationGuard (same one DecisionEndpoint uses) must preserve the original status and
+        // log the compensation failure loudly instead of swallowing it silently.
+        var advisor = Substitute.For<IFramingAdvisor>();
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Throws(new DecisionUnavailableException("down"));
+
+        var baseFactory = new CoreChoiceAppFactory(Substitute.For<IGeminiClient>());
+        var factory = baseFactory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll(typeof(IFramingAdvisor));
+            services.AddSingleton(advisor);
+            services.RemoveAll(typeof(ICoinStore));
+            services.AddSingleton<ICoinStore>(sp =>
+                new ThrowingRefundCoinStore(new SqliteCoinStore(
+                    sp.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<Server.Data.ServerDbContext>>())));
+        }));
+        var client = factory.CreateClient();
+        var device = Guid.NewGuid();
+        await SeedAsync(client, device);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/dilemma/frame",
+            new { deviceId = device, description = "Things have been bad for months." });
+
+        // Assert — the specific status the endpoint had already decided on survives a refund that
+        // itself blew up, exactly like DecisionEndpoint's equivalent case.
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable,
+            "a failing compensating action must never turn a handled 503 into a bare 500");
+        baseFactory.Logs.Messages.Should().Contain(m => m.Contains("Failed to compensate"),
+            "a failure to compensate must be logged loudly, not swallowed silently");
+    }
+
+    /// <summary>
+    /// Delegates everything to a real <see cref="ICoinStore"/> except <see cref="RefundAsync"/>,
+    /// which always throws — standing in for a refund that itself fails, so the CompensationGuard
+    /// around it can be exercised without a mocking framework that would need to generate a
+    /// dynamic proxy for an internal interface. Same shape as DecisionEndpointTests' own copy.
+    /// </summary>
+    private sealed class ThrowingRefundCoinStore(ICoinStore inner) : ICoinStore
+    {
+        public Task<int> GetBalanceAsync(Guid deviceId, CancellationToken ct = default) =>
+            inner.GetBalanceAsync(deviceId, ct);
+
+        public Task<int> EnsureDeviceAsync(Guid deviceId, int initialCoins, CancellationToken ct = default) =>
+            inner.EnsureDeviceAsync(deviceId, initialCoins, ct);
+
+        public Task<bool> TrySpendAsync(Guid deviceId, int amount, CancellationToken ct = default) =>
+            inner.TrySpendAsync(deviceId, amount, ct);
+
+        public Task RefundAsync(Guid deviceId, int amount, CancellationToken ct = default) =>
+            throw new InvalidOperationException("simulated refund failure");
+
+        public Task<int> GrantAsync(Guid deviceId, int amount, CancellationToken ct = default) =>
+            inner.GrantAsync(deviceId, amount, ct);
     }
 
     [Fact]

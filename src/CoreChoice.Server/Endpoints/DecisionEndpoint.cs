@@ -178,15 +178,15 @@ internal static class DecisionEndpoint
 
     /// <summary>
     /// Refunds the coin (or, for a prepaid analysis, restores the framing receipt instead — see the
-    /// call sites) without ever letting a failure to do so change the response. The refund/restore
-    /// invariant is the project's most protected rule, but the compensating action is not itself
-    /// allowed to turn a handled 502/503 into a bare 500 — that would make the failure worse than
-    /// the one it was trying to recover from, on top of already needing the same recovery. Logged
-    /// at Error, not Warning, unlike <see cref="TryLogUsageAsync"/>'s guard: this failure means a
-    /// coin or receipt genuinely was NOT returned, and nothing else will ever notice on its own —
-    /// a real, if rare, amount now owed rather than a merely missed log line.
+    /// call sites) via the shared <see cref="CompensationGuard"/>, which is what actually swallows a
+    /// failure to compensate rather than letting it change the response — see that type for the
+    /// full reasoning, and <see cref="FramingEndpoint"/> for the other caller. Conditional on
+    /// prepaid: a prepaid analysis has no coin of its own to give back — the framing call already
+    /// spent it — so the symmetric compensating action is to restore the receipt (so the retry is
+    /// free) rather than refund a coin the person never spent at this call. Refunding here anyway
+    /// would mint a coin the person never paid for.
     /// </summary>
-    private static async Task CompensateAsync(
+    private static Task CompensateAsync(
         bool prepaid,
         Guid? framingId,
         Guid deviceId,
@@ -194,22 +194,12 @@ internal static class DecisionEndpoint
         int price,
         IFramingReceiptStore receipts,
         ICoinStore coins,
-        ILogger logger)
-    {
-        try
-        {
-            if (prepaid)
-                await receipts.RestoreAsync(framingId!.Value, deviceId, CancellationToken.None);
-            else
-                await coins.RefundAsync(deviceId, price, CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex,
-                "Failed to compensate device {DeviceHash} (prepaid={Prepaid}); the coin or receipt " +
-                "was NOT returned and needs a manual fix.", deviceHash, prepaid);
-        }
-    }
+        ILogger logger) =>
+        CompensationGuard.RunAsync(
+            () => prepaid
+                ? receipts.RestoreAsync(framingId!.Value, deviceId, CancellationToken.None)
+                : coins.RefundAsync(deviceId, price, CancellationToken.None),
+            deviceHash, logger, $"prepaid={prepaid}");
 
     /// <summary>
     /// Runs the failure-path usage log write, but never lets it change the response: the refund has

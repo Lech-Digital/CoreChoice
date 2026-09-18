@@ -90,9 +90,13 @@ internal static class FramingEndpoint
         }
         catch (MalformedAdvisorResponseException ex)
         {
-            // CancellationToken.None for the same reason DecisionEndpoint uses it: a compensating
-            // action must not be cancellable by the failure that triggered it.
-            await coins.RefundAsync(request.DeviceId, price, CancellationToken.None);
+            // Guarded through the shared CompensationGuard — see DecisionEndpoint.CompensateAsync
+            // (the other caller) and CompensationGuard's own header comment: an unguarded refund
+            // that itself throws would turn this handled 502 into a bare 500 AND keep the user's
+            // coin. CancellationToken.None for the same reason DecisionEndpoint uses it: a
+            // compensating action must not be cancellable by the failure that triggered it.
+            await CompensationGuard.RunAsync(
+                () => coins.RefundAsync(request.DeviceId, price, CancellationToken.None), deviceHash, logger);
             await TryLogUsageAsync(dbFactory, deviceHash, TokenUsage.Empty, success: false, logger);
             logger.LogWarning(ex, "Malformed framing response.");
             return Results.Json(new { error = "The advisor returned an unusable response." },
@@ -100,7 +104,8 @@ internal static class FramingEndpoint
         }
         catch (Exception ex) when (ex is DecisionUnavailableException or OperationCanceledException or HttpRequestException)
         {
-            await coins.RefundAsync(request.DeviceId, price, CancellationToken.None);
+            await CompensationGuard.RunAsync(
+                () => coins.RefundAsync(request.DeviceId, price, CancellationToken.None), deviceHash, logger);
             await TryLogUsageAsync(dbFactory, deviceHash, TokenUsage.Empty, success: false, logger);
             // Matches the 502 branch above: this path was previously silent, which meant a framing
             // outage left no trace anywhere — no row (fixed above) and no log line either.
@@ -110,7 +115,8 @@ internal static class FramingEndpoint
         }
         catch
         {
-            await coins.RefundAsync(request.DeviceId, price, CancellationToken.None);
+            await CompensationGuard.RunAsync(
+                () => coins.RefundAsync(request.DeviceId, price, CancellationToken.None), deviceHash, logger);
             throw;
         }
     }
