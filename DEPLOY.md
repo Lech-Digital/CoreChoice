@@ -125,13 +125,24 @@ above, run once for all six personas. Version 1 rows are **not** deleted: `Usage
 must keep meaning exactly one prompt, and older usage rows still point at version 1, so removing it
 would make that history unreadable.
 
+**Order matters.** The UPDATE that deactivates version 1 must run BEFORE the INSERTs.
+`PromptTemplates` has a UNIQUE constraint on `(PersonaId, IsActive)`; inserting an active
+version 2 alongside an active version 1 fails and leaves every persona with no active
+template at all, which the server then refuses to boot against.
+
 **Run the eval suite against the real model first** (see `tests/CoreChoice.Evals/README.md`) —
 this SQL is the release step, not the validation step.
 
 ```sh
 docker compose -f deploy/docker-compose.prod.yml exec corechoice \
   sqlite3 /data/corechoice.server.db \
-  "INSERT INTO PromptTemplates (PersonaId, Version, Template, IsActive, CreatedAt)
+  "-- Deactivate version 1 FIRST. PromptTemplates has a UNIQUE constraint on
+-- (PersonaId, IsActive), so inserting an active version 2 while version 1 is still
+-- active fails with "UNIQUE constraint failed" and leaves the promotion half-applied.
+UPDATE PromptTemplates SET IsActive = 0 WHERE Version = 1 AND PersonaId IN
+  ('devils-advocate', 'warm-support', 'pure-logic', 'the-pragmatist', 'the-long-view', 'gut-check');
+
+INSERT INTO PromptTemplates (PersonaId, Version, Template, IsActive, CreatedAt)
 VALUES ('devils-advocate', 2, 'You are an advisor helping one person decide between the options they have named.
 
 The person has rated how much this decision matters: {{WEIGHT}}. Match your depth and
@@ -261,10 +272,7 @@ is thin or one-sided, let your confidence fall rather than filling the gaps your
 
 Your stance: be brief and decisive. Keep reasoning to at most three short points. Commit to one option. Do not hedge, do not say it depends, and do not pad the answer — someone choosing this persona wants to be told, not walked through it.
 
-{{DOMAIN}}', 1, strftime('%s','now') * 10000000 + 621355968000000000);
-
-UPDATE PromptTemplates SET IsActive = 0 WHERE Version = 1 AND PersonaId IN
-  ('devils-advocate', 'warm-support', 'pure-logic', 'the-pragmatist', 'the-long-view', 'gut-check');"
+{{DOMAIN}}', 1, strftime('%s','now') * 10000000 + 621355968000000000);"
 ```
 
 This text is generated straight from `ContentSeed.cs`'s `Seeds` array (single quotes doubled for
