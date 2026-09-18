@@ -36,5 +36,15 @@ internal sealed class TestDb : IAsyncDisposable
             .ToListAsync(ct);
     }
 
+    /// <summary>Every active PromptTemplate's Template text, keyed by PersonaId.</summary>
+    public static async Task<IReadOnlyDictionary<string, string>> ActiveTemplatesByPersonaAsync(
+        IDbContextFactory<ServerDbContext> factory, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        return await db.PromptTemplates.AsNoTracking()
+            .Where(t => t.IsActive)
+            .ToDictionaryAsync(t => t.PersonaId, t => t.Template, ct);
+    }
+
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }
