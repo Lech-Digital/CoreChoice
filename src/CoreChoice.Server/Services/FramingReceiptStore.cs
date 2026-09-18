@@ -78,10 +78,17 @@ internal sealed class SqliteFramingReceiptStore(
         // here — after the atomic UPDATE above has already decided success — carries no race: this
         // read cannot affect whether the redemption succeeded, only what we report about a
         // redemption that already has.
+        //
+        // CancellationToken.None on purpose, unlike the UPDATE above: this read sits between the
+        // spend committing and DecisionEndpoint.Generate's try block, so nothing here may be
+        // cancellable by the request's own token or it inherits a window nothing refunds — a
+        // disconnect here would otherwise leave the receipt spent but the flag never reported,
+        // with no compensating action able to run. Same rule as every other compensating read in
+        // this codebase.
         var interpersonal = await db.FramingReceipts.AsNoTracking()
             .Where(r => r.Id == framingId)
             .Select(r => r.Interpersonal)
-            .SingleAsync(ct);
+            .SingleAsync(CancellationToken.None);
 
         return new ReceiptRedemption(true, interpersonal);
     }

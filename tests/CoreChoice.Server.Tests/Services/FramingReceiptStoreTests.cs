@@ -7,9 +7,10 @@ namespace CoreChoice.Server.Tests.Services;
 
 public class FramingReceiptStoreTests
 {
-    private static async Task<(IFramingReceiptStore Store, IDbContextFactory<ServerDbContext> Factory)> BuildAsync()
+    private static async Task<(IFramingReceiptStore Store, IDbContextFactory<ServerDbContext> Factory)> BuildAsync(
+        params Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] interceptors)
     {
-        var factory = InMemoryDb.Create();
+        var factory = InMemoryDb.Create(interceptors);
         await SchemaInitializer.InitializeAsync(factory);
         return (new SqliteFramingReceiptStore(factory, new ClientIpHasher("test-salt")), factory);
     }
@@ -89,6 +90,43 @@ public class FramingReceiptStoreTests
         // Assert
         redemption.Redeemed.Should().BeTrue();
         redemption.Interpersonal.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TryRedeemAsync_WithAnAlreadyCancelledToken_ShouldStillReturnTheFlagAndNotLeaveTheReceiptUnreported()
+    {
+        // Arrange — the money bug: the follow-up read of Interpersonal used to run on the
+        // request's own token, which sits between the redemption committing and
+        // DecisionEndpoint.Generate's try block. A caller disconnect there used to throw
+        // OperationCanceledException out of TryRedeemAsync entirely, after the atomic UPDATE had
+        // already spent the receipt — leaving it redeemed with nobody ever finding out, so no
+        // compensating action could ever run for it. The fix moves that follow-up read onto
+        // CancellationToken.None; the atomic UPDATE itself still honours the caller's token.
+        //
+        // A token that starts out cancelled would abort the atomic UPDATE itself (EF Core checks
+        // it before that command even runs) and would prove nothing about the follow-up read. The
+        // interceptor instead cancels the token the instant the UPDATE command finishes — the
+        // same "disconnect lands right after the spend commits" window the real bug lived in.
+        using var cts = new CancellationTokenSource();
+        var (store, factory) = await BuildAsync(
+            new CancelAfterNonQueryInterceptor("UPDATE \"FramingReceipts\"", cts));
+        var device = Guid.NewGuid();
+        var id = await store.IssueAsync(device, interpersonal: true);
+
+        // Act
+        var redemption = await store.TryRedeemAsync(id, device, cts.Token);
+
+        // Assert
+        redemption.Redeemed.Should().BeTrue(
+            "the atomic UPDATE already committed before the cancelled follow-up read runs");
+        redemption.Interpersonal.Should().BeTrue(
+            "the follow-up read must still complete and report the flag despite the caller's " +
+            "own cancelled token");
+        await using var db = await factory.CreateDbContextAsync();
+        var row = await db.FramingReceipts.SingleAsync(r => r.Id == id);
+        row.Redeemed.Should().BeTrue(
+            "the receipt must not be left spent-but-unreported: it was actually redeemed and the " +
+            "caller was told so");
     }
 
     [Fact]
