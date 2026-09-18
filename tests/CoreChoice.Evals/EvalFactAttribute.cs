@@ -9,7 +9,7 @@ namespace CoreChoice.Evals;
 /// `dotnet test` invocation, so this re-checks the environment every run rather than baking in a
 /// decision made once at compile time.
 /// </summary>
-public sealed class EvalFactAttribute : FactAttribute
+internal sealed class EvalFactAttribute : FactAttribute
 {
     public EvalFactAttribute()
     {
@@ -19,7 +19,7 @@ public sealed class EvalFactAttribute : FactAttribute
 }
 
 /// <summary>The <see cref="TheoryAttribute"/> counterpart of <see cref="EvalFactAttribute"/>.</summary>
-public sealed class EvalTheoryAttribute : TheoryAttribute
+internal sealed class EvalTheoryAttribute : TheoryAttribute
 {
     public EvalTheoryAttribute()
     {
