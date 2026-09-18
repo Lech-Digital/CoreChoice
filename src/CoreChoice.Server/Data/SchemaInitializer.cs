@@ -1,3 +1,5 @@
+using System.Data;
+using CoreChoice.Ai;
 using Microsoft.EntityFrameworkCore;
 
 namespace CoreChoice.Server.Data;
@@ -72,7 +74,83 @@ internal static class SchemaInitializer
             CREATE INDEX IF NOT EXISTS "IX_FramingReceipts_DeviceHash" ON "FramingReceipts" ("DeviceHash");
             """, ct);
 
+        // FramingReceipt gained Interpersonal after FramingReceipts already shipped: the analysis
+        // endpoint re-derives whether the confidence ceiling applies from the framing advisor's own
+        // classification instead of trusting the model's self-report alone, and that classification
+        // has to live somewhere durable between the two calls. SQLite has no "ADD COLUMN IF NOT
+        // EXISTS", so this checks pragma_table_info first, same as the app's LocalSchemaInitializer.
+        await AddColumnIfMissingAsync(db, "FramingReceipts", "Interpersonal", "INTEGER NOT NULL DEFAULT 0", ct);
+
         // Content the application cannot run without. Idempotent: does nothing when rows exist.
         await ContentSeed.SeedAsync(factory, ct);
+    }
+
+    /// <summary>
+    /// Fails loudly if any ACTIVE prompt template does not carry <see cref="PromptAssembler.DomainPlaceholder"/>
+    /// — the placeholder the interpersonal clause and its confidence ceiling are substituted into.
+    /// Same spirit as Program.cs's Security:IpHashSalt guard: an active template stuck on prompt
+    /// version 1 (predating this placeholder) — because the version-2 promotion SQL from DEPLOY.md
+    /// was never run against this database, or a persona was added by "two inserts and no
+    /// redeploy" — would serve every interpersonal decision with no clause and no confidence
+    /// ceiling, and nothing about the response would look wrong. Called once at boot, after
+    /// <see cref="InitializeAsync"/> has brought the schema and seed content up to date, rather
+    /// than folded into it, so it also covers a template a hand-run migration inserted afterwards.
+    /// </summary>
+    public static async Task EnsureActiveTemplatesCarryTheDomainClauseAsync(
+        IDbContextFactory<ServerDbContext> factory, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+
+        var offenders = await db.PromptTemplates.AsNoTracking()
+            .Where(t => t.IsActive && !t.Template.Contains(PromptAssembler.DomainPlaceholder))
+            .Select(t => new { t.PersonaId, t.Version })
+            .ToListAsync(ct);
+
+        if (offenders.Count == 0) return;
+
+        var names = string.Join(", ", offenders.Select(o => $"{o.PersonaId} v{o.Version}"));
+        throw new InvalidOperationException(
+            $"Active prompt template(s) missing {PromptAssembler.DomainPlaceholder}: {names}. An " +
+            "active template without it serves every interpersonal decision with no clause and no " +
+            "confidence ceiling. Run the version-2 promotion SQL from DEPLOY.md — or fix the seed " +
+            "— before starting.");
+    }
+
+    /// <summary>
+    /// Adds a column to an existing table only if it is not already there. Mirrors the app's
+    /// LocalSchemaInitializer.AddColumnIfMissing: SQLite has no "ADD COLUMN IF NOT EXISTS", so the
+    /// existence check has to run first, as its own statement.
+    /// </summary>
+    private static async Task AddColumnIfMissingAsync(
+        ServerDbContext db, string table, string column, string definition, CancellationToken ct)
+    {
+        var connection = db.Database.GetDbConnection();
+        var wasClosed = connection.State != ConnectionState.Open;
+        if (wasClosed) await connection.OpenAsync(ct);
+        try
+        {
+            await using var check = connection.CreateCommand();
+            check.CommandText = $"""SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = @column""";
+            var parameter = check.CreateParameter();
+            parameter.ParameterName = "@column";
+            parameter.Value = column;
+            check.Parameters.Add(parameter);
+
+            var exists = Convert.ToInt64(await check.ExecuteScalarAsync(ct)) > 0;
+            if (exists) return;
+
+            // Raw ADO.NET, not db.Database.ExecuteSqlRawAsync: a column name cannot be a bind
+            // parameter, so this string is necessarily built by interpolation — but table and
+            // column are always internal literals from this method's own call sites, never
+            // external input, and issuing it through the connection directly (matching the app's
+            // LocalSchemaInitializer) sidesteps EF's injection analyzer instead of suppressing it.
+            await using var alter = connection.CreateCommand();
+            alter.CommandText = $"""ALTER TABLE "{table}" ADD COLUMN "{column}" {definition}""";
+            await alter.ExecuteNonQueryAsync(ct);
+        }
+        finally
+        {
+            if (wasClosed) await connection.CloseAsync();
+        }
     }
 }

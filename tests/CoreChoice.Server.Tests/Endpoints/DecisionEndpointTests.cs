@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using CoreChoice.Ai;
 using CoreChoice.Application;
 using CoreChoice.Domain;
+using CoreChoice.Server.Services;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -518,6 +519,149 @@ public class DecisionEndpointTests
     }
 
     [Fact]
+    public async Task Generate_WhenThePrepaidReceiptIsInterpersonal_ShouldClampEvenWhenTheModelSaysOtherwise()
+    {
+        // Arrange — Fix 1 from the final review: the confidence clamp used to depend entirely on
+        // the model's own `interpersonal` report, which the prompt asks the model to set but never
+        // verifies. A framing receipt now carries the framing advisor's own server-side
+        // classification, and the clamp must fire on EITHER the receipt or the model saying so —
+        // the model's word can only add caution, never remove a clamp the receipt already earned.
+        var gemini = Substitute.For<IGeminiClient>();
+        gemini.AnalyseAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new DecisionResult(
+                new DecisionAnalysis("Leave", 95, ["because"],
+                    [new OptionAssessment("Leave", [], []), new OptionAssessment("Stay", [], [])],
+                    "", false, "", false), // interpersonal: false — the model ignoring the clause
+                new TokenUsage(100, 50, 150)));
+        var (client, device, framingId) = await FramedAsync(gemini, interpersonal: true);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", Body(device, framingId: framingId));
+        var body = await response.Content.ReadFromJsonAsync<DecisionBody>();
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        body!.Confidence.Should().Be(50,
+            "the receipt's classification must clamp confidence even when the model reports " +
+            "interpersonal: false");
+    }
+
+    [Fact]
+    public async Task Generate_WithFollowUpAnsweredTrueButNoContext_ShouldNotRaiseTheCeilingAboveBareAccount()
+    {
+        // Arrange — Fix 2 from the final review: followUpAnswered is a client-supplied value and
+        // must never be able to raise the confidence ceiling on its own. This pins that at the
+        // actual attack surface — the wire contract, which still carries the field — rather than
+        // at ConfidenceCeiling.For, which no longer accepts anything a client could set at all.
+        var gemini = Substitute.For<IGeminiClient>();
+        gemini.AnalyseAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new DecisionResult(
+                new DecisionAnalysis("Leave", 95, ["because"],
+                    [new OptionAssessment("Leave", [], []), new OptionAssessment("Stay", [], [])],
+                    "", false, "What would he say?", true),
+                new TokenUsage(100, 50, 150)));
+        var (client, device) = await BuildAndSeedAsync(gemini);
+
+        var body = new
+        {
+            deviceId = device,
+            options = new[] { "Take the job", "Stay put" },
+            context = (string?)null,
+            persona = "pure-logic",
+            weight = 3,
+            profile = (object?)null,
+            framingId = (Guid?)null,
+            followUpAnswered = true, // a client asserting it answered a question it was never asked
+        };
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", body);
+        var decoded = await response.Content.ReadFromJsonAsync<DecisionBody>();
+
+        // Assert
+        decoded!.Confidence.Should().Be(50,
+            "a client-supplied followUpAnswered must not raise the ceiling above the bare-account " +
+            "tier when there is genuinely no context");
+    }
+
+    [Fact]
+    public async Task Generate_WhenGeminiIsUnavailableAndTheRefundThrows_ShouldStillReturnServiceUnavailable()
+    {
+        // Arrange — Fix 6 from the final review: RefundAsync/RestoreAsync were themselves
+        // unguarded, so a failing compensating action turned a handled 502/503 into a bare 500 AND
+        // left the receipt/coin unrecovered. The refund must never be allowed to change the
+        // response status; the failure to compensate is logged loudly instead.
+        var gemini = Substitute.For<IGeminiClient>();
+        gemini.AnalyseAsync(default!, default!, default, default)
+            .ThrowsAsyncForAnyArgs(new DecisionUnavailableException("down"));
+
+        var baseFactory = new CoreChoiceAppFactory(gemini);
+        var factory = baseFactory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll(typeof(ICoinStore));
+            services.AddSingleton<ICoinStore>(sp =>
+                new ThrowingRefundCoinStore(new SqliteCoinStore(
+                    sp.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<Server.Data.ServerDbContext>>())));
+        }));
+        var client = factory.CreateClient();
+        var device = Guid.NewGuid();
+        await SeedAsync(client, device);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", Body(device));
+
+        // Assert — the specific status the endpoint had already decided on survives a refund that
+        // itself blew up.
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable,
+            "a failing compensating action must never turn a handled 503 into a bare 500");
+        baseFactory.Logs.Messages.Should().Contain(m => m.Contains("Failed to compensate"),
+            "a failure to compensate must be logged loudly, not swallowed silently");
+    }
+
+    [Fact]
+    public async Task Generate_WhenPrepaidAndTheAdvisorFailsAndTheRestoreThrows_ShouldStillReturnServiceUnavailable()
+    {
+        // Arrange — same as above, for the prepaid path's compensating action (restoring the
+        // receipt) instead of a coin refund.
+        var gemini = Substitute.For<IGeminiClient>();
+        gemini.AnalyseAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Throws(new DecisionUnavailableException("down"));
+
+        var advisor = Substitute.For<IFramingAdvisor>();
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new FramedDilemma(["Take the job", "Stay put"], false, false, null, TokenUsage.Empty));
+
+        var baseFactory = new CoreChoiceAppFactory(gemini);
+        var factory = baseFactory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll(typeof(IFramingAdvisor));
+            services.AddSingleton(advisor);
+            services.RemoveAll(typeof(IFramingReceiptStore));
+            services.AddSingleton<IFramingReceiptStore>(sp =>
+                new ThrowingRestoreFramingReceiptStore(new SqliteFramingReceiptStore(
+                    sp.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<Server.Data.ServerDbContext>>(),
+                    sp.GetRequiredService<IClientIpHasher>())));
+        }));
+        var client = factory.CreateClient();
+        var device = Guid.NewGuid();
+        await SeedAsync(client, device);
+
+        var framed = await client.PostAsJsonAsync("/api/dilemma/frame",
+            new { deviceId = device, description = "Should I take the job in Berlin or stay put?" });
+        framed.EnsureSuccessStatusCode();
+        var framingId = (await framed.Content.ReadFromJsonAsync<FrameResponseDto>())!.FramingId;
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", Body(device, framingId: framingId));
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable,
+            "a failing compensating action must never turn a handled 503 into a bare 500");
+        baseFactory.Logs.Messages.Should().Contain(m => m.Contains("Failed to compensate"),
+            "a failure to compensate must be logged loudly, not swallowed silently");
+    }
+
+    [Fact]
     public async Task Generate_WithAnUnredeemedFramingId_ShouldNotSpendACoin()
     {
         // Arrange
@@ -662,7 +806,8 @@ public class DecisionEndpointTests
     /// spends one framing a receipt, and returns the client, the device id and the receipt's
     /// framing id — the starting point for every "an analysis paid for by a receipt" test below.
     /// </summary>
-    private static async Task<(HttpClient Client, Guid Device, Guid FramingId)> FramedAsync(IGeminiClient? gemini = null)
+    private static async Task<(HttpClient Client, Guid Device, Guid FramingId)> FramedAsync(
+        IGeminiClient? gemini = null, bool interpersonal = false)
     {
         if (gemini is null)
         {
@@ -675,7 +820,8 @@ public class DecisionEndpointTests
 
         var advisor = Substitute.For<IFramingAdvisor>();
         advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new FramedDilemma(["Take the job", "Stay put"], false, false, null));
+            .Returns(new FramedDilemma(
+                ["Take the job", "Stay put"], interpersonal, false, null, TokenUsage.Empty));
 
         var baseFactory = new CoreChoiceAppFactory(gemini);
         var factory = baseFactory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
@@ -720,4 +866,41 @@ public class DecisionEndpointTests
     private sealed record FrameResponseDto(
         Guid FramingId, List<string> Options, bool Interpersonal,
         bool ContextThin, string? ContextPrompt, int Balance);
+
+    /// <summary>
+    /// Delegates everything to a real <see cref="ICoinStore"/> except <see cref="RefundAsync"/>,
+    /// which always throws — standing in for a refund that itself fails, so Fix 6's guard around
+    /// the compensating action can be exercised without a mocking framework that would need to
+    /// generate a dynamic proxy for an internal interface.
+    /// </summary>
+    private sealed class ThrowingRefundCoinStore(ICoinStore inner) : ICoinStore
+    {
+        public Task<int> GetBalanceAsync(Guid deviceId, CancellationToken ct = default) =>
+            inner.GetBalanceAsync(deviceId, ct);
+
+        public Task<int> EnsureDeviceAsync(Guid deviceId, int initialCoins, CancellationToken ct = default) =>
+            inner.EnsureDeviceAsync(deviceId, initialCoins, ct);
+
+        public Task<bool> TrySpendAsync(Guid deviceId, int amount, CancellationToken ct = default) =>
+            inner.TrySpendAsync(deviceId, amount, ct);
+
+        public Task RefundAsync(Guid deviceId, int amount, CancellationToken ct = default) =>
+            throw new InvalidOperationException("simulated refund failure");
+
+        public Task<int> GrantAsync(Guid deviceId, int amount, CancellationToken ct = default) =>
+            inner.GrantAsync(deviceId, amount, ct);
+    }
+
+    /// <summary>Same idea as <see cref="ThrowingRefundCoinStore"/>, for the prepaid path's RestoreAsync.</summary>
+    private sealed class ThrowingRestoreFramingReceiptStore(IFramingReceiptStore inner) : IFramingReceiptStore
+    {
+        public Task<Guid> IssueAsync(Guid deviceId, bool interpersonal, CancellationToken ct = default) =>
+            inner.IssueAsync(deviceId, interpersonal, ct);
+
+        public Task<ReceiptRedemption> TryRedeemAsync(Guid framingId, Guid deviceId, CancellationToken ct = default) =>
+            inner.TryRedeemAsync(framingId, deviceId, ct);
+
+        public Task RestoreAsync(Guid framingId, Guid deviceId, CancellationToken ct = default) =>
+            throw new InvalidOperationException("simulated restore failure");
+    }
 }

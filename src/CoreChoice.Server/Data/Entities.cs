@@ -99,15 +99,21 @@ internal sealed class Persona
 /// <summary>
 /// Proof that a framing call was paid for, redeemable once for one analysis.
 ///
-/// Holds an id, a hashed device and two flags — never the description, the options or the context.
-/// The framings themselves live on the person's device. That split is what lets the server charge
-/// for framing while keeping "nothing you type is written down" true.
+/// Holds an id, a hashed device and three flags — never the description, the options or the
+/// context. The framings themselves live on the person's device. That split is what lets the
+/// server charge for framing while keeping "nothing you type is written down" true.
+///
+/// <see cref="Interpersonal"/> is a bool, classified by the framing advisor at issue time, never
+/// user text. It exists so the analysis endpoint can re-derive whether the confidence ceiling
+/// applies rather than trusting the model's self-report at analysis time — the derivation is the
+/// authority, and the model's own report can only ever add caution on top of it, never remove it.
 /// </summary>
 internal sealed class FramingReceipt
 {
     public Guid Id { get; set; }
     public string DeviceHash { get; set; } = string.Empty;
     public bool Redeemed { get; set; }
+    public bool Interpersonal { get; set; }
     public DateTimeOffset IssuedAt { get; set; }
 }
 

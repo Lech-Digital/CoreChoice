@@ -1,3 +1,4 @@
+using CoreChoice.Ai;
 using CoreChoice.Server.Data;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -63,5 +64,44 @@ public class SchemaInitializerTests
         var row = await db.Coins.SingleOrDefaultAsync(x => x.DeviceId == deviceId);
         row.Should().NotBeNull();
         row!.Balance.Should().Be(7, "re-initialising must never disturb persisted balances");
+    }
+
+    [Fact]
+    public async Task EnsureActiveTemplatesCarryTheDomainClauseAsync_OnTheNormalSeed_ShouldNotThrow()
+    {
+        // Arrange — every seeded persona's version-2 template carries {{DOMAIN}} already.
+        var factory = InMemoryDb.Create();
+        await SchemaInitializer.InitializeAsync(factory);
+
+        // Act
+        var act = async () => await SchemaInitializer.EnsureActiveTemplatesCarryTheDomainClauseAsync(factory);
+
+        // Assert
+        await act.Should().NotThrowAsync();
+    }
+
+    [Fact]
+    public async Task EnsureActiveTemplatesCarryTheDomainClauseAsync_WhenAnActiveTemplateIsMissingTheClause_ShouldThrow()
+    {
+        // Arrange — simulates a database left on the pre-{{DOMAIN}} prompt: seeded normally, then
+        // one active template is tampered to strip the clause, standing in for the version-2
+        // promotion SQL never having been run against this database, or a persona inserted
+        // without it.
+        var factory = InMemoryDb.Create();
+        await SchemaInitializer.InitializeAsync(factory);
+
+        await using (var write = await factory.CreateDbContextAsync())
+        {
+            var template = await write.PromptTemplates.SingleAsync(t => t.PersonaId == "pure-logic" && t.IsActive);
+            template.Template = template.Template.Replace(PromptAssembler.DomainPlaceholder, string.Empty);
+            await write.SaveChangesAsync();
+        }
+
+        // Act
+        var act = async () => await SchemaInitializer.EnsureActiveTemplatesCarryTheDomainClauseAsync(factory);
+
+        // Assert
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage($"*{PromptAssembler.DomainPlaceholder}*pure-logic*");
     }
 }

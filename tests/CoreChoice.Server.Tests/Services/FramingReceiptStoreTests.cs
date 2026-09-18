@@ -20,15 +20,15 @@ public class FramingReceiptStoreTests
         // Arrange
         var (store, _) = await BuildAsync();
         var device = Guid.NewGuid();
-        var id = await store.IssueAsync(device);
+        var id = await store.IssueAsync(device, interpersonal: false);
 
         // Act
         var first = await store.TryRedeemAsync(id, device);
         var second = await store.TryRedeemAsync(id, device);
 
         // Assert
-        first.Should().BeTrue();
-        second.Should().BeFalse();
+        first.Redeemed.Should().BeTrue();
+        second.Redeemed.Should().BeFalse();
     }
 
     [Fact]
@@ -36,13 +36,13 @@ public class FramingReceiptStoreTests
     {
         // Arrange
         var (store, _) = await BuildAsync();
-        var id = await store.IssueAsync(Guid.NewGuid());
+        var id = await store.IssueAsync(Guid.NewGuid(), interpersonal: false);
 
         // Act
-        var redeemed = await store.TryRedeemAsync(id, Guid.NewGuid());
+        var redemption = await store.TryRedeemAsync(id, Guid.NewGuid());
 
         // Assert
-        redeemed.Should().BeFalse();
+        redemption.Redeemed.Should().BeFalse();
     }
 
     [Fact]
@@ -52,10 +52,43 @@ public class FramingReceiptStoreTests
         var (store, _) = await BuildAsync();
 
         // Act
-        var redeemed = await store.TryRedeemAsync(Guid.NewGuid(), Guid.NewGuid());
+        var redemption = await store.TryRedeemAsync(Guid.NewGuid(), Guid.NewGuid());
 
         // Assert
-        redeemed.Should().BeFalse();
+        redemption.Redeemed.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TryRedeemAsync_WhenIssuedInterpersonal_ShouldReturnInterpersonalTrue()
+    {
+        // Arrange — the framing advisor's classification travels with the receipt so the analysis
+        // endpoint can re-derive the confidence clamp instead of trusting the model's report alone.
+        var (store, _) = await BuildAsync();
+        var device = Guid.NewGuid();
+        var id = await store.IssueAsync(device, interpersonal: true);
+
+        // Act
+        var redemption = await store.TryRedeemAsync(id, device);
+
+        // Assert
+        redemption.Redeemed.Should().BeTrue();
+        redemption.Interpersonal.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task TryRedeemAsync_WhenIssuedNotInterpersonal_ShouldReturnInterpersonalFalse()
+    {
+        // Arrange
+        var (store, _) = await BuildAsync();
+        var device = Guid.NewGuid();
+        var id = await store.IssueAsync(device, interpersonal: false);
+
+        // Act
+        var redemption = await store.TryRedeemAsync(id, device);
+
+        // Assert
+        redemption.Redeemed.Should().BeTrue();
+        redemption.Interpersonal.Should().BeFalse();
     }
 
     [Fact]
@@ -70,7 +103,7 @@ public class FramingReceiptStoreTests
         var hasher = new ClientIpHasher("test-salt");
 
         // Act
-        var id = await store.IssueAsync(device);
+        var id = await store.IssueAsync(device, interpersonal: false);
 
         // Assert
         await using var db = await factory.CreateDbContextAsync();
@@ -85,7 +118,7 @@ public class FramingReceiptStoreTests
         // the receipt must come back to life so the retry is still free.
         var (store, _) = await BuildAsync();
         var device = Guid.NewGuid();
-        var id = await store.IssueAsync(device);
+        var id = await store.IssueAsync(device, interpersonal: false);
         await store.TryRedeemAsync(id, device);
 
         // Act
@@ -93,7 +126,7 @@ public class FramingReceiptStoreTests
         var redeemedAgain = await store.TryRedeemAsync(id, device);
 
         // Assert
-        redeemedAgain.Should().BeTrue();
+        redeemedAgain.Redeemed.Should().BeTrue();
     }
 
     [Fact]
@@ -104,7 +137,7 @@ public class FramingReceiptStoreTests
         // spent receipt.
         var (store, _) = await BuildAsync();
         var owner = Guid.NewGuid();
-        var id = await store.IssueAsync(owner);
+        var id = await store.IssueAsync(owner, interpersonal: false);
         await store.TryRedeemAsync(id, owner);
 
         // Act
@@ -112,6 +145,6 @@ public class FramingReceiptStoreTests
         var redeemedByOwner = await store.TryRedeemAsync(id, owner);
 
         // Assert
-        redeemedByOwner.Should().BeFalse("the receipt must still be considered redeemed by its owner");
+        redeemedByOwner.Redeemed.Should().BeFalse("the receipt must still be considered redeemed by its owner");
     }
 }

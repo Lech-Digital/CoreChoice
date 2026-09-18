@@ -166,7 +166,13 @@ if (!string.IsNullOrWhiteSpace(app.Configuration["Admin:Secret"]))
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
-await SchemaInitializer.InitializeAsync(app.Services.GetRequiredService<IDbContextFactory<ServerDbContext>>());
+var dbFactory = app.Services.GetRequiredService<IDbContextFactory<ServerDbContext>>();
+await SchemaInitializer.InitializeAsync(dbFactory);
+
+// Same spirit as the Security:IpHashSalt guard above: refuse to serve rather than silently
+// degrade. Must run after InitializeAsync, against the schema and seed content it just brought
+// up to date, not before it.
+await SchemaInitializer.EnsureActiveTemplatesCarryTheDomainClauseAsync(dbFactory);
 
 app.Run();
 

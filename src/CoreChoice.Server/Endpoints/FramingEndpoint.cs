@@ -1,6 +1,8 @@
 using CoreChoice.Application;
 using CoreChoice.Domain;
+using CoreChoice.Server.Data;
 using CoreChoice.Server.Services;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace CoreChoice.Server.Endpoints;
@@ -16,11 +18,22 @@ namespace CoreChoice.Server.Endpoints;
 /// </summary>
 internal static class FramingEndpoint
 {
+    /// <summary>
+    /// Sentinel <see cref="UsageLog.PersonaId"/> for a framing call. Framing has no persona, prompt
+    /// version or weight of its own — those belong to the analysis it may or may not lead to — and
+    /// UsageLog's columns are fixed by UsageLogPrivacyTests' allowlist, so framing is recorded in
+    /// the same table with placeholder values here rather than growing a new column for a request
+    /// shape the log was never meant to distinguish.
+    /// </summary>
+    private const string FramingPersonaId = "framing";
+
     public static async Task<IResult> Frame(
         FrameDilemmaRequest request,
         ICoinStore coins,
         IFramingAdvisor advisor,
         IFramingReceiptStore receipts,
+        IClientIpHasher hasher,
+        IDbContextFactory<ServerDbContext> dbFactory,
         IOptions<CoinOptions> coinOptions,
         ILogger<Program> logger,
         CancellationToken ct)
@@ -39,6 +52,10 @@ internal static class FramingEndpoint
             {
                 error = $"description may be at most {Dilemma.MaxContextLength} characters.",
             });
+
+        // Computed above the spend, same reasoning as DecisionEndpoint: nothing between the spend
+        // and the try block that refunds on failure may sit outside the window it refunds.
+        var deviceHash = hasher.HashDevice(request.DeviceId);
 
         // ---- 2. Spend ------------------------------------------------------------------------
         if (!await coins.TrySpendAsync(request.DeviceId, price, ct))
@@ -60,7 +77,12 @@ internal static class FramingEndpoint
             // existed — the same coin paid for twice.
             var balance = await coins.GetBalanceAsync(request.DeviceId, ct);
 
-            var framingId = await receipts.IssueAsync(request.DeviceId, ct);
+            // The advisor's own classification travels onto the receipt as a bool — never the
+            // description — so the analysis endpoint can later re-derive the confidence clamp
+            // instead of trusting the model's self-report at analysis time.
+            var framingId = await receipts.IssueAsync(request.DeviceId, framed.Interpersonal, ct);
+
+            await TryLogUsageAsync(dbFactory, deviceHash, framed.Usage, success: true, logger);
 
             return Results.Ok(new FrameDilemmaResponse(
                 framingId, framed.Options, framed.Interpersonal,
@@ -71,6 +93,7 @@ internal static class FramingEndpoint
             // CancellationToken.None for the same reason DecisionEndpoint uses it: a compensating
             // action must not be cancellable by the failure that triggered it.
             await coins.RefundAsync(request.DeviceId, price, CancellationToken.None);
+            await TryLogUsageAsync(dbFactory, deviceHash, TokenUsage.Empty, success: false, logger);
             logger.LogWarning(ex, "Malformed framing response.");
             return Results.Json(new { error = "The advisor returned an unusable response." },
                 statusCode: StatusCodes.Status502BadGateway);
@@ -78,6 +101,10 @@ internal static class FramingEndpoint
         catch (Exception ex) when (ex is DecisionUnavailableException or OperationCanceledException or HttpRequestException)
         {
             await coins.RefundAsync(request.DeviceId, price, CancellationToken.None);
+            await TryLogUsageAsync(dbFactory, deviceHash, TokenUsage.Empty, success: false, logger);
+            // Matches the 502 branch above: this path was previously silent, which meant a framing
+            // outage left no trace anywhere — no row (fixed above) and no log line either.
+            logger.LogWarning(ex, "The framing advisor is temporarily unavailable.");
             return Results.Json(new { error = "The advisor is temporarily unavailable. Please try again." },
                 statusCode: StatusCodes.Status503ServiceUnavailable);
         }
@@ -85,6 +112,43 @@ internal static class FramingEndpoint
         {
             await coins.RefundAsync(request.DeviceId, price, CancellationToken.None);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Same non-essential-write guard as DecisionEndpoint's TryLogUsageAsync: a usage log write
+    /// must never change the response. Its own failure is caught and logged rather than left to
+    /// fall through and turn a specific 502/503 into a bare 500 — no money is at risk either way,
+    /// since the refund (or lack of one, on success) has already happened by the time this runs.
+    /// </summary>
+    private static async Task TryLogUsageAsync(
+        IDbContextFactory<ServerDbContext> dbFactory,
+        string deviceHash,
+        TokenUsage usage,
+        bool success,
+        ILogger logger)
+    {
+        try
+        {
+            await using var db = await dbFactory.CreateDbContextAsync(CancellationToken.None);
+            db.UsageLogs.Add(new UsageLog
+            {
+                DeviceHash = deviceHash,
+                PersonaId = FramingPersonaId,
+                PromptVersion = 0,
+                Weight = 0,
+                Personalized = false,
+                PromptTokens = usage.PromptTokens,
+                OutputTokens = usage.OutputTokens,
+                TotalTokens = usage.TotalTokens,
+                Success = success,
+                At = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to record the usage log for a framing request.");
         }
     }
 }

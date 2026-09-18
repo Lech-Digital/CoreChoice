@@ -38,6 +38,13 @@ internal sealed class SqlitePromptStore(IDbContextFactory<ServerDbContext> facto
         return await db.PromptTemplates.AsNoTracking()
             .Where(t => t.PersonaId == id && t.IsActive)
             .Join(db.Personas.Where(p => p.IsActive), t => t.PersonaId, p => p.Id, (t, _) => t)
+            // Newest version first: two active rows for the same persona must never resolve to
+            // whichever one the database happens to return first. That situation should not exist
+            // (see the unique filtered index on (PersonaId, IsActive) in ServerDbContext), but a
+            // hand-run migration that inserts a new active row before deactivating the old one can
+            // still produce it for a moment, and this ordering is the difference between that being
+            // harmless and it being arbitrary — including which of the two carries {{DOMAIN}}.
+            .OrderByDescending(t => t.Version)
             .Select(t => new ActivePrompt(t.Template, t.Version))
             .FirstOrDefaultAsync(ct);
     }

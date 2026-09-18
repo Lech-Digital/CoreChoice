@@ -15,7 +15,8 @@ public class FramingEndpointTests
 {
     private static FramedDilemma Drafted() =>
         new(["Leave now", "Stay and set a deadline"], Interpersonal: true,
-            ContextThin: true, ContextPrompt: "How long has this been going on?");
+            ContextThin: true, ContextPrompt: "How long has this been going on?",
+            Usage: new TokenUsage(40, 30, 70));
 
     [Fact]
     public async Task Frame_ShouldSpendExactlyOneCoin()

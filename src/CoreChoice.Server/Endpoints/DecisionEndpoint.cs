@@ -56,8 +56,10 @@ internal static class DecisionEndpoint
         var deviceHash = hasher.HashDevice(request.DeviceId);
 
         // ---- 2. Spend, unless a framing receipt already paid for this decision ----------------
-        var prepaid = request.FramingId is { } framingId
-            && await receipts.TryRedeemAsync(framingId, request.DeviceId, ct);
+        var redemption = request.FramingId is { } framingId
+            ? await receipts.TryRedeemAsync(framingId, request.DeviceId, ct)
+            : ReceiptRedemption.Refused;
+        var prepaid = redemption.Redeemed;
 
         if (!prepaid && !await coins.TrySpendAsync(request.DeviceId, price, ct))
         {
@@ -70,7 +72,11 @@ internal static class DecisionEndpoint
         // ---- 3. Everything from here refunds on failure --------------------------------------
         try
         {
-            var ceiling = ConfidenceCeiling.For(dilemma, request.FollowUpAnswered);
+            // FollowUpAnswered no longer feeds the ceiling: it is a client-supplied value, and a
+            // client-supplied value must never be able to raise a confidence ceiling by itself. It
+            // stays on the wire contract for the app to keep sending — removing it there is a
+            // separate change — but ConfidenceCeiling.For(Dilemma) has nothing left to buy with it.
+            var ceiling = ConfidenceCeiling.For(dilemma);
 
             var assembled = PromptAssembler.Assemble(
                 prompt.Template, profile, weight, dilemma, ceiling);
@@ -84,7 +90,19 @@ internal static class DecisionEndpoint
             var balance = await coins.GetBalanceAsync(request.DeviceId, ct);
 
             // The prompt states the ceiling, but the ceiling is not left to the model to honour.
-            var confidence = result.Analysis.Interpersonal
+            // Interpersonal is re-derived here, not trusted from the model alone: a framing receipt
+            // classifies interpersonal server-side, at issue time, from the same description the
+            // person actually typed, and that classification can only ADD caution on top of the
+            // model's own report — never remove it. A model that returns `interpersonal: false` on
+            // a receipt that says otherwise still gets clamped.
+            //
+            // The typed path — options written by hand, no framing receipt presented — has no
+            // server-side classification of its own and relies solely on what the model reports at
+            // analysis time. That is an accepted, narrowed limitation: a classifier would mean a
+            // second model call on a path that exists specifically to be the cheap one, not an
+            // oversight in this fix.
+            var interpersonal = redemption.Interpersonal || result.Analysis.Interpersonal;
+            var confidence = interpersonal
                 ? Math.Min(result.Analysis.Confidence, ceiling)
                 : result.Analysis.Confidence;
 
@@ -108,15 +126,13 @@ internal static class DecisionEndpoint
             // throws to say so. CancellationToken.None guarantees the refund and its failure-path
             // log land regardless of what the request's own token is doing.
             //
-            // Conditional on prepaid: a prepaid analysis has no coin of its own to give back — the
-            // framing call already spent it. The receipt IS the coin here, so the symmetric
-            // compensating action is to restore the receipt (so the retry is free) rather than
-            // refund a coin the person never spent at this call. Refunding here anyway would mint a
-            // coin the person never paid for.
-            if (prepaid)
-                await receipts.RestoreAsync(request.FramingId!.Value, request.DeviceId, CancellationToken.None);
-            else
-                await coins.RefundAsync(request.DeviceId, price, CancellationToken.None);
+            // Conditional on prepaid, inside CompensateAsync below: a prepaid analysis has no coin
+            // of its own to give back — the framing call already spent it. The receipt IS the coin
+            // here, so the symmetric compensating action is to restore the receipt (so the retry is
+            // free) rather than refund a coin the person never spent at this call. Refunding here
+            // anyway would mint a coin the person never paid for.
+            await CompensateAsync(prepaid, request.FramingId, request.DeviceId, deviceHash, price,
+                receipts, coins, logger);
             await TryLogUsageAsync(dbFactory, deviceHash, persona, prompt.Version, weight,
                 profile.IsPresent, TokenUsage.Empty, success: false, logger);
 
@@ -132,12 +148,8 @@ internal static class DecisionEndpoint
         {
             // Same principle as above: this branch is reached BECAUSE the request was cancelled, so
             // `ct` is exactly the token that must not be used to guard the compensating action.
-            // Conditional on prepaid for the same reason as the 502 branch above: restore the
-            // receipt instead of refunding a coin that was never spent at this call.
-            if (prepaid)
-                await receipts.RestoreAsync(request.FramingId!.Value, request.DeviceId, CancellationToken.None);
-            else
-                await coins.RefundAsync(request.DeviceId, price, CancellationToken.None);
+            await CompensateAsync(prepaid, request.FramingId, request.DeviceId, deviceHash, price,
+                receipts, coins, logger);
             await TryLogUsageAsync(dbFactory, deviceHash, persona, prompt.Version, weight,
                 profile.IsPresent, TokenUsage.Empty, success: false, logger);
 
@@ -147,14 +159,9 @@ internal static class DecisionEndpoint
         catch
         {
             // Nothing is allowed to keep the coin. An unexpected failure is still our failure, and
-            // a cancelled `ct` must not be the reason the refund silently never happens. Conditional
-            // on prepaid for the same reason as the two typed catch blocks above: a prepaid analysis
-            // has no coin of its own to give back, so the receipt — the coin, here — is restored
-            // instead.
-            if (prepaid)
-                await receipts.RestoreAsync(request.FramingId!.Value, request.DeviceId, CancellationToken.None);
-            else
-                await coins.RefundAsync(request.DeviceId, price, CancellationToken.None);
+            // a cancelled `ct` must not be the reason the refund silently never happens.
+            await CompensateAsync(prepaid, request.FramingId, request.DeviceId, deviceHash, price,
+                receipts, coins, logger);
             throw;
         }
     }
@@ -168,6 +175,41 @@ internal static class DecisionEndpoint
                 TraitScore.From(dto.Extraversion),
                 TraitScore.From(dto.Agreeableness),
                 TraitScore.From(dto.Neuroticism));
+
+    /// <summary>
+    /// Refunds the coin (or, for a prepaid analysis, restores the framing receipt instead — see the
+    /// call sites) without ever letting a failure to do so change the response. The refund/restore
+    /// invariant is the project's most protected rule, but the compensating action is not itself
+    /// allowed to turn a handled 502/503 into a bare 500 — that would make the failure worse than
+    /// the one it was trying to recover from, on top of already needing the same recovery. Logged
+    /// at Error, not Warning, unlike <see cref="TryLogUsageAsync"/>'s guard: this failure means a
+    /// coin or receipt genuinely was NOT returned, and nothing else will ever notice on its own —
+    /// a real, if rare, amount now owed rather than a merely missed log line.
+    /// </summary>
+    private static async Task CompensateAsync(
+        bool prepaid,
+        Guid? framingId,
+        Guid deviceId,
+        string deviceHash,
+        int price,
+        IFramingReceiptStore receipts,
+        ICoinStore coins,
+        ILogger logger)
+    {
+        try
+        {
+            if (prepaid)
+                await receipts.RestoreAsync(framingId!.Value, deviceId, CancellationToken.None);
+            else
+                await coins.RefundAsync(deviceId, price, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex,
+                "Failed to compensate device {DeviceHash} (prepaid={Prepaid}); the coin or receipt " +
+                "was NOT returned and needs a manual fix.", deviceHash, prepaid);
+        }
+    }
 
     /// <summary>
     /// Runs the failure-path usage log write, but never lets it change the response: the refund has
