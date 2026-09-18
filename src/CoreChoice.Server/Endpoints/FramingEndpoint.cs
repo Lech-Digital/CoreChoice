@@ -54,9 +54,13 @@ internal static class FramingEndpoint
         {
             var framed = await advisor.FrameAsync(description, ct);
 
-            var framingId = await receipts.IssueAsync(request.DeviceId, ct);
-
+            // Balance read before the receipt is issued: if this throws, the catch-all's refund is
+            // the only compensating action needed. Issuing the receipt first and then having the
+            // balance read throw would refund the coin while a valid, unredeemed receipt still
+            // existed — the same coin paid for twice.
             var balance = await coins.GetBalanceAsync(request.DeviceId, ct);
+
+            var framingId = await receipts.IssueAsync(request.DeviceId, ct);
 
             return Results.Ok(new FrameDilemmaResponse(
                 framingId, framed.Options, framed.Interpersonal,
