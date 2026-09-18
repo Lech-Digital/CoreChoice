@@ -373,6 +373,41 @@ public class ApiClientTests
         request.RequestUri!.AbsolutePath.Should().Be("/api/decisions");
     }
 
+    [Fact]
+    public async Task AnalyseAsync_WithNoFramingId_ShouldSendNull()
+    {
+        // Arrange — a manual ask: the server must charge full price rather than looking for a
+        // receipt that does not exist.
+        var handler = new StubHttpMessageHandler(StubHttpMessageHandler.Json(DecisionResponseJson));
+        var client = Build(handler);
+
+        // Act
+        await client.AnalyseAsync(RequestWith(ScoredProfile));
+
+        // Assert
+        using var doc = JsonDocument.Parse(handler.RequestBodies.Single());
+        doc.RootElement.GetProperty("framingId").ValueKind.Should().Be(JsonValueKind.Null);
+        doc.RootElement.GetProperty("followUpAnswered").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AnalyseAsync_WithAFramingId_ShouldSendItSoTheServerRedeemsTheReceiptRatherThanChargingAgain()
+    {
+        // Arrange — the coin was already spent when the framing was drafted; sending the id is
+        // what stops the person being charged a second time for the analysis it paid for.
+        var handler = new StubHttpMessageHandler(StubHttpMessageHandler.Json(DecisionResponseJson));
+        var client = Build(handler);
+        var framingId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+        // Act
+        await client.AnalyseAsync(RequestWith(ScoredProfile), framingId, followUpAnswered: true);
+
+        // Assert
+        using var doc = JsonDocument.Parse(handler.RequestBodies.Single());
+        doc.RootElement.GetProperty("framingId").GetGuid().Should().Be(framingId);
+        doc.RootElement.GetProperty("followUpAnswered").GetBoolean().Should().BeTrue();
+    }
+
     // Timeout handling: the typed client's own Timeout expiring throws TaskCanceledException
     // wrapping a TimeoutException — never HttpRequestException — and must be translated into a
     // DecisionUnavailableException just like an unreachable server, but ONLY when the caller's own

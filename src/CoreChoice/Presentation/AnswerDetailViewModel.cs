@@ -25,6 +25,7 @@ public sealed partial class AnswerDetailViewModel(IDecisionHistory history) : Ob
     [NotifyPropertyChangedFor(nameof(WeightLabel))]
     [NotifyPropertyChangedFor(nameof(OptionA))]
     [NotifyPropertyChangedFor(nameof(OptionB))]
+    [NotifyPropertyChangedFor(nameof(OptionsSummary))]
     [NotifyPropertyChangedFor(nameof(Context))]
     [NotifyPropertyChangedFor(nameof(HasContext))]
     [NotifyPropertyChangedFor(nameof(AskedAtDisplay))]
@@ -55,6 +56,13 @@ public sealed partial class AnswerDetailViewModel(IDecisionHistory history) : Ob
     public string OptionA => Decision?.Dilemma.Options[0] ?? string.Empty;
 
     public string OptionB => Decision?.Dilemma.Options[1] ?? string.Empty;
+
+    /// <summary>Every option, joined for display — what <c>AnswerDetailPage.xaml</c> actually
+    /// shows above the answer, since a two-option "A vs B" layout has no room left over for a
+    /// third option once a three-option analysis is reopened. <see cref="OptionA"/> and
+    /// <see cref="OptionB"/> above are kept for whatever else still reads them, but this is the
+    /// one that never drops an option to fit a fixed pair.</summary>
+    public string OptionsSummary => Decision is null ? string.Empty : string.Join(" vs ", Decision.Dilemma.Options);
 
     public string Context => Decision?.Dilemma.Context ?? string.Empty;
 

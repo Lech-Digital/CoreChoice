@@ -67,4 +67,29 @@ public class PastDecisionRowTests
         // Assert
         row.Verdict.Should().Be("Clear direction");
     }
+
+    private static PastDecision BuildThreeOptionDecision() => new(
+        9,
+        Dilemma.Create(["Move to Berlin", "Stay in Rotterdam", "Try Utrecht first"]),
+        PersonaId.From("the-pragmatist"),
+        DecisionWeight.From(3),
+        new DecisionAnalysis("Move.", 70, ["Because"],
+            [
+                new OptionAssessment("Move to Berlin", [], []),
+                new OptionAssessment("Stay in Rotterdam", [], []),
+                new OptionAssessment("Try Utrecht first", [], []),
+            ],
+            string.Empty, false, LimitsNote: string.Empty, Interpersonal: false),
+        new DateTimeOffset(2026, 3, 14, 9, 5, 0, TimeSpan.Zero));
+
+    [Fact]
+    public void From_WithThreeOptions_ShouldSummariseAllThreeWithoutDroppingOne()
+    {
+        // Arrange & Act
+        var row = PastDecisionRow.From(BuildThreeOptionDecision());
+
+        // Assert — the fixed OptionA/OptionB pair alone would silently drop the third option;
+        // OptionsSummary is what the row's own template actually displays.
+        row.OptionsSummary.Should().Be("Move to Berlin vs Stay in Rotterdam vs Try Utrecht first");
+    }
 }

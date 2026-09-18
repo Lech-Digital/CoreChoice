@@ -33,16 +33,9 @@
                                VerticalOptions="Center" />
                     </Grid>
 
-                    <Label FontFamily="Lora" FontSize="15" LineHeight="1.5"
-                           TextColor="{DynamicResource InkSoft}" LineBreakMode="WordWrap" Margin="0,0,0,4">
-                        <Label.FormattedText>
-                            <FormattedString>
-                                <Span Text="{Binding OptionA}" />
-                                <Span Text="  vs  " TextColor="{DynamicResource Faint}" />
-                                <Span Text="{Binding OptionB}" />
-                            </FormattedString>
-                        </Label.FormattedText>
-                    </Label>
+                    <Label Text="{Binding OptionsSummary}"
+                           FontFamily="Lora" FontSize="15" LineHeight="1.5"
+                           TextColor="{DynamicResource InkSoft}" LineBreakMode="WordWrap" Margin="0,0,0,4" />
 
                     <Label Text="{Binding Context}" IsVisible="{Binding HasContext}"
                            FontFamily="DMSans" FontSize="13" LineHeight="1.5"

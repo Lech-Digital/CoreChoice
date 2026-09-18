@@ -117,4 +117,49 @@ public class AnswerDetailViewModelTests
         // Assert
         await history.DidNotReceiveWithAnyArgs().DeleteAsync(default, default);
     }
+
+    private static PastDecision BuildThreeOptionDecision() => new(
+        3,
+        Dilemma.Create(["Quit my job", "Stay put", "Go part-time"], "Eight months of savings."),
+        PersonaId.From("the-long-view"),
+        DecisionWeight.From(4),
+        new DecisionAnalysis("Go part-time.", 70, ["Because"],
+            [
+                new OptionAssessment("Quit my job", ["Growth"], ["No income"]),
+                new OptionAssessment("Stay put", ["Stability"], ["Slower"]),
+                new OptionAssessment("Go part-time", ["Some income"], ["Split focus"]),
+            ],
+            string.Empty, false, LimitsNote: string.Empty, Interpersonal: false),
+        new DateTimeOffset(2026, 9, 3, 14, 30, 0, TimeSpan.Zero));
+
+    [Fact]
+    public async Task LoadAsync_WithAThreeOptionAnalysis_ShouldExposeAllThreeAssessments()
+    {
+        // Arrange — the fixed OptionA/OptionB pair alone would silently drop the third
+        // assessment; a three-option analysis must survive display intact.
+        var decision = BuildThreeOptionDecision();
+        var vm = new AnswerDetailViewModel(StubHistory(decision));
+
+        // Act
+        await vm.LoadAsync(3);
+
+        // Assert
+        vm.Analysis!.Options.Should().HaveCount(3);
+        vm.Analysis.Options.Select(o => o.Option).Should()
+            .Equal("Quit my job", "Stay put", "Go part-time");
+    }
+
+    [Fact]
+    public async Task LoadAsync_WithAThreeOptionAnalysis_ShouldSummariseAllThreeOptions()
+    {
+        // Arrange
+        var decision = BuildThreeOptionDecision();
+        var vm = new AnswerDetailViewModel(StubHistory(decision));
+
+        // Act
+        await vm.LoadAsync(3);
+
+        // Assert
+        vm.OptionsSummary.Should().Be("Quit my job vs Stay put vs Go part-time");
+    }
 }

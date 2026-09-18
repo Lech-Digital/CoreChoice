@@ -38,16 +38,9 @@
                                         <TapGestureRecognizer Tapped="OnRowTapped" />
                                     </Grid.GestureRecognizers>
                                     <VerticalStackLayout Grid.Column="0" Spacing="5">
-                                        <Label FontFamily="Lora" FontSize="15.5" LineHeight="1.4"
-                                               TextColor="{DynamicResource Ink}" LineBreakMode="WordWrap">
-                                            <Label.FormattedText>
-                                                <FormattedString>
-                                                    <Span Text="{Binding OptionA}" />
-                                                    <Span Text="  vs  " FontFamily="DMSans" TextColor="{DynamicResource Faint}" />
-                                                    <Span Text="{Binding OptionB}" />
-                                                </FormattedString>
-                                            </Label.FormattedText>
-                                        </Label>
+                                        <Label Text="{Binding OptionsSummary}"
+                                               FontFamily="Lora" FontSize="15.5" LineHeight="1.4"
+                                               TextColor="{DynamicResource Ink}" LineBreakMode="WordWrap" />
                                         <HorizontalStackLayout Spacing="9">
                                             <Label Text="{Binding AskedAtDisplay}" FontFamily="DMSans" FontSize="12.5"
                                                    TextColor="{DynamicResource Faint}" />

@@ -36,6 +36,16 @@ public partial class AnalysisPage : ContentPage, IQueryAttributable
 
         if (query.TryGetValue("PersonaDisplayName", out var name) && name is string displayName)
             _viewModel.PersonaDisplayName = displayName;
+
+        // Carried alongside the request exactly like PersonaDisplayName above — see
+        // AnalysisViewModel.FramingId's own doc for why this never rides inside the request
+        // itself. Absent (or explicitly null, for a manual ask) leaves FramingId at its default
+        // of null, which is exactly what a full-price analysis needs.
+        if (query.TryGetValue("FramingId", out var framingIdValue) && framingIdValue is Guid framingId)
+            _viewModel.FramingId = framingId;
+
+        if (query.TryGetValue("FollowUpAnswered", out var followUpValue) && followUpValue is bool followUpAnswered)
+            _viewModel.FollowUpAnswered = followUpAnswered;
     }
 
     protected override async void OnAppearing()

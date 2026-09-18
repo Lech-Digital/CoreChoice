@@ -126,7 +126,8 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
         return dtos.Select(d => new PersonaSummary(d.Id, d.DisplayName, d.Description)).ToList();
     }
 
-    public async Task<AnalysedDecision> AnalyseAsync(DecisionRequest request, CancellationToken ct = default)
+    public async Task<AnalysedDecision> AnalyseAsync(
+        DecisionRequest request, Guid? framingId = null, bool followUpAnswered = false, CancellationToken ct = default)
     {
         var deviceId = await deviceIdentity.GetOrCreateAsync(ct);
         var profile = request.Profile;
@@ -151,15 +152,16 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
                     neuroticism = profile.Neuroticism.Value,
                 }
                 : null,
-            // Wired up by a later batch — the server accepts both fields already. framingId is
-            // genuinely inert until the describe-then-confirm screen exists to produce one.
-            // followUpAnswered is NOT inert in the same way — a true value here would never be
-            // able to raise the confidence ceiling either way, by design: the ceiling only rises
-            // on what Dilemma.Context actually holds, never on a client-supplied claim about it.
-            // Sending false costs nothing either way, but the old comment's "ignored until then"
-            // was wrong — that value was read and used to compute the ceiling, which was the bug.
-            framingId = (Guid?)null,
-            followUpAnswered = false,
+            // The receipt from a successful framing (null for a manual ask, which has none): the
+            // server charged one coin when it drafted the options, and redeems that same coin here
+            // rather than charging a second one for the analysis it already paid for. Sending null
+            // is what makes this an ordinary, full-price analysis — exactly like a manual ask.
+            // followUpAnswered is NOT inert the way a missing framingId is: a true value here would
+            // never be able to raise the confidence ceiling either way, by design — the ceiling only
+            // rises on what Dilemma.Context actually holds, never on a client-supplied claim about
+            // it having been extended by a follow-up.
+            framingId,
+            followUpAnswered,
         };
 
         var response = await SendAsync(HttpMethod.Post, "api/decisions", body, ct);

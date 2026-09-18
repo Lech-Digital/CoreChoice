@@ -35,14 +35,17 @@ public class AnalysisViewModelTests
     private static IDecisionClient StubClient(AnalysedDecision result)
     {
         var client = Substitute.For<IDecisionClient>();
-        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>()).Returns(result);
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(result);
         return client;
     }
 
-    /// <summary>Builds a view model with a harmless, do-nothing <see cref="IDecisionHistory"/>
-    /// double, for every test that is not itself about the recording behaviour below.</summary>
-    private static AnalysisViewModel BuildViewModel(IDecisionClient client, IDecisionHistory? history = null) =>
-        new(client, history ?? Substitute.For<IDecisionHistory>());
+    /// <summary>Builds a view model with a harmless, do-nothing <see cref="IDecisionHistory"/> and
+    /// <see cref="IFramingStore"/> double, for every test that is not itself about the recording or
+    /// redemption behaviour below.</summary>
+    private static AnalysisViewModel BuildViewModel(
+        IDecisionClient client, IDecisionHistory? history = null, IFramingStore? framingStore = null) =>
+        new(client, history ?? Substitute.For<IDecisionHistory>(), framingStore ?? Substitute.For<IFramingStore>());
 
     // ===== Successful call =====
 
@@ -86,7 +89,7 @@ public class AnalysisViewModelTests
         // Arrange
         var gate = new TaskCompletionSource<AnalysedDecision>();
         var client = Substitute.For<IDecisionClient>();
-        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>()).Returns(gate.Task);
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(gate.Task);
         var vm = BuildViewModel(client);
 
         // Act
@@ -107,7 +110,7 @@ public class AnalysisViewModelTests
         // call is even awaited, not from anything the (still-pending) response could provide.
         var gate = new TaskCompletionSource<AnalysedDecision>();
         var client = Substitute.For<IDecisionClient>();
-        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>()).Returns(gate.Task);
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(gate.Task);
         var vm = BuildViewModel(client);
 
         // Act
@@ -145,7 +148,7 @@ public class AnalysisViewModelTests
     {
         // Arrange
         var client = Substitute.For<IDecisionClient>();
-        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>()).ThrowsForAnyArgs(thrown);
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ThrowsForAnyArgs(thrown);
         var vm = BuildViewModel(client);
 
         // Act
@@ -170,7 +173,7 @@ public class AnalysisViewModelTests
         _ = expectedMessage;
         _ = expectedCanRetry;
         var client = Substitute.For<IDecisionClient>();
-        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>()).ThrowsForAnyArgs(thrown);
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ThrowsForAnyArgs(thrown);
         var vm = BuildViewModel(client);
 
         // Act
@@ -194,7 +197,7 @@ public class AnalysisViewModelTests
     {
         // Arrange
         var client = Substitute.For<IDecisionClient>();
-        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>())
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .ThrowsForAnyArgs(new DecisionUnavailableException("down"));
         var vm = BuildViewModel(client);
 
@@ -211,7 +214,7 @@ public class AnalysisViewModelTests
         // Arrange — the exception carries both numbers; the message must actually use them,
         // not a fixed "you're out of analyses" sentence that could not tell 3-and-1 from 9-and-8.
         var client = Substitute.For<IDecisionClient>();
-        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>())
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .ThrowsForAnyArgs(new InsufficientCoinsException(required: 3, available: 1));
         var vm = BuildViewModel(client);
 
@@ -229,7 +232,7 @@ public class AnalysisViewModelTests
     {
         // Arrange
         var client = Substitute.For<IDecisionClient>();
-        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>())
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .ThrowsForAnyArgs(new DecisionUnavailableException("The server could not be reached."));
         var vm = BuildViewModel(client);
 
@@ -247,7 +250,7 @@ public class AnalysisViewModelTests
         // Arrange — the same exception TYPE as the unreachable-server case above, but a
         // different reason; the two must not collapse into the same sentence.
         var client = Substitute.For<IDecisionClient>();
-        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>())
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .ThrowsForAnyArgs(new DecisionUnavailableException("The request timed out."));
         var vm = BuildViewModel(client);
 
@@ -264,7 +267,7 @@ public class AnalysisViewModelTests
     {
         // Arrange — guards the catch-all: a bare exception message must never reach the screen.
         var client = Substitute.For<IDecisionClient>();
-        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>())
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .ThrowsForAnyArgs(new InvalidOperationException("NullReferenceException at CoreChoiceApiClient.cs:42"));
         var vm = BuildViewModel(client);
 
@@ -285,7 +288,7 @@ public class AnalysisViewModelTests
         // Arrange
         var client = Substitute.For<IDecisionClient>();
         using var cts = new CancellationTokenSource();
-        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>()).ThrowsForAnyArgs(_ =>
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ThrowsForAnyArgs(_ =>
         {
             cts.Cancel();
             return new OperationCanceledException(cts.Token);
@@ -312,7 +315,7 @@ public class AnalysisViewModelTests
         var client = Substitute.For<IDecisionClient>();
         using var cts = new CancellationTokenSource();
         cts.Cancel();
-        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>())
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .ThrowsForAnyArgs(new InvalidOperationException("a genuine bug, unrelated to cancellation"));
         var vm = BuildViewModel(client);
 
@@ -409,21 +412,21 @@ public class AnalysisViewModelTests
         // Arrange
         var request = BuildRequest();
         var client = Substitute.For<IDecisionClient>();
-        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>())
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .ThrowsForAnyArgs(new DecisionUnavailableException("down"));
         var vm = BuildViewModel(client);
         await vm.AskAsync(request);
         client.ClearReceivedCalls();
 
         // Re-stub for the retry: NSubstitute uses the most recently configured matching call.
-        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>())
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new AnalysedDecision(BuildAnalysis(70), Balance: 5));
 
         // Act
         await vm.RetryAsync();
 
         // Assert
-        await client.Received(1).AnalyseAsync(request, Arg.Any<CancellationToken>());
+        await client.Received(1).AnalyseAsync(request, Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
         vm.HasAnalysis.Should().BeTrue();
         vm.ErrorMessage.Should().BeNull();
     }
@@ -439,7 +442,7 @@ public class AnalysisViewModelTests
         await vm.RetryAsync();
 
         // Assert
-        await client.DidNotReceive().AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>());
+        await client.DidNotReceive().AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
         vm.HasAnalysis.Should().BeFalse();
     }
 
@@ -492,7 +495,7 @@ public class AnalysisViewModelTests
     {
         // Arrange — nothing was answered, so nothing belongs in history.
         var client = Substitute.For<IDecisionClient>();
-        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<CancellationToken>())
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .ThrowsForAnyArgs(new DecisionUnavailableException("down"));
         var history = Substitute.For<IDecisionHistory>();
         var vm = BuildViewModel(client, history);
@@ -503,5 +506,94 @@ public class AnalysisViewModelTests
         // Assert
         await history.DidNotReceiveWithAnyArgs().RecordAsync(
             default!, default, default, default!, default);
+    }
+
+    // ===== Receipt wiring: FramingId/FollowUpAnswered carried to the client, and redemption
+    // recorded locally only once the analysis actually succeeds. =====
+
+    [Fact]
+    public async Task AskAsync_WithAFramedAsk_ShouldSendTheFramingIdAndFollowUpFlagToTheClient()
+    {
+        // Arrange
+        var framingId = Guid.NewGuid();
+        var client = StubClient(new AnalysedDecision(BuildAnalysis(60), Balance: 4));
+        var vm = BuildViewModel(client);
+        vm.FramingId = framingId;
+        vm.FollowUpAnswered = true;
+        var request = BuildRequest();
+
+        // Act
+        await vm.AskAsync(request);
+
+        // Assert
+        await client.Received(1).AnalyseAsync(request, framingId, true, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AskAsync_WithAManualAsk_ShouldSendNullFramingId()
+    {
+        // Arrange — FramingId defaults to null: nothing set it, exactly as a manual ask leaves it.
+        var client = StubClient(new AnalysedDecision(BuildAnalysis(60), Balance: 4));
+        var vm = BuildViewModel(client);
+        var request = BuildRequest();
+
+        // Act
+        await vm.AskAsync(request);
+
+        // Assert
+        await client.Received(1).AnalyseAsync(request, null, false, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AskAsync_OnSuccess_WithAFramedAsk_ShouldMarkTheFramingRedeemed()
+    {
+        // Arrange — the coin was already spent when the framing was drafted; once the analysis it
+        // paid for actually succeeds, the local receipt must stop showing up as resumable.
+        var framingId = Guid.NewGuid();
+        var client = StubClient(new AnalysedDecision(BuildAnalysis(60), Balance: 4));
+        var framingStore = Substitute.For<IFramingStore>();
+        var vm = BuildViewModel(client, framingStore: framingStore);
+        vm.FramingId = framingId;
+
+        // Act
+        await vm.AskAsync(BuildRequest());
+
+        // Assert
+        await framingStore.Received(1).MarkRedeemedAsync(framingId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AskAsync_OnSuccess_WithAManualAsk_ShouldNeverTouchTheFramingStore()
+    {
+        // Arrange — there is no receipt to redeem.
+        var client = StubClient(new AnalysedDecision(BuildAnalysis(60), Balance: 4));
+        var framingStore = Substitute.For<IFramingStore>();
+        var vm = BuildViewModel(client, framingStore: framingStore);
+
+        // Act
+        await vm.AskAsync(BuildRequest());
+
+        // Assert
+        await framingStore.DidNotReceiveWithAnyArgs().MarkRedeemedAsync(default, default);
+    }
+
+    [Fact]
+    public async Task AskAsync_OnFailure_WithAFramedAsk_ShouldLeaveTheFramingUnredeemed()
+    {
+        // Arrange — a failed analysis must leave the receipt exactly as it was, so the person can
+        // pick the same framing back up later without spending a second coin.
+        var framingId = Guid.NewGuid();
+        var client = Substitute.For<IDecisionClient>();
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .ThrowsForAnyArgs(new DecisionUnavailableException("down"));
+        var framingStore = Substitute.For<IFramingStore>();
+        var vm = BuildViewModel(client, framingStore: framingStore);
+        vm.FramingId = framingId;
+
+        // Act
+        await vm.AskAsync(BuildRequest());
+
+        // Assert
+        await framingStore.DidNotReceiveWithAnyArgs().MarkRedeemedAsync(default, default);
     }
 }

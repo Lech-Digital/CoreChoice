@@ -32,7 +32,8 @@ namespace CoreChoice.Presentation;
 /// happened to already be cancelled fell through uncaught and crashed the screen instead of
 /// showing the reassurance above.
 /// </summary>
-public sealed partial class AnalysisViewModel(IDecisionClient client, IDecisionHistory history) : ObservableObject
+public sealed partial class AnalysisViewModel(IDecisionClient client, IDecisionHistory history, IFramingStore framingStore)
+    : ObservableObject
 {
     [ObservableProperty]
     private bool isWorking;
@@ -75,6 +76,18 @@ public sealed partial class AnalysisViewModel(IDecisionClient client, IDecisionH
     /// this screen was ever reached.</summary>
     [ObservableProperty]
     private string personaDisplayName = string.Empty;
+
+    /// <summary>The receipt from a framing drafted on the Ask screen, carried alongside the
+    /// request exactly the way <see cref="PersonaDisplayName"/> already is — set by the page from
+    /// Shell navigation parameters, never part of <see cref="DecisionRequest"/> itself. Null for a
+    /// manual ask, which has no receipt to redeem.</summary>
+    [ObservableProperty]
+    private Guid? framingId;
+
+    /// <summary>Whether the framing's follow-up question was actually answered — travels the same
+    /// way as <see cref="FramingId"/>, for the same reason.</summary>
+    [ObservableProperty]
+    private bool followUpAnswered;
 
     /// <summary>
     /// The loading screen's small "reading" footer — every trait's coarse band, in the same
@@ -132,7 +145,7 @@ public sealed partial class AnalysisViewModel(IDecisionClient client, IDecisionH
         IsWorking = true;
         try
         {
-            var result = await client.AnalyseAsync(request, ct);
+            var result = await client.AnalyseAsync(request, FramingId, FollowUpAnswered, ct);
             Analysis = result.Analysis;
             Balance = result.Balance;
 
@@ -150,6 +163,24 @@ public sealed partial class AnalysisViewModel(IDecisionClient client, IDecisionH
             {
                 // Best-effort only. The answer the person already has is worth more than a
                 // perfect history, so a storage failure here is swallowed, never surfaced.
+            }
+
+            // The framing is marked redeemed only now that the analysis it paid for has actually
+            // succeeded — never when it was merely sent. A failed analysis (below) must leave it
+            // exactly as it was: still unredeemed, so it can be picked back up without spending a
+            // second coin. Best-effort and CancellationToken.None for the same reason as the
+            // history write above: the person already has the answer, so a local bookkeeping
+            // failure here must never look like anything was taken away.
+            if (FramingId is { } framingId)
+            {
+                try
+                {
+                    await framingStore.MarkRedeemedAsync(framingId, CancellationToken.None);
+                }
+                catch (Exception)
+                {
+                    // Best-effort only — see above.
+                }
             }
         }
         catch (InsufficientCoinsException ex)
