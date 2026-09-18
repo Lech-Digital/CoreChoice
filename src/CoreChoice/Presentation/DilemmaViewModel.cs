@@ -25,6 +25,60 @@ public enum AskStage
 }
 
 /// <summary>
+/// One row of the Confirm screen's option list — a live index into <see cref="DilemmaViewModel.Options"/>
+/// rather than a raw string, so a <c>BindableLayout</c> template can show this option's own
+/// counter, over-limit state and remove affordance without MAUI's lack of index-aware item
+/// binding getting in the way. Every edit here writes straight through to the owning view model's
+/// <see cref="DilemmaViewModel.Options"/> — this is a view onto that collection, never a copy of
+/// it — so <see cref="DilemmaViewModel.BuildRequestAsync"/> and every existing test that reads or
+/// sets <c>Options</c> directly see the same data either way.
+/// </summary>
+public sealed partial class DilemmaOptionEntry : ObservableObject
+{
+    private readonly DilemmaViewModel _owner;
+
+    internal DilemmaOptionEntry(DilemmaViewModel owner, int index)
+    {
+        _owner = owner;
+        Index = index;
+    }
+
+    public int Index { get; }
+
+    public string Text
+    {
+        get => _owner.OptionTextAt(Index);
+        set
+        {
+            _owner.SetOptionAt(Index, value);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(Counter));
+            OnPropertyChanged(nameof(ShowCounter));
+            OnPropertyChanged(nameof(IsOverLimit));
+        }
+    }
+
+    public string Counter => _owner.OptionCounter(Index);
+
+    public bool ShowCounter => _owner.ShowOptionCounter(Index);
+
+    public bool IsOverLimit => _owner.OptionIsOverLimit(Index);
+
+    /// <summary>Whether THIS row's remove affordance should be enabled — the same value for every
+    /// row, since the floor applies to the whole list, not to any one option.</summary>
+    public bool CanRemove => _owner.CanRemoveOption;
+
+    public void Remove() => _owner.RemoveOptionAt(Index);
+}
+
+/// <summary>
+/// A framing the person started but never asked — surfaced on the Describe screen so the coin
+/// already spent drafting it is not silently forgotten. Carries only what the row needs to show;
+/// <see cref="DilemmaViewModel.ResumeFraming"/> looks the rest up by <see cref="FramingId"/>.
+/// </summary>
+public sealed record ResumableFraming(Guid FramingId, string Description, string SavedAtDisplay);
+
+/// <summary>
 /// Backs the Ask tab: describe the situation, let <see cref="IFramingClient"/> draft two or three
 /// options from it, confirm or correct them, then submit. No MAUI type appears anywhere in this
 /// file: <c>CoreChoice.App.Tests</c> links it in by source, and a converter or helper that touched
@@ -47,14 +101,29 @@ public sealed partial class DilemmaViewModel(
     : ObservableObject
 {
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDescribeStage))]
+    [NotifyPropertyChangedFor(nameof(IsConfirmStage))]
     private AskStage stage = AskStage.Describe;
+
+    /// <summary>Whether the Describe screen is the one currently shown — the plain bool an
+    /// <c>IsVisible</c> binding needs, since MAUI has no built-in way to compare a bound enum to a
+    /// literal in XAML without a converter.</summary>
+    public bool IsDescribeStage => Stage == AskStage.Describe;
+
+    /// <summary>The Confirm screen's counterpart to <see cref="IsDescribeStage"/>.</summary>
+    public bool IsConfirmStage => Stage == AskStage.Confirm;
 
     /// <summary>What the person typed on the Describe screen. This is what becomes
     /// <see cref="Dilemma.Context"/> on submit — the whole point of this flow is that the advisor
     /// finally sees it, rather than the two bare option strings the old single-stage form sent
     /// alone.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanFrame))]
     private string description = string.Empty;
+
+    /// <summary>Whether the Describe screen's "Continue" can be tapped — there has to be
+    /// something written down before <see cref="FrameAsync"/> has anything to draft from.</summary>
+    public bool CanFrame => !string.IsNullOrWhiteSpace(Description);
 
     /// <summary>
     /// The two or three options currently on screen — drafted by <see cref="FrameAsync"/>, typed by
@@ -67,7 +136,21 @@ public sealed partial class DilemmaViewModel(
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSubmit))]
     [NotifyPropertyChangedFor(nameof(CanRemoveOption))]
+    [NotifyPropertyChangedFor(nameof(OptionEntries))]
     private ObservableCollection<string> options = new() { string.Empty, string.Empty };
+
+    /// <summary>Every saved-but-unasked framing, most recent first — the "you started this" list
+    /// the Describe screen surfaces so a coin already spent drafting options is never silently
+    /// forgotten. Populated by <see cref="InitializeAsync"/>; empty (never null) until then.</summary>
+    [ObservableProperty]
+    private ObservableCollection<ResumableFraming> unredeemedFramings = new();
+
+    public bool HasUnredeemedFramings => UnredeemedFramings.Count > 0;
+
+    /// <summary>The raw framings behind <see cref="UnredeemedFramings"/>, kept for
+    /// <see cref="ResumeFraming"/> to look up by id — <see cref="ResumableFraming"/> itself only
+    /// carries what the row needs to display.</summary>
+    private IReadOnlyList<SavedFraming> _savedFramings = [];
 
     /// <summary>A follow-up question from the framing response when the description was too thin
     /// to analyse confidently — <c>null</c> when there was nothing to ask, including after
@@ -176,7 +259,19 @@ public sealed partial class DilemmaViewModel(
     /// constructor would throw here; <see cref="CanSubmit"/> is what stops that from happening.</summary>
     public bool OptionIsOverLimit(int index) => OptionTextAt(index).Trim().Length > Dilemma.MaxOptionLength;
 
-    private string OptionTextAt(int index) => index >= 0 && index < Options.Count ? Options[index] : string.Empty;
+    /// <summary>
+    /// One <see cref="DilemmaOptionEntry"/> per current option, in order — what the Confirm
+    /// screen's <c>BindableLayout</c> actually binds to. Recomputed (and, via the
+    /// <c>NotifyPropertyChangedFor</c> on <see cref="Options"/>, re-notified) whenever the whole
+    /// collection is reassigned; <see cref="RemoveOptionAt"/> notifies it explicitly too, since it
+    /// mutates the same collection instance rather than replacing it. Deliberately NOT re-notified
+    /// on every keystroke — see <see cref="DilemmaOptionEntry.Text"/>'s own setter, which refreshes
+    /// only that one row instead of rebuilding this whole list and losing keyboard focus.
+    /// </summary>
+    public IReadOnlyList<DilemmaOptionEntry> OptionEntries =>
+        Enumerable.Range(0, Options.Count).Select(i => new DilemmaOptionEntry(this, i)).ToList();
+
+    internal string OptionTextAt(int index) => index >= 0 && index < Options.Count ? Options[index] : string.Empty;
 
     private static bool NearLimit(string value, int limit) =>
         value.Trim().Length >= limit * CounterAppearsAt;
@@ -225,7 +320,7 @@ public sealed partial class DilemmaViewModel(
         }
     }
 
-    private void SetOptionAt(int index, string value)
+    internal void SetOptionAt(int index, string value)
     {
         while (Options.Count <= index)
             Options.Add(string.Empty);
@@ -309,6 +404,10 @@ public sealed partial class DilemmaViewModel(
         Options.RemoveAt(index);
         OnPropertyChanged(nameof(CanSubmit));
         OnPropertyChanged(nameof(CanRemoveOption));
+        // Options.RemoveAt mutates the SAME collection instance rather than reassigning Options,
+        // so the NotifyPropertyChangedFor on that property never fires here — this is what tells
+        // OptionEntries to rebuild with the shifted indices instead of going stale.
+        OnPropertyChanged(nameof(OptionEntries));
     }
 
     /// <summary>
@@ -350,7 +449,23 @@ public sealed partial class DilemmaViewModel(
             // No network, or the server is unreachable — SuggestedDisplayName already carries the
             // local table's name from the step above, so the footer still names someone.
         }
+
+        try
+        {
+            _savedFramings = await framingStore.ListUnredeemedAsync(ct);
+            UnredeemedFramings = new ObservableCollection<ResumableFraming>(
+                _savedFramings.Select(f => new ResumableFraming(f.FramingId, f.Description, FormatSavedAt(f.SavedAt))));
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            // Local storage only — a failure here is unexpected, but it must never block the
+            // Describe screen from rendering. Nothing already drafted is lost either way: it stays
+            // on disk and simply does not surface as resumable until the next successful load.
+        }
     }
+
+    private static string FormatSavedAt(DateTimeOffset savedAt) =>
+        savedAt.ToString("MMM d 'at' h:mm tt", System.Globalization.CultureInfo.InvariantCulture);
 
     private void RefreshSuggestedDisplayName()
     {
@@ -381,6 +496,28 @@ public sealed partial class DilemmaViewModel(
         Options = new ObservableCollection<string>(decision.Dilemma.Options);
         Description = decision.Dilemma.Context ?? string.Empty;
         Weight = Math.Clamp(decision.Weight.Value, DecisionWeight.Min, DecisionWeight.Max);
+        Stage = AskStage.Confirm;
+    }
+
+    /// <summary>
+    /// Picks a framing back up from <see cref="UnredeemedFramings"/> — the coin was already spent
+    /// drafting it, so this restores exactly what came back (<see cref="FramingId"/> included)
+    /// rather than drafting again and spending a second one. Does nothing at all if
+    /// <paramref name="framingId"/> does not match a saved framing: the row that offered it is
+    /// gone, so there is nothing to resume.
+    /// </summary>
+    public void ResumeFraming(Guid framingId)
+    {
+        var saved = _savedFramings.FirstOrDefault(f => f.FramingId == framingId);
+        if (saved is null)
+            return;
+
+        FramingFailed = false;
+        FramingId = saved.FramingId;
+        Description = saved.Description;
+        ContextPrompt = saved.ContextPrompt;
+        ContextAnswer = string.Empty;
+        Options = new ObservableCollection<string>(saved.Options);
         Stage = AskStage.Confirm;
     }
 

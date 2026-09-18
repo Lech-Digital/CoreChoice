@@ -1,13 +1,17 @@
 namespace CoreChoice.Presentation;
 
 /// <summary>
-/// "What are you weighing?" — the two options, optional context, and how much rides on it. The
-/// persona is chosen on a separate screen (<see cref="PersonaPage"/>) reached from the footer, but
-/// this page's own footer already names a suggested advisor before that screen is ever visited:
-/// <see cref="DilemmaViewModel.SuggestedDisplayName"/> is correct offline from construction, and
-/// <see cref="DilemmaViewModel.InitializeAsync"/> — called below, from <see cref="OnAppearing"/> —
-/// only ever refines it further. A dead network leaves the footer exactly as good as it was, never
-/// worse, so this page still renders correctly with no signal.
+/// The Ask tab: describe the situation, then confirm — or correct — the two or three options a
+/// framing (or the person, by hand) drafted. <see cref="DilemmaViewModel.IsDescribeStage"/> and
+/// <see cref="DilemmaViewModel.IsConfirmStage"/> pick which half of <c>DilemmaPage.xaml</c> is
+/// visible; this file only wires the taps each half needs.
+///
+/// The persona is chosen on a separate screen (<see cref="PersonaPage"/>) reached from the
+/// Confirm-stage footer, but that footer already names a suggested advisor before that screen is
+/// ever visited: <see cref="DilemmaViewModel.SuggestedDisplayName"/> is correct offline from
+/// construction, and <see cref="DilemmaViewModel.InitializeAsync"/> — called below, from
+/// <see cref="OnAppearing"/> — only ever refines it further. A dead network leaves the footer
+/// exactly as good as it was, never worse, so this page still renders correctly with no signal.
 /// </summary>
 public partial class DilemmaPage : ContentPage, IQueryAttributable
 {
@@ -39,11 +43,43 @@ public partial class DilemmaPage : ContentPage, IQueryAttributable
             _viewModel.LoadFromPastDecision(decision);
     }
 
-    private async void OnSpeakOptionAClicked(object? sender, EventArgs e) =>
-        await _viewModel.DictateAsync(DilemmaField.OptionA);
+    private async void OnSpeakDescriptionClicked(object? sender, EventArgs e) =>
+        await _viewModel.DictateAsync(DilemmaField.Description);
 
-    private async void OnSpeakOptionBClicked(object? sender, EventArgs e) =>
-        await _viewModel.DictateAsync(DilemmaField.OptionB);
+    private async void OnContinueClicked(object? sender, EventArgs e)
+    {
+        if (_viewModel.CanFrame)
+            await _viewModel.FrameAsync();
+    }
+
+    private void OnSkipToManualEntryTapped(object? sender, EventArgs e) =>
+        _viewModel.SkipToManualEntry();
+
+    /// <summary>A row of "you started this" on the Describe screen — the Grid's own
+    /// <c>BindingContext</c> (set by the enclosing <c>DataTemplate</c>) is the tapped
+    /// <see cref="ResumableFraming"/>.</summary>
+    private void OnResumeFramingTapped(object? sender, EventArgs e)
+    {
+        if (sender is Element { BindingContext: ResumableFraming framing })
+            _viewModel.ResumeFraming(framing.FramingId);
+    }
+
+    private void OnToggleDescriptionRecapTapped(object? sender, EventArgs e)
+    {
+        var expanded = !DescriptionRecapText.IsVisible;
+        DescriptionRecapText.IsVisible = expanded;
+        DescriptionRecapChevron.Text = expanded ? "⌃" : "⌄";
+    }
+
+    /// <summary>A row's own remove button — the tapped <see cref="Button"/>'s
+    /// <c>BindingContext</c> (set by the enclosing <c>DataTemplate</c>) is that row's own
+    /// <see cref="DilemmaOptionEntry"/>, so it removes itself rather than needing an index passed
+    /// in some other way.</summary>
+    private void OnRemoveOptionClicked(object? sender, EventArgs e)
+    {
+        if (sender is Element { BindingContext: DilemmaOptionEntry entry })
+            entry.Remove();
+    }
 
     private async void OnChoosePersonaTapped(object? sender, EventArgs e) =>
         await Shell.Current.GoToAsync($"{nameof(PersonaPage)}?weight={_viewModel.Weight}");
@@ -63,10 +99,17 @@ public partial class DilemmaPage : ContentPage, IQueryAttributable
         if (request is null)
             return;
 
+        // FramingId/FollowUpAnswered travel alongside the request exactly the way
+        // PersonaDisplayName already does — see AnalysisViewModel.FramingId's own doc for why
+        // neither rides inside the request itself. A Guid? boxes to either a plain Guid or null;
+        // AnalysisPage.ApplyQueryAttributes' `is Guid` check on the other end treats a null value
+        // as "nothing to carry", exactly like a manual ask.
         await Shell.Current.GoToAsync(nameof(AnalysisPage), new Dictionary<string, object>
         {
             ["Request"] = request,
             ["PersonaDisplayName"] = _viewModel.FooterDisplayName,
+            ["FramingId"] = _viewModel.FramingId!,
+            ["FollowUpAnswered"] = _viewModel.FollowUpAnswered,
         });
     }
 }

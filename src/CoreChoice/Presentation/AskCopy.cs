@@ -30,4 +30,41 @@ public static class AskCopy
     public static string SubmitAction => "Get the answer";
 
     public static string ResumeFramingPrefix => "You started this";
+
+    /// <summary>Shown on the Confirm screen instead of <see cref="ConfirmHelp"/> when
+    /// <c>DilemmaViewModel.FramingFailed</c> is set — a framing attempt that throws must never be a
+    /// dead end, so this names the situation plainly rather than leaving two blank fields with no
+    /// explanation, or blocking the screen entirely.</summary>
+    public static string FramingFailedNote =>
+        "Couldn't draft this one automatically. Type your options below whenever you're ready.";
+
+    /// <summary>Label for the collapsed/expandable recap of what was typed on the Describe screen,
+    /// shown above the drafted options on Confirm so it is obvious where they came from — the same
+    /// text whether the section is collapsed or expanded, since only the disclosure indicator
+    /// changes state.</summary>
+    public static string DescriptionRecapHeading => "What you told it";
+
+    /// <summary>Micro-label over the Describe screen's free-text box.</summary>
+    public static string DescribeSectionLabel => "YOUR SITUATION";
+
+    /// <summary>Shared placeholder for every option field on the Confirm screen — the same hint
+    /// regardless of which of the two or three rows it sits in.</summary>
+    public static string OptionPlaceholder => "Type one option";
+
+    /// <summary>"Option 1", "Option 2", "Option 3" — the Confirm screen's per-row micro-label,
+    /// <paramref name="index"/> being the option's zero-based position in the list.</summary>
+    public static string OptionOrdinal(int index) => $"Option {index + 1}";
+
+    /// <summary>Heading over the weight slider, unchanged from the single-stage form.</summary>
+    public static string WeightHeading => "How much rides on it";
+
+    /// <summary>The footer's "Answering as {name}" line, split so the name can carry its own
+    /// styling — the prefix half.</summary>
+    public static string AnsweringAsPrefix => "Answering as ";
+
+    /// <summary>The footer's tap target to change advisor.</summary>
+    public static string ChangeAdvisorAction => "Change";
+
+    /// <summary>The dictation button over the Describe screen's free-text box.</summary>
+    public static string SpeakAction => "Speak";
 }

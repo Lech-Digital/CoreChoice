@@ -20,6 +20,7 @@
       <presentation:PaletteSelectedConverter x:Key="PaletteSelectedConverter" />
       <presentation:ThemeModeSelectedConverter x:Key="ThemeModeSelectedConverter" />
       <presentation:InvertedBoolConverter x:Key="InvertedBoolConverter" />
+      <presentation:OptionOrdinalConverter x:Key="OptionOrdinalConverter" />
     </ResourceDictionary>
   </Application.Resources>
 </Application>

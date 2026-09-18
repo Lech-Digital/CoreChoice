@@ -77,6 +77,60 @@ public class DilemmaViewModelTests
 
         // Act & Assert
         vm.Stage.Should().Be(AskStage.Describe);
+        vm.IsDescribeStage.Should().BeTrue();
+        vm.IsConfirmStage.Should().BeFalse();
+    }
+
+    [Fact]
+    public void SkipToManualEntry_ShouldFlipIsDescribeStageAndIsConfirmStage()
+    {
+        // Arrange
+        var vm = BuildVm();
+
+        // Act
+        vm.SkipToManualEntry();
+
+        // Assert
+        vm.IsDescribeStage.Should().BeFalse();
+        vm.IsConfirmStage.Should().BeTrue();
+    }
+
+    // ===== CanFrame =====
+
+    [Fact]
+    public void CanFrame_WithNoDescription_ShouldBeFalse()
+    {
+        // Arrange
+        var vm = BuildVm();
+
+        // Act & Assert
+        vm.CanFrame.Should().BeFalse();
+    }
+
+    [Fact]
+    public void CanFrame_WithOnlyWhitespace_ShouldBeFalse()
+    {
+        // Arrange
+        var vm = BuildVm();
+
+        // Act
+        vm.Description = "   ";
+
+        // Assert
+        vm.CanFrame.Should().BeFalse();
+    }
+
+    [Fact]
+    public void CanFrame_WithSomeDescription_ShouldBeTrue()
+    {
+        // Arrange
+        var vm = BuildVm();
+
+        // Act
+        vm.Description = "Things have been bad.";
+
+        // Assert
+        vm.CanFrame.Should().BeTrue();
     }
 
     // ===== FrameAsync =====
@@ -993,5 +1047,186 @@ public class DilemmaViewModelTests
         // Assert
         vm.CanSubmit.Should().BeTrue();
         vm.Persona.Should().BeNull("a persona must still be chosen explicitly before anything can be submitted");
+    }
+
+    // ===== OptionEntries (the Confirm screen's BindableLayout source) =====
+
+    [Fact]
+    public void OptionEntries_ShouldHaveOneRowPerOptionInOrder()
+    {
+        // Arrange
+        var vm = BuildVm();
+        vm.Options[0] = "Quit my job";
+        vm.Options[1] = "Keep my job";
+        vm.Options.Add("Go part-time");
+
+        // Act
+        var entries = vm.OptionEntries;
+
+        // Assert
+        entries.Should().HaveCount(3);
+        entries[0].Index.Should().Be(0);
+        entries[0].Text.Should().Be("Quit my job");
+        entries[1].Index.Should().Be(1);
+        entries[1].Text.Should().Be("Keep my job");
+        entries[2].Index.Should().Be(2);
+        entries[2].Text.Should().Be("Go part-time");
+    }
+
+    [Fact]
+    public void OptionEntry_SettingText_ShouldWriteThroughToOptions()
+    {
+        // Arrange — a row is a live view onto Options, not a disconnected copy: an edit made
+        // through it must be exactly what BuildRequestAsync later reads back out of Options.
+        var vm = BuildVm();
+        var entry = vm.OptionEntries[0];
+
+        // Act
+        entry.Text = "Quit my job";
+
+        // Assert
+        vm.Options[0].Should().Be("Quit my job");
+    }
+
+    [Fact]
+    public void OptionEntry_CanRemove_AtTheFloorOfTwo_ShouldBeFalseForEveryRow()
+    {
+        // Arrange
+        var vm = BuildVm();
+
+        // Act & Assert
+        vm.OptionEntries.Should().OnlyContain(e => !e.CanRemove);
+    }
+
+    [Fact]
+    public void OptionEntry_CanRemove_WithThreeOptions_ShouldBeTrueForEveryRow()
+    {
+        // Arrange
+        var vm = BuildVm();
+        vm.Options.Add("Say it first");
+
+        // Act & Assert
+        vm.OptionEntries.Should().OnlyContain(e => e.CanRemove);
+    }
+
+    [Fact]
+    public void OptionEntry_Remove_ShouldRemoveExactlyThatOption()
+    {
+        // Arrange
+        var vm = BuildVm();
+        vm.Options[0] = "Leave now";
+        vm.Options[1] = "Stay";
+        vm.Options.Add("Say it first");
+        var entry = vm.OptionEntries[2];
+
+        // Act
+        entry.Remove();
+
+        // Assert
+        vm.Options.Should().Equal("Leave now", "Stay");
+    }
+
+    [Fact]
+    public void OptionEntry_Counter_ShouldMatchTheIndexedHelper()
+    {
+        // Arrange
+        var vm = BuildVm();
+        vm.Options[0] = "Quit my job";
+
+        // Act & Assert
+        vm.OptionEntries[0].Counter.Should().Be(vm.OptionCounter(0));
+    }
+
+    // ===== Resuming an unasked framing =====
+
+    [Fact]
+    public async Task InitializeAsync_ShouldExposeEveryUnredeemedFramingMostRecentFirst()
+    {
+        // Arrange
+        var older = new SavedFraming(Guid.NewGuid(), "older", ["a", "b"], false, null, DateTimeOffset.UtcNow.AddHours(-2));
+        var newer = new SavedFraming(Guid.NewGuid(), "newer", ["c", "d"], false, null, DateTimeOffset.UtcNow);
+        var framingStore = Substitute.For<IFramingStore>();
+        framingStore.ListUnredeemedAsync(Arg.Any<CancellationToken>()).Returns(new List<SavedFraming> { newer, older });
+        var vm = BuildVm(framingStore: framingStore);
+
+        // Act
+        await vm.InitializeAsync();
+
+        // Assert
+        vm.HasUnredeemedFramings.Should().BeTrue();
+        vm.UnredeemedFramings.Select(f => f.Description).Should().Equal("newer", "older");
+    }
+
+    [Fact]
+    public async Task InitializeAsync_WhenTheFramingStoreThrows_ShouldLeaveUnredeemedFramingsEmptyRatherThanCrash()
+    {
+        // Arrange — local storage only; a failure here must never block the Describe screen.
+        var framingStore = Substitute.For<IFramingStore>();
+        framingStore.ListUnredeemedAsync(Arg.Any<CancellationToken>())
+            .ThrowsForAnyArgs(new InvalidOperationException("disk error"));
+        var vm = BuildVm(framingStore: framingStore);
+
+        // Act
+        var act = async () => await vm.InitializeAsync();
+
+        // Assert
+        await act.Should().NotThrowAsync();
+        vm.HasUnredeemedFramings.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ResumeFraming_ShouldRestoreTheFramingIdOptionsAndDescription()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var saved = new SavedFraming(id, "Things have been bad", ["Leave now", "Stay", "Say it first"], true,
+            "How long has this been going on?", DateTimeOffset.UtcNow);
+        var framingStore = Substitute.For<IFramingStore>();
+        framingStore.ListUnredeemedAsync(Arg.Any<CancellationToken>()).Returns(new List<SavedFraming> { saved });
+        var vm = BuildVm(framingStore: framingStore);
+        await vm.InitializeAsync();
+
+        // Act
+        vm.ResumeFraming(id);
+
+        // Assert — the receipt already paid for is restored, not redrafted.
+        vm.FramingId.Should().Be(id);
+        vm.Description.Should().Be("Things have been bad");
+        vm.Options.Should().Equal("Leave now", "Stay", "Say it first");
+        vm.ContextPrompt.Should().Be("How long has this been going on?");
+        vm.Stage.Should().Be(AskStage.Confirm);
+    }
+
+    [Fact]
+    public async Task ResumeFraming_ShouldNeverDraftAgainOrTouchTheFramingClient()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var saved = new SavedFraming(id, "d", ["a", "b"], false, null, DateTimeOffset.UtcNow);
+        var framingStore = Substitute.For<IFramingStore>();
+        framingStore.ListUnredeemedAsync(Arg.Any<CancellationToken>()).Returns(new List<SavedFraming> { saved });
+        var framingClient = Substitute.For<IFramingClient>();
+        var vm = BuildVm(framingClient: framingClient, framingStore: framingStore);
+        await vm.InitializeAsync();
+
+        // Act
+        vm.ResumeFraming(id);
+
+        // Assert
+        await framingClient.DidNotReceiveWithAnyArgs().FrameAsync(default!, default);
+    }
+
+    [Fact]
+    public void ResumeFraming_WithAnUnknownId_ShouldDoNothing()
+    {
+        // Arrange — the row offering it is already gone.
+        var vm = BuildVm();
+
+        // Act
+        vm.ResumeFraming(Guid.NewGuid());
+
+        // Assert
+        vm.Stage.Should().Be(AskStage.Describe);
+        vm.FramingId.Should().BeNull();
     }
 }

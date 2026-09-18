@@ -146,6 +146,19 @@ public sealed class ThemeModeSelectedConverter : IValueConverter
         throw new NotSupportedException();
 }
 
+/// <summary>Turns an option row's zero-based <see cref="DilemmaOptionEntry.Index"/> into its
+/// "Option 1"/"Option 2"/"Option 3" micro-label on the Ask tab's Confirm screen. Thin adapter over
+/// <see cref="AskCopy.OptionOrdinal"/> — the text itself lives there, tested by exact string, same
+/// discipline as every other converter in this file that wraps a MAUI-free composer.</summary>
+public sealed class OptionOrdinalConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is int index ? AskCopy.OptionOrdinal(index) : string.Empty;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 /// <summary>Negates a bound bool. Used to show the "unselected" half of a swapped-element pair
 /// (e.g. <c>AnalysisPage.xaml</c>'s verdict border) via an ordinary <c>IsVisible</c> binding rather
 /// than a colour-carrying <c>DataTrigger</c> — see <see cref="PaletteSelectedConverter"/>'s doc for

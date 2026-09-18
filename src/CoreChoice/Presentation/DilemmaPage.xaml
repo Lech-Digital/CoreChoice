@@ -8,122 +8,191 @@
              Style="{StaticResource PageStyle}"
              Shell.NavBarIsVisible="False">
 
+    <!--
+      Two states, one screen: Describe (free text) then Confirm (the two or three options a
+      framing — or the person, by hand — drafted). IsDescribeStage/IsConfirmStage on the view
+      model pick which half is visible; only one is ever IsVisible="True" at a time, in both the
+      main content below and the footer.
+    -->
     <controls:PageShell>
         <controls:PageShell.MainContent>
             <VerticalStackLayout Spacing="0">
 
-                <!-- The gear that used to live here is gone: Settings is now its own bottom tab. -->
-                <Label Text="What are you trying to decide?"
-                       FontFamily="LoraMedium" FontSize="28" LineHeight="1.26" CharacterSpacing="-0.2"
-                       TextColor="{DynamicResource Ink}" VerticalOptions="Start" Margin="0,0,0,8" />
+                <!-- ========================= DESCRIBE ========================= -->
+                <VerticalStackLayout Spacing="0" IsVisible="{Binding IsDescribeStage}">
 
-                <Label Text="Say it however it comes out."
-                       FontFamily="DMSans" FontSize="14" LineHeight="1.55"
-                       TextColor="{DynamicResource Muted}" Margin="0,0,0,26" />
-
-                <VerticalStackLayout Spacing="12">
+                    <Label Text="{x:Static presentation:AskCopy.DescribePrompt}"
+                           FontFamily="LoraMedium" FontSize="28" LineHeight="1.26" CharacterSpacing="-0.2"
+                           TextColor="{DynamicResource Ink}" Margin="0,0,0,20" />
 
                     <Border Style="{StaticResource CardBorder}" Padding="15,15,15,13">
                         <VerticalStackLayout Spacing="9">
                             <Grid ColumnDefinitions="*,Auto">
-                                <Label Grid.Column="0" Text="ONE WAY" Style="{StaticResource MicroLabel}"
+                                <Label Grid.Column="0" Text="{x:Static presentation:AskCopy.DescribeSectionLabel}"
+                                       Style="{StaticResource MicroLabel}"
                                        TextColor="{DynamicResource Accent}" FontSize="11.5" VerticalOptions="Center" />
-                                <Button Grid.Column="1" Text="Speak" Clicked="OnSpeakOptionAClicked"
+                                <Button Grid.Column="1" Text="{x:Static presentation:AskCopy.SpeakAction}" Clicked="OnSpeakDescriptionClicked"
                                         IsVisible="{Binding IsDictationAvailable}"
                                         BackgroundColor="Transparent" TextColor="{DynamicResource Accent}"
                                         FontFamily="DMSansMedium" FontSize="12"
                                         WidthRequest="64" HeightRequest="44" Padding="0" BorderWidth="0" />
                             </Grid>
-                            <Editor Text="{Binding OptionA}"
-                                    Placeholder="Quit my job to go full-time on my own app"
+                            <Editor Text="{Binding Description}"
+                                    Placeholder="{x:Static presentation:AskCopy.DescribePlaceholder}"
                                     PlaceholderColor="{DynamicResource Faint}"
                                     FontFamily="Lora" FontSize="17" TextColor="{DynamicResource Ink}"
-                                    AutoSize="TextChanges" BackgroundColor="Transparent" />
-                            <Grid IsVisible="{Binding ShowOptionACounter}" Margin="0,6,0,0">
-                                <Label Text="{Binding OptionACounter}" FontFamily="DMSans" FontSize="11.5"
-                                       HorizontalOptions="End" TextColor="{DynamicResource Faint}"
-                                       IsVisible="{Binding OptionAIsOverLimit, Converter={StaticResource InvertedBoolConverter}}" />
-                                <Label Text="{Binding OptionACounter}" FontFamily="DMSansMedium" FontSize="11.5"
-                                       HorizontalOptions="End" TextColor="{DynamicResource Accent}"
-                                       IsVisible="{Binding OptionAIsOverLimit}" />
-                            </Grid>
-
+                                    AutoSize="TextChanges" MinimumHeightRequest="160" BackgroundColor="Transparent" />
                         </VerticalStackLayout>
                     </Border>
 
-                    <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="14" HeightRequest="20">
-                        <BoxView Grid.Column="0" Color="{DynamicResource Line}" HeightRequest="1" VerticalOptions="Center" />
-                        <Label Grid.Column="1" Text="or" FontFamily="Lora" FontAttributes="Italic"
-                               FontSize="16" TextColor="{DynamicResource Faint}" VerticalOptions="Center" />
-                        <BoxView Grid.Column="2" Color="{DynamicResource Line}" HeightRequest="1" VerticalOptions="Center" />
-                    </Grid>
+                    <Label Text="{x:Static presentation:AskCopy.ManualEscapeHatch}"
+                           FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Muted}"
+                           HeightRequest="48" HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                           Margin="0,16,0,0">
+                        <Label.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnSkipToManualEntryTapped" />
+                        </Label.GestureRecognizers>
+                    </Label>
 
-                    <Border Style="{StaticResource CardBorder}" Padding="15,15,15,13">
-                        <VerticalStackLayout Spacing="9">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <Label Grid.Column="0" Text="THE OTHER" Style="{StaticResource MicroLabel}"
-                                       TextColor="{DynamicResource Accent}" FontSize="11.5" VerticalOptions="Center" />
-                                <Button Grid.Column="1" Text="Speak" Clicked="OnSpeakOptionBClicked"
-                                        IsVisible="{Binding IsDictationAvailable}"
-                                        BackgroundColor="Transparent" TextColor="{DynamicResource Accent}"
-                                        FontFamily="DMSansMedium" FontSize="12"
-                                        WidthRequest="64" HeightRequest="44" Padding="0" BorderWidth="0" />
-                            </Grid>
-                            <Editor Text="{Binding OptionB}"
-                                    Placeholder="Keep the job and build it on evenings and weekends"
-                                    PlaceholderColor="{DynamicResource Faint}"
-                                    FontFamily="Lora" FontSize="17" TextColor="{DynamicResource Ink}"
-                                    AutoSize="TextChanges" BackgroundColor="Transparent" />
-                            <Grid IsVisible="{Binding ShowOptionBCounter}" Margin="0,6,0,0">
-                                <Label Text="{Binding OptionBCounter}" FontFamily="DMSans" FontSize="11.5"
-                                       HorizontalOptions="End" TextColor="{DynamicResource Faint}"
-                                       IsVisible="{Binding OptionBIsOverLimit, Converter={StaticResource InvertedBoolConverter}}" />
-                                <Label Text="{Binding OptionBCounter}" FontFamily="DMSansMedium" FontSize="11.5"
-                                       HorizontalOptions="End" TextColor="{DynamicResource Accent}"
-                                       IsVisible="{Binding OptionBIsOverLimit}" />
-                            </Grid>
-
-                        </VerticalStackLayout>
-                    </Border>
-
-                    <Border BackgroundColor="{DynamicResource SurfaceSunken}" Stroke="{DynamicResource LineSoft}"
-                            StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="14,14,15,14">
-                        <VerticalStackLayout Spacing="7">
-                            <Label Text="Anything I should know — optional"
-                                   FontFamily="DMSans" FontSize="12" TextColor="{DynamicResource Faint}" />
-                            <Editor Text="{Binding Context}"
-                                    Placeholder="I have about 8 months of savings."
-                                    PlaceholderColor="{DynamicResource Faint}"
-                                    FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource InkSoft}"
-                                    AutoSize="TextChanges" BackgroundColor="Transparent" />
-                            <Grid IsVisible="{Binding ShowContextCounter}" Margin="0,6,0,0">
-                                <Label Text="{Binding ContextCounter}" FontFamily="DMSans" FontSize="11.5"
-                                       HorizontalOptions="End" TextColor="{DynamicResource Faint}"
-                                       IsVisible="{Binding ContextIsOverLimit, Converter={StaticResource InvertedBoolConverter}}" />
-                                <Label Text="{Binding ContextCounter}" FontFamily="DMSansMedium" FontSize="11.5"
-                                       HorizontalOptions="End" TextColor="{DynamicResource Accent}"
-                                       IsVisible="{Binding ContextIsOverLimit}" />
-                            </Grid>
-
-                        </VerticalStackLayout>
-                    </Border>
+                    <!-- A framing already drafted (and already paid for) but never asked. Picking
+                         one restores it exactly rather than drafting — and charging — again. -->
+                    <VerticalStackLayout Spacing="0" Margin="0,28,0,0" IsVisible="{Binding HasUnredeemedFramings}"
+                                          BindableLayout.ItemsSource="{Binding UnredeemedFramings}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="presentation:ResumableFraming">
+                                <VerticalStackLayout Spacing="0">
+                                    <Grid ColumnDefinitions="*,Auto" MinimumHeightRequest="44" Padding="0,10">
+                                        <Grid.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="OnResumeFramingTapped" />
+                                        </Grid.GestureRecognizers>
+                                        <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                            <Label FontFamily="DMSansMedium" FontSize="13" TextColor="{DynamicResource Accent}">
+                                                <Label.FormattedText>
+                                                    <FormattedString>
+                                                        <Span Text="{x:Static presentation:AskCopy.ResumeFramingPrefix}" />
+                                                        <Span Text=" — " />
+                                                        <Span Text="{Binding SavedAtDisplay}" />
+                                                    </FormattedString>
+                                                </Label.FormattedText>
+                                            </Label>
+                                            <Label Text="{Binding Description}" FontFamily="DMSans" FontSize="13"
+                                                   TextColor="{DynamicResource Faint}"
+                                                   LineBreakMode="TailTruncation" MaxLines="1" />
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="1" Text="&#8250;" FontFamily="DMSans" FontSize="18"
+                                               TextColor="{DynamicResource Faint}" VerticalOptions="Center" />
+                                    </Grid>
+                                    <BoxView Color="{DynamicResource LineSoft}" HeightRequest="1" HorizontalOptions="Fill" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
 
                 </VerticalStackLayout>
 
-                <VerticalStackLayout Spacing="12" Margin="0,24,0,0">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <Label Grid.Column="0" Text="How much rides on it"
-                               FontFamily="DMSans" FontSize="13" TextColor="{DynamicResource Muted}"
-                               VerticalOptions="End" />
-                        <Label Grid.Column="1" Text="{Binding WeightLabel}"
-                               FontFamily="Lora" FontSize="15" TextColor="{DynamicResource Accent}"
-                               VerticalOptions="End" />
+                <!-- ========================= CONFIRM ========================= -->
+                <VerticalStackLayout Spacing="0" IsVisible="{Binding IsConfirmStage}">
+
+                    <!-- Collapsed by default; expandable so it stays obvious where the drafted
+                         options came from even once this screen fills up with them. -->
+                    <Grid ColumnDefinitions="*,Auto" MinimumHeightRequest="30" Margin="0,0,0,2">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnToggleDescriptionRecapTapped" />
+                        </Grid.GestureRecognizers>
+                        <Label Grid.Column="0" Text="{x:Static presentation:AskCopy.DescriptionRecapHeading}"
+                               Style="{StaticResource MicroLabel}" TextColor="{DynamicResource Faint}"
+                               FontSize="11" VerticalOptions="Center" />
+                        <Label x:Name="DescriptionRecapChevron" Grid.Column="1" Text="&#8964;"
+                               FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Faint}"
+                               VerticalOptions="Center" />
                     </Grid>
-                    <Slider Minimum="1" Maximum="5" Value="{Binding Weight}"
-                            MinimumTrackColor="{DynamicResource Accent}"
-                            MaximumTrackColor="{DynamicResource Line}"
-                            ThumbColor="{DynamicResource Accent}"
-                            HeightRequest="44" />
+                    <Label x:Name="DescriptionRecapText" Text="{Binding Description}" IsVisible="False"
+                           FontFamily="Lora" FontSize="14" LineHeight="1.5" TextColor="{DynamicResource InkSoft}"
+                           LineBreakMode="WordWrap" Margin="0,6,0,18" />
+
+                    <Label Text="{x:Static presentation:AskCopy.ConfirmHeading}"
+                           FontFamily="LoraMedium" FontSize="24" LineHeight="1.3" CharacterSpacing="-0.2"
+                           TextColor="{DynamicResource Ink}" Margin="0,0,0,6" />
+
+                    <!-- Exactly one of these two notes: the ordinary "this is a guess" help, or —
+                         when the framing itself failed — a quiet, explicit note instead, never a
+                         blocked screen. -->
+                    <Label Text="{x:Static presentation:AskCopy.ConfirmHelp}"
+                           IsVisible="{Binding FramingFailed, Converter={StaticResource InvertedBoolConverter}}"
+                           FontFamily="DMSans" FontSize="13" LineHeight="1.5"
+                           TextColor="{DynamicResource Muted}" Margin="0,0,0,20" />
+                    <Label Text="{x:Static presentation:AskCopy.FramingFailedNote}"
+                           IsVisible="{Binding FramingFailed}"
+                           FontFamily="DMSans" FontSize="13" LineHeight="1.5"
+                           TextColor="{DynamicResource Faint}" Margin="0,0,0,20" />
+
+                    <!-- The two or three options themselves. One row per DilemmaOptionEntry, each
+                         a live view onto DilemmaViewModel.Options, not a fixed pair of blocks. -->
+                    <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding OptionEntries}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="presentation:DilemmaOptionEntry">
+                                <Border Style="{StaticResource CardBorder}" Padding="15,15,15,13">
+                                    <VerticalStackLayout Spacing="9">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <Label Grid.Column="0" Text="{Binding Index, Converter={StaticResource OptionOrdinalConverter}}"
+                                                   Style="{StaticResource MicroLabel}"
+                                                   TextColor="{DynamicResource Accent}" FontSize="11.5" VerticalOptions="Center" />
+                                            <Button Grid.Column="1" Text="&#10005;" Clicked="OnRemoveOptionClicked"
+                                                    IsVisible="{Binding CanRemove}"
+                                                    BackgroundColor="Transparent" TextColor="{DynamicResource Faint}"
+                                                    FontFamily="DMSansMedium" FontSize="13"
+                                                    WidthRequest="44" HeightRequest="44" Padding="0" BorderWidth="0" />
+                                        </Grid>
+                                        <Editor Text="{Binding Text}"
+                                                Placeholder="{x:Static presentation:AskCopy.OptionPlaceholder}"
+                                                PlaceholderColor="{DynamicResource Faint}"
+                                                FontFamily="Lora" FontSize="17" TextColor="{DynamicResource Ink}"
+                                                AutoSize="TextChanges" BackgroundColor="Transparent" />
+                                        <Grid IsVisible="{Binding ShowCounter}" Margin="0,6,0,0">
+                                            <Label Text="{Binding Counter}" FontFamily="DMSans" FontSize="11.5"
+                                                   HorizontalOptions="End" TextColor="{DynamicResource Faint}"
+                                                   IsVisible="{Binding IsOverLimit, Converter={StaticResource InvertedBoolConverter}}" />
+                                            <Label Text="{Binding Counter}" FontFamily="DMSansMedium" FontSize="11.5"
+                                                   HorizontalOptions="End" TextColor="{DynamicResource Accent}"
+                                                   IsVisible="{Binding IsOverLimit}" />
+                                        </Grid>
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
+                    <!-- Optional, prominent, only when the framing actually asked one. -->
+                    <Border BackgroundColor="{DynamicResource SurfaceSunken}" Stroke="{DynamicResource LineSoft}"
+                            StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="14,14,15,14"
+                            Margin="0,12,0,0" IsVisible="{Binding ContextPrompt, Converter={StaticResource IsNotEmptyConverter}}">
+                        <VerticalStackLayout Spacing="7">
+                            <Label Text="{x:Static presentation:AskCopy.AddContextHeading}"
+                                   FontFamily="DMSansMedium" FontSize="13" TextColor="{DynamicResource Ink}" />
+                            <Label Text="{Binding ContextPrompt}"
+                                   FontFamily="DMSans" FontSize="13" TextColor="{DynamicResource Faint}" />
+                            <Editor Text="{Binding ContextAnswer}"
+                                    FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource InkSoft}"
+                                    AutoSize="TextChanges" BackgroundColor="Transparent" Margin="0,4,0,0" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <VerticalStackLayout Spacing="12" Margin="0,24,0,0">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Grid.Column="0" Text="{x:Static presentation:AskCopy.WeightHeading}"
+                                   FontFamily="DMSans" FontSize="13" TextColor="{DynamicResource Muted}"
+                                   VerticalOptions="End" />
+                            <Label Grid.Column="1" Text="{Binding WeightLabel}"
+                                   FontFamily="Lora" FontSize="15" TextColor="{DynamicResource Accent}"
+                                   VerticalOptions="End" />
+                        </Grid>
+                        <Slider Minimum="1" Maximum="5" Value="{Binding Weight}"
+                                MinimumTrackColor="{DynamicResource Accent}"
+                                MaximumTrackColor="{DynamicResource Line}"
+                                ThumbColor="{DynamicResource Accent}"
+                                HeightRequest="44" />
+                    </VerticalStackLayout>
+
                 </VerticalStackLayout>
 
             </VerticalStackLayout>
@@ -132,42 +201,55 @@
         <controls:PageShell.Footer>
         <VerticalStackLayout Spacing="0" Margin="0,12,0,0">
 
-            <Grid ColumnDefinitions="*,Auto" MinimumHeightRequest="44" Margin="0,0,0,14">
-                <Grid.GestureRecognizers>
-                    <TapGestureRecognizer Tapped="OnChoosePersonaTapped" />
-                </Grid.GestureRecognizers>
-                <Label Grid.Column="0"
-                       FontFamily="DMSans" FontSize="13" TextColor="{DynamicResource Muted}"
-                       VerticalTextAlignment="Center">
-                    <Label.FormattedText>
-                        <FormattedString>
-                            <Span Text="Answering as " />
-                            <Span Text="{Binding FooterDisplayName}" TextColor="{DynamicResource Ink}" FontFamily="DMSansMedium" />
-                        </FormattedString>
-                    </Label.FormattedText>
-                </Label>
-                <Label Grid.Column="1" Text="Change"
-                       FontFamily="DMSans" FontSize="13" TextColor="{DynamicResource Accent}"
-                       VerticalTextAlignment="Center" />
-            </Grid>
+            <!-- Describe stage: just the one "Continue" affordance. -->
+            <VerticalStackLayout Spacing="0" IsVisible="{Binding IsDescribeStage}">
+                <Grid>
+                    <Button Text="{x:Static presentation:AskCopy.DescribeAction}" Style="{StaticResource PrimaryButton}"
+                            BackgroundColor="{DynamicResource Surface}" TextColor="{DynamicResource Faint}"
+                            IsEnabled="False" InputTransparent="True"
+                            IsVisible="{Binding CanFrame, Converter={StaticResource InvertedBoolConverter}}" />
+                    <Button Text="{x:Static presentation:AskCopy.DescribeAction}" Style="{StaticResource PrimaryButton}"
+                            IsVisible="{Binding CanFrame}" Clicked="OnContinueClicked" />
+                </Grid>
+            </VerticalStackLayout>
 
-            <!-- Two buttons rather than one with a disabled VisualState: a DynamicResource colour
-                 inside a state or trigger setter resolves once and does not re-resolve when the
-                 palette is swapped. Only one is ever visible, and each carries ordinary property
-                 bindings, which do track the swap. The inert one is deliberately inert-LOOKING —
-                 the accent fill made a disabled button invite a tap that did nothing. -->
-            <Grid>
-                <!-- ORDER MATTERS. The inert button is declared FIRST so the live one sits above
-                     it: with the inert one last it was on top and swallowed every tap, leaving the
-                     submit button visibly enabled and completely dead. IsVisible alone did not save
-                     it — the overlay still took the touch. -->
-                <Button Text="Think it through" Style="{StaticResource PrimaryButton}"
-                        BackgroundColor="{DynamicResource Surface}" TextColor="{DynamicResource Faint}"
-                        IsEnabled="False" InputTransparent="True"
-                        IsVisible="{Binding CanSubmit, Converter={StaticResource InvertedBoolConverter}}" />
-                <Button Text="Think it through" Style="{StaticResource PrimaryButton}"
-                        IsVisible="{Binding CanSubmit}" Clicked="OnThinkItThroughClicked" />
-            </Grid>
+            <!-- Confirm stage: the advisor footer plus the actual submit button, unchanged from
+                 the single-stage form except for the copy the button itself carries. -->
+            <VerticalStackLayout Spacing="0" IsVisible="{Binding IsConfirmStage}">
+
+                <Grid ColumnDefinitions="*,Auto" MinimumHeightRequest="44" Margin="0,0,0,14">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnChoosePersonaTapped" />
+                    </Grid.GestureRecognizers>
+                    <Label Grid.Column="0"
+                           FontFamily="DMSans" FontSize="13" TextColor="{DynamicResource Muted}"
+                           VerticalTextAlignment="Center">
+                        <Label.FormattedText>
+                            <FormattedString>
+                                <Span Text="{x:Static presentation:AskCopy.AnsweringAsPrefix}" />
+                                <Span Text="{Binding FooterDisplayName}" TextColor="{DynamicResource Ink}" FontFamily="DMSansMedium" />
+                            </FormattedString>
+                        </Label.FormattedText>
+                    </Label>
+                    <Label Grid.Column="1" Text="{x:Static presentation:AskCopy.ChangeAdvisorAction}"
+                           FontFamily="DMSans" FontSize="13" TextColor="{DynamicResource Accent}"
+                           VerticalTextAlignment="Center" />
+                </Grid>
+
+                <!-- Two buttons rather than one with a disabled VisualState: a DynamicResource
+                     colour inside a state or trigger setter resolves once and does not re-resolve
+                     when the palette is swapped. See PersonaPage/TestIntroPage's own use of this
+                     same pattern for the full story. -->
+                <Grid>
+                    <Button Text="{x:Static presentation:AskCopy.SubmitAction}" Style="{StaticResource PrimaryButton}"
+                            BackgroundColor="{DynamicResource Surface}" TextColor="{DynamicResource Faint}"
+                            IsEnabled="False" InputTransparent="True"
+                            IsVisible="{Binding CanSubmit, Converter={StaticResource InvertedBoolConverter}}" />
+                    <Button Text="{x:Static presentation:AskCopy.SubmitAction}" Style="{StaticResource PrimaryButton}"
+                            IsVisible="{Binding CanSubmit}" Clicked="OnThinkItThroughClicked" />
+                </Grid>
+            </VerticalStackLayout>
+
         </VerticalStackLayout>
         </controls:PageShell.Footer>
     </controls:PageShell>

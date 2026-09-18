@@ -18,6 +18,24 @@ public class AskCopyTests
         AskCopy.AddContextHeading.Should().NotBeNullOrWhiteSpace();
         AskCopy.SubmitAction.Should().NotBeNullOrWhiteSpace();
         AskCopy.ResumeFramingPrefix.Should().NotBeNullOrWhiteSpace();
+        AskCopy.FramingFailedNote.Should().NotBeNullOrWhiteSpace();
+        AskCopy.DescriptionRecapHeading.Should().NotBeNullOrWhiteSpace();
+        AskCopy.DescribeSectionLabel.Should().NotBeNullOrWhiteSpace();
+        AskCopy.OptionPlaceholder.Should().NotBeNullOrWhiteSpace();
+        AskCopy.WeightHeading.Should().NotBeNullOrWhiteSpace();
+        AskCopy.AnsweringAsPrefix.Should().NotBeNullOrWhiteSpace();
+        AskCopy.ChangeAdvisorAction.Should().NotBeNullOrWhiteSpace();
+        AskCopy.SpeakAction.Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Theory]
+    [InlineData(0, "Option 1")]
+    [InlineData(1, "Option 2")]
+    [InlineData(2, "Option 3")]
+    public void OptionOrdinal_ForEachZeroBasedIndex_ShouldReturnItsOneBasedLabel(int index, string expected)
+    {
+        // Arrange & Act & Assert
+        AskCopy.OptionOrdinal(index).Should().Be(expected);
     }
 
     [Fact]
