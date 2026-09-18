@@ -66,8 +66,10 @@ public class UsageLogPrivacyTests
         gemini.AnalyseAsync(default!, default!, default, default).ReturnsForAnyArgs(
             new DecisionResult(
                 new DecisionAnalysis("Option A", 70, ["because"],
-                    new OptionAssessment("A", ["up"], ["down"]),
-                    new OptionAssessment("B", ["up"], ["down"]), "note", true),
+                    [
+                        new OptionAssessment("A", ["up"], ["down"]),
+                        new OptionAssessment("B", ["up"], ["down"]),
+                    ], "note", true, "", false),
                 new TokenUsage(1009, 2003, 3012)));
 
         using var factory = new CoreChoiceAppFactory(gemini);
@@ -80,8 +82,7 @@ public class UsageLogPrivacyTests
         var response = await client.PostAsJsonAsync("/api/decisions", new
         {
             deviceId = device,
-            optionA = MarkerA,
-            optionB = MarkerB,
+            options = new[] { MarkerA, MarkerB },
             context = MarkerC,
             persona = "pure-logic",
             weight = 4,
@@ -93,6 +94,8 @@ public class UsageLogPrivacyTests
                 agreeableness = TraitValues[3],
                 neuroticism = TraitValues[4],
             },
+            framingId = (Guid?)null,
+            followUpAnswered = false,
         });
         response.EnsureSuccessStatusCode();
 
@@ -123,12 +126,13 @@ public class UsageLogPrivacyTests
         var response = await client.PostAsJsonAsync("/api/decisions", new
         {
             deviceId = device,
-            optionA = MarkerA,
-            optionB = MarkerB,
+            options = new[] { MarkerA, MarkerB },
             context = MarkerC,
             persona = "pure-logic",
             weight = 4,
             profile = (object?)null,
+            framingId = (Guid?)null,
+            followUpAnswered = false,
         });
 
         // Assert

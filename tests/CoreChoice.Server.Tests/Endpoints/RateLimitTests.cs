@@ -35,9 +35,11 @@ public class RateLimitTests
         gemini.AnalyseAsync(default!, default!, default, default).ReturnsForAnyArgs(
             new CoreChoice.Application.DecisionResult(
                 new CoreChoice.Domain.DecisionAnalysis("Go", 60, ["r"],
-                    new CoreChoice.Domain.OptionAssessment("A", ["s"], ["k"]),
-                    new CoreChoice.Domain.OptionAssessment("B", ["s"], ["k"]),
-                    "", false),
+                    [
+                        new CoreChoice.Domain.OptionAssessment("A", ["s"], ["k"]),
+                        new CoreChoice.Domain.OptionAssessment("B", ["s"], ["k"]),
+                    ],
+                    "", false, "", false),
                 CoreChoice.Domain.TokenUsage.Empty));
         var factory = new CoreChoiceAppFactory(gemini);
         var client = factory.CreateClient();
@@ -46,8 +48,9 @@ public class RateLimitTests
 
         object Body() => new
         {
-            deviceId = device, optionA = "Go", optionB = "Stay",
+            deviceId = device, options = new[] { "Go", "Stay" },
             context = (string?)null, persona = "pure-logic", weight = 3, profile = (object?)null,
+            framingId = (Guid?)null, followUpAnswered = false,
         };
 
         // Act — the decide budget is 10/minute; the 11th is refused before the handler runs.

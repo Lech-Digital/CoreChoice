@@ -9,23 +9,26 @@ internal sealed record OceanProfileDto(
 
 internal sealed record GenerateDecisionRequest(
     Guid DeviceId,
-    string OptionA,
-    string OptionB,
+    IReadOnlyList<string> Options,
     string? Context,
     string Persona,
     int Weight,
-    OceanProfileDto? Profile);
+    OceanProfileDto? Profile,
+    Guid? FramingId,
+    bool FollowUpAnswered);
 
-internal sealed record OptionAssessmentDto(IReadOnlyList<string> Strengths, IReadOnlyList<string> Risks);
+internal sealed record OptionAssessmentDto(
+    string Option, IReadOnlyList<string> Strengths, IReadOnlyList<string> Risks);
 
 internal sealed record DecisionResponse(
     string Recommendation,
     int Confidence,
     IReadOnlyList<string> Reasoning,
-    OptionAssessmentDto OptionA,
-    OptionAssessmentDto OptionB,
+    IReadOnlyList<OptionAssessmentDto> Options,
     string PersonalityNote,
     bool Personalized,
+    string LimitsNote,
+    bool Interpersonal,
     int Balance);
 
 internal sealed record EnsureCoinsRequest(Guid DeviceId);

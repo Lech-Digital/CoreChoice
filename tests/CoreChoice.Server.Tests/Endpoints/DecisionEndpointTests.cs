@@ -14,21 +14,24 @@ public class DecisionEndpointTests
 {
     private static DecisionResult Ok() => new(
         new DecisionAnalysis("Option A", 70, ["because"],
-            new OptionAssessment("A", ["up"], ["down"]),
-            new OptionAssessment("B", ["up"], ["down"]),
-            "note", true),
+            [
+                new OptionAssessment("A", ["up"], ["down"]),
+                new OptionAssessment("B", ["up"], ["down"]),
+            ],
+            "note", true, "", false),
         new TokenUsage(100, 50, 150));
 
     private static object Body(Guid device, string persona = "pure-logic", int weight = 3, object? profile = null) =>
         new
         {
             deviceId = device,
-            optionA = "Take the job",
-            optionB = "Stay put",
+            options = new[] { "Take the job", "Stay put" },
             context = (string?)null,
             persona,
             weight,
             profile,
+            framingId = (Guid?)null,
+            followUpAnswered = false,
         };
 
     private static object Profile() =>
@@ -203,7 +206,12 @@ public class DecisionEndpointTests
 
         // Act
         var response = await client.PostAsJsonAsync("/api/decisions",
-            new { deviceId = device, optionA = a, optionB = b, context = (string?)null, persona = "pure-logic", weight, profile = (object?)null });
+            new
+            {
+                deviceId = device, options = new[] { a, b }, context = (string?)null,
+                persona = "pure-logic", weight, profile = (object?)null,
+                framingId = (Guid?)null, followUpAnswered = false,
+            });
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -432,7 +440,12 @@ public class DecisionEndpointTests
 
         // Act
         var response = await client.PostAsJsonAsync("/api/decisions",
-            new { deviceId = device, optionA = oversized, optionB = "Stay put", context = (string?)null, persona = "pure-logic", weight = 3, profile = (object?)null });
+            new
+            {
+                deviceId = device, options = new[] { oversized, "Stay put" }, context = (string?)null,
+                persona = "pure-logic", weight = 3, profile = (object?)null,
+                framingId = (Guid?)null, followUpAnswered = false,
+            });
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -459,6 +472,56 @@ public class DecisionEndpointTests
         await gemini.DidNotReceiveWithAnyArgs().AnalyseAsync(default!, default!, default, default);
     }
 
+    [Fact]
+    public async Task Generate_WhenTheModelReportsInterpersonal_ShouldClampConfidenceToTheCeiling()
+    {
+        // Arrange — the model is told the ceiling, but the server does not rely on it obeying.
+        var gemini = Substitute.For<IGeminiClient>();
+        gemini.AnalyseAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new DecisionResult(
+                new DecisionAnalysis("Leave", 95, ["because"],
+                    [new OptionAssessment("Leave", [], []), new OptionAssessment("Stay", [], [])],
+                    "", false, "What would he say?", true),
+                new TokenUsage(100, 50, 150)));
+        var (client, device) = await BuildAndSeedAsync(gemini);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", Body(device));
+        var body = await response.Content.ReadFromJsonAsync<DecisionBody>();
+
+        // Assert
+        body!.Confidence.Should().Be(50);
+    }
+
+    [Fact]
+    public async Task Generate_WhenTheModelReportsNotInterpersonal_ShouldLeaveConfidenceAlone()
+    {
+        // Arrange
+        var gemini = Substitute.For<IGeminiClient>();
+        gemini.AnalyseAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new DecisionResult(
+                new DecisionAnalysis("Take the job", 88, ["because"],
+                    [new OptionAssessment("Take it", [], []), new OptionAssessment("Stay", [], [])],
+                    "", false, "", false),
+                new TokenUsage(100, 50, 150)));
+        var (client, device) = await BuildAndSeedAsync(gemini);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", Body(device));
+        var body = await response.Content.ReadFromJsonAsync<DecisionBody>();
+
+        // Assert
+        body!.Confidence.Should().Be(88);
+    }
+
+    private static async Task<(HttpClient Client, Guid Device)> BuildAndSeedAsync(IGeminiClient gemini)
+    {
+        var (client, _) = await BuildAsync(gemini);
+        var device = Guid.NewGuid();
+        await SeedAsync(client, device);
+        return (client, device);
+    }
+
     private static async Task<Server.Data.UsageLog> SingleUsageLogAsync(CoreChoiceAppFactory factory)
     {
         using var scope = factory.Services.CreateScope();
@@ -470,7 +533,13 @@ public class DecisionEndpointTests
 
     private sealed record DecisionResponseDto(
         string Recommendation, int Confidence, IReadOnlyList<string> Reasoning,
-        object OptionA, object OptionB, string PersonalityNote, bool Personalized, int Balance);
+        IReadOnlyList<object> Options, string PersonalityNote, bool Personalized,
+        string LimitsNote, bool Interpersonal, int Balance);
+
+    private sealed record DecisionBody(
+        string Recommendation, int Confidence, IReadOnlyList<string> Reasoning,
+        IReadOnlyList<object> Options, string PersonalityNote, bool Personalized,
+        string LimitsNote, bool Interpersonal, int Balance);
 
     private sealed record BalanceDto(Guid DeviceId, int Balance);
 }

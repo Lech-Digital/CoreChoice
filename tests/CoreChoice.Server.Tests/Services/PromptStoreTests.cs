@@ -161,7 +161,7 @@ public class PromptStoreTests
             TraitScore.From(85), TraitScore.From(40), TraitScore.From(20),
             TraitScore.From(75), TraitScore.From(55));
         var weight = DecisionWeight.From(4);
-        var dilemma = Dilemma.Create("Take the new job", "Stay in my current role");
+        var dilemma = Dilemma.Create(["Take the new job", "Stay in my current role"]);
 
         personas.Should().NotBeEmpty();
 
@@ -171,7 +171,7 @@ public class PromptStoreTests
             activePrompt.Should().NotBeNull($"persona '{persona.Id}' is active and must have a prompt");
 
             // Act
-            var assembled = PromptAssembler.Assemble(activePrompt!.Template, profile, weight, dilemma);
+            var assembled = PromptAssembler.Assemble(activePrompt!.Template, profile, weight, dilemma, 50);
 
             // Assert 1 — catches a rename/typo of a marker on either side of the seam.
             assembled.SystemPrompt.Should().NotContain("{{",

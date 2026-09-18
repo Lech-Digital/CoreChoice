@@ -35,7 +35,7 @@ internal static class DecisionEndpoint
         OceanProfile profile;
         try
         {
-            dilemma = Dilemma.Create(request.OptionA, request.OptionB, request.Context);
+            dilemma = Dilemma.Create(request.Options, request.Context);
             weight = DecisionWeight.From(request.Weight);
             profile = MapProfile(request.Profile);
         }
@@ -66,7 +66,10 @@ internal static class DecisionEndpoint
         // ---- 3. Everything from here refunds on failure --------------------------------------
         try
         {
-            var assembled = PromptAssembler.Assemble(prompt.Template, profile, weight, dilemma);
+            var ceiling = ConfidenceCeiling.For(dilemma, request.FollowUpAnswered);
+
+            var assembled = PromptAssembler.Assemble(
+                prompt.Template, profile, weight, dilemma, ceiling);
 
             var result = await gemini.AnalyseAsync(
                 assembled.SystemPrompt, assembled.UserBlock, assembled.Personalized, ct);
@@ -76,14 +79,21 @@ internal static class DecisionEndpoint
 
             var balance = await coins.GetBalanceAsync(request.DeviceId, ct);
 
+            // The prompt states the ceiling, but the ceiling is not left to the model to honour.
+            var confidence = result.Analysis.Interpersonal
+                ? Math.Min(result.Analysis.Confidence, ceiling)
+                : result.Analysis.Confidence;
+
             return Results.Ok(new DecisionResponse(
                 result.Analysis.Recommendation,
-                result.Analysis.Confidence,
+                confidence,
                 result.Analysis.Reasoning,
-                new OptionAssessmentDto(result.Analysis.OptionA.Strengths, result.Analysis.OptionA.Risks),
-                new OptionAssessmentDto(result.Analysis.OptionB.Strengths, result.Analysis.OptionB.Risks),
+                [.. result.Analysis.Options.Select(o =>
+                    new OptionAssessmentDto(o.Option, o.Strengths, o.Risks))],
                 result.Analysis.PersonalityNote,
                 result.Analysis.IsPersonalized,
+                result.Analysis.LimitsNote,
+                result.Analysis.Interpersonal,
                 balance));
         }
         catch (MalformedAdvisorResponseException ex)
