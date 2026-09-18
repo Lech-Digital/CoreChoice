@@ -1,0 +1,8 @@
+<en-GB>
+What's new in 1.1.0
+• Advice about other people is more honest. Ask about a partner, a friend or family and CoreChoice now says plainly it has heard only your side.
+• It will not tell you to end a relationship on one account of it. It names what it would need to find out instead.
+• Confidence is held back when it is working from one side of a story.
+• Warm Support and The Long View no longer treat your hesitation, or fear of regret, as a reason to go.
+Thanks for testing CoreChoice.
+</en-GB>
