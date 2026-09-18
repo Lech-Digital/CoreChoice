@@ -44,9 +44,8 @@ internal sealed class DecisionRow
 {
     public long Id { get; set; }
 
-    public string OptionA { get; set; } = string.Empty;
-
-    public string OptionB { get; set; } = string.Empty;
+    /// <summary>The dilemma's own option strings (two or three, in order), as a JSON array.</summary>
+    public string DilemmaOptionsJson { get; set; } = "[]";
 
     public string? Context { get; set; }
 
@@ -61,16 +60,33 @@ internal sealed class DecisionRow
     /// <summary>The reasoning points, as a JSON array of strings.</summary>
     public string ReasoningJson { get; set; } = "[]";
 
-    /// <summary>Option A's strengths and risks, as a JSON object.</summary>
-    public string OptionAJson { get; set; } = "{}";
-
-    public string OptionBJson { get; set; } = "{}";
+    /// <summary>Every option's strengths and risks (two or three, same order as
+    /// <see cref="DilemmaOptionsJson"/>), as a JSON array of option assessments.</summary>
+    public string OptionsJson { get; set; } = "[]";
 
     public string PersonalityNote { get; set; } = string.Empty;
 
     public bool IsPersonalized { get; set; }
 
+    public string LimitsNote { get; set; } = string.Empty;
+
+    public bool Interpersonal { get; set; }
+
     public DateTimeOffset AskedAt { get; set; }
+
+    // --- Pre-migration columns, from when a dilemma always had exactly two options. A row written
+    // before DilemmaOptionsJson/OptionsJson existed has real data here and "[]" in those two above;
+    // SqliteDecisionHistory falls back to these four only for such a row. Nothing written from now
+    // on touches them: they are read-only history, kept rather than dropped so an old decision
+    // does not silently vanish. See LocalSchemaInitializer for how they survive on an existing,
+    // already-deployed database. ---
+    public string? OptionA { get; set; }
+
+    public string? OptionB { get; set; }
+
+    public string? OptionAJson { get; set; }
+
+    public string? OptionBJson { get; set; }
 }
 
 /// <summary>

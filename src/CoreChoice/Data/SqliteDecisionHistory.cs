@@ -45,18 +45,18 @@ internal sealed class SqliteDecisionHistory(IDbContextFactory<LocalDbContext> fa
 
         var row = new DecisionRow
         {
-            OptionA = dilemma.Options[0],
-            OptionB = dilemma.Options[1],
+            DilemmaOptionsJson = JsonSerializer.Serialize(dilemma.Options, Json),
             Context = dilemma.Context,
             PersonaId = persona.Value,
             Weight = weight.Value,
             Recommendation = analysis.Recommendation,
             Confidence = analysis.Confidence,
             ReasoningJson = JsonSerializer.Serialize(analysis.Reasoning, Json),
-            OptionAJson = JsonSerializer.Serialize(analysis.Options[0], Json),
-            OptionBJson = JsonSerializer.Serialize(analysis.Options[1], Json),
+            OptionsJson = JsonSerializer.Serialize(analysis.Options, Json),
             PersonalityNote = analysis.PersonalityNote,
             IsPersonalized = analysis.IsPersonalized,
+            LimitsNote = analysis.LimitsNote,
+            Interpersonal = analysis.Interpersonal,
             AskedAt = DateTimeOffset.UtcNow,
         };
 
@@ -71,24 +71,54 @@ internal sealed class SqliteDecisionHistory(IDbContextFactory<LocalDbContext> fa
         await db.Decisions.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
     }
 
-    private static PastDecision Map(DecisionRow row) => new(
-        row.Id,
-        Dilemma.Create([row.OptionA, row.OptionB], row.Context),
-        Domain.PersonaId.From(row.PersonaId),
-        DecisionWeight.From(row.Weight),
-        new DecisionAnalysis(
-            row.Recommendation,
-            row.Confidence,
-            JsonSerializer.Deserialize<List<string>>(row.ReasoningJson, Json) ?? [],
-            [
-                JsonSerializer.Deserialize<OptionAssessment>(row.OptionAJson, Json)
-                    ?? new OptionAssessment(row.OptionA, [], []),
-                JsonSerializer.Deserialize<OptionAssessment>(row.OptionBJson, Json)
-                    ?? new OptionAssessment(row.OptionB, [], []),
-            ],
-            row.PersonalityNote,
-            row.IsPersonalized,
-            LimitsNote: string.Empty,
-            Interpersonal: false),
-        row.AskedAt);
+    private static PastDecision Map(DecisionRow row)
+    {
+        var dilemmaOptions = JsonSerializer.Deserialize<List<string>>(row.DilemmaOptionsJson, Json) ?? [];
+        if (dilemmaOptions.Count == 0)
+            dilemmaOptions = LegacyDilemmaOptions(row);
+
+        var optionAssessments = JsonSerializer.Deserialize<List<OptionAssessment>>(row.OptionsJson, Json) ?? [];
+        if (optionAssessments.Count == 0)
+            optionAssessments = LegacyOptionAssessments(row, dilemmaOptions);
+
+        return new PastDecision(
+            row.Id,
+            Dilemma.Create(dilemmaOptions, row.Context),
+            Domain.PersonaId.From(row.PersonaId),
+            DecisionWeight.From(row.Weight),
+            new DecisionAnalysis(
+                row.Recommendation,
+                row.Confidence,
+                JsonSerializer.Deserialize<List<string>>(row.ReasoningJson, Json) ?? [],
+                optionAssessments,
+                row.PersonalityNote,
+                row.IsPersonalized,
+                row.LimitsNote,
+                row.Interpersonal),
+            row.AskedAt);
+    }
+
+    // --- Fallback for a row saved before options became a JSON list. Only ever exercised when
+    // DilemmaOptionsJson/OptionsJson are still their unwritten "[]" default, which happens only for
+    // history recorded on the old, fixed OptionA/OptionB schema. ---
+
+    private static List<string> LegacyDilemmaOptions(DecisionRow row)
+    {
+        var options = new List<string>();
+        if (!string.IsNullOrEmpty(row.OptionA)) options.Add(row.OptionA);
+        if (!string.IsNullOrEmpty(row.OptionB)) options.Add(row.OptionB);
+        return options;
+    }
+
+    private static List<OptionAssessment> LegacyOptionAssessments(DecisionRow row, IReadOnlyList<string> dilemmaOptions)
+    {
+        var assessments = new List<OptionAssessment>();
+        if (!string.IsNullOrEmpty(row.OptionAJson))
+            assessments.Add(JsonSerializer.Deserialize<OptionAssessment>(row.OptionAJson, Json)
+                ?? new OptionAssessment(dilemmaOptions.ElementAtOrDefault(0) ?? string.Empty, [], []));
+        if (!string.IsNullOrEmpty(row.OptionBJson))
+            assessments.Add(JsonSerializer.Deserialize<OptionAssessment>(row.OptionBJson, Json)
+                ?? new OptionAssessment(dilemmaOptions.ElementAtOrDefault(1) ?? string.Empty, [], []));
+        return assessments;
+    }
 }

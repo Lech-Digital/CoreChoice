@@ -127,8 +127,11 @@ public static class MauiProgram
         // schema-less database file with "no such table". A fresh install has zero rows, so this
         // check is effectively instant; the composition root is the one place doing it
         // synchronously is appropriate, since nothing can query the repository before it returns.
+        // LocalSchemaInitializer also brings an existing, already-deployed database's Decisions
+        // table up to the current shape — EnsureCreated alone does nothing for a table that
+        // already exists.
         using (var db = app.Services.GetRequiredService<IDbContextFactory<LocalDbContext>>().CreateDbContext())
-            db.Database.EnsureCreated();
+            LocalSchemaInitializer.Initialize(db);
 
         return app;
     }

@@ -29,6 +29,7 @@
   <ItemGroup>
     <Compile Include="..\..\src\CoreChoice\Services\AppearanceChoice.cs" Link="Linked\AppearanceChoice.cs" />
     <Compile Include="..\..\src\CoreChoice\Data\LocalDbContext.cs" Link="Linked\LocalDbContext.cs" />
+    <Compile Include="..\..\src\CoreChoice\Data\LocalSchemaInitializer.cs" Link="Linked\LocalSchemaInitializer.cs" />
     <Compile Include="..\..\src\CoreChoice\Data\SqliteProfileRepository.cs" Link="Linked\SqliteProfileRepository.cs" />
     <Compile Include="..\..\src\CoreChoice\Data\SqliteDecisionHistory.cs" Link="Linked\SqliteDecisionHistory.cs" />
     <Compile Include="..\..\src\CoreChoice\Services\ApiOptions.cs" Link="Linked\ApiOptions.cs" />
