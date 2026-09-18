@@ -54,6 +54,24 @@ internal static class SchemaInitializer
             );
             """, ct);
 
+        // Framing receipts, added after the first deploy. Same reasoning as the promo tables
+        // above: EnsureCreated does nothing for a database that already exists, so a live server
+        // upgraded without this statement would start cleanly and then throw "no such table:
+        // FramingReceipts" the first time anyone framed a dilemma.
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TABLE IF NOT EXISTS "FramingReceipts" (
+                "Id"         TEXT    NOT NULL CONSTRAINT "PK_FramingReceipts" PRIMARY KEY,
+                "DeviceHash" TEXT    NOT NULL,
+                "Redeemed"   INTEGER NOT NULL,
+                "IssuedAt"   INTEGER NOT NULL
+            );
+            """, ct);
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE INDEX IF NOT EXISTS "IX_FramingReceipts_DeviceHash" ON "FramingReceipts" ("DeviceHash");
+            """, ct);
+
         // Content the application cannot run without. Idempotent: does nothing when rows exist.
         await ContentSeed.SeedAsync(factory, ct);
     }

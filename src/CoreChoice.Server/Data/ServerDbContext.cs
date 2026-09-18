@@ -12,6 +12,7 @@ internal sealed class ServerDbContext(DbContextOptions<ServerDbContext> options)
     public DbSet<PromptTemplate> PromptTemplates => Set<PromptTemplate>();
     public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
     public DbSet<PromoRedemption> PromoRedemptions => Set<PromoRedemption>();
+    public DbSet<FramingReceipt> FramingReceipts => Set<FramingReceipt>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -81,6 +82,13 @@ internal sealed class ServerDbContext(DbContextOptions<ServerDbContext> options)
             // exactly once rather than racing past a prior read.
             e.HasKey(x => new { x.Code, x.DeviceId });
             e.Property(x => x.RedeemedAt).HasConversion(Ticks.To, Ticks.From);
+        });
+
+        b.Entity<FramingReceipt>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.IssuedAt).HasConversion(Ticks.To, Ticks.From);
+            e.HasIndex(x => x.DeviceHash);
         });
     }
 

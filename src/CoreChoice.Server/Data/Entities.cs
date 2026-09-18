@@ -97,6 +97,21 @@ internal sealed class Persona
 }
 
 /// <summary>
+/// Proof that a framing call was paid for, redeemable once for one analysis.
+///
+/// Holds an id, a hashed device and two flags — never the description, the options or the context.
+/// The framings themselves live on the person's device. That split is what lets the server charge
+/// for framing while keeping "nothing you type is written down" true.
+/// </summary>
+internal sealed class FramingReceipt
+{
+    public Guid Id { get; set; }
+    public string DeviceHash { get; set; } = string.Empty;
+    public bool Redeemed { get; set; }
+    public DateTimeOffset IssuedAt { get; set; }
+}
+
+/// <summary>
 /// A versioned system prompt for one persona. Editing a prompt inserts a new version and flips the
 /// active flag; UsageLog records which version answered, so "did that prompt change help?" is a
 /// question the data can answer.
