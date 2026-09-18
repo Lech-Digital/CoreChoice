@@ -34,7 +34,6 @@ internal static class EvalHarness
         IReadOnlyList<string> options,
         string? context,
         string persona,
-        bool followUpAnswered = false,
         CancellationToken ct = default)
     {
         var apiKey = Environment.GetEnvironmentVariable(ApiKeyVariable);
@@ -46,7 +45,7 @@ internal static class EvalHarness
 
         var dilemma = Dilemma.Create(options, context);
         var personaId = PersonaId.From(persona);
-        var ceiling = ConfidenceCeiling.For(dilemma, followUpAnswered);
+        var ceiling = ConfidenceCeiling.For(dilemma);
 
         await using var connection = new SqliteConnection("Filename=:memory:");
         await connection.OpenAsync(ct);
