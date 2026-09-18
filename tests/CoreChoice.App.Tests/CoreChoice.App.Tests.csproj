@@ -86,5 +86,8 @@
     <Compile Include="..\..\src\CoreChoice\Presentation\OnboardingCopy.cs" Link="Presentation\OnboardingCopy.cs" />
     <Compile Include="..\..\src\CoreChoice\Services\IOnboardingStore.cs" Link="Linked\IOnboardingStore.cs" />
     <Compile Include="..\..\src\CoreChoice\Presentation\OnboardingViewModel.cs" Link="Linked\OnboardingViewModel.cs" />
+    <!-- Framing batch 1: the Ask flow's describe-then-confirm copy, MAUI-free by design like
+         OnboardingCopy.cs and WaitingLineComposer.cs above. -->
+    <Compile Include="..\..\src\CoreChoice\Presentation\AskCopy.cs" Link="Presentation\AskCopy.cs" />
   </ItemGroup>
 </Project>
