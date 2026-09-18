@@ -138,7 +138,13 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
                     neuroticism = profile.Neuroticism.Value,
                 }
                 : null,
-            // Wired up by a later batch — accepted by the server now and ignored until then.
+            // Wired up by a later batch — the server accepts both fields already. framingId is
+            // genuinely inert until the describe-then-confirm screen exists to produce one.
+            // followUpAnswered is NOT inert in the same way — a true value here would never be
+            // able to raise the confidence ceiling either way, by design: the ceiling only rises
+            // on what Dilemma.Context actually holds, never on a client-supplied claim about it.
+            // Sending false costs nothing either way, but the old comment's "ignored until then"
+            // was wrong — that value was read and used to compute the ceiling, which was the bug.
             framingId = (Guid?)null,
             followUpAnswered = false,
         };
