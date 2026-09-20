@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Net;
 using CoreChoice.Ai;
 using CoreChoice.Application;
@@ -385,13 +386,18 @@ public class GeminiClientTests
     [Fact]
     public void Schema_Always_ShouldRequireTheClassificationFields()
     {
-        // Arrange & Act — a field the schema does not require is a field the model may omit, and an
-        // omitted classification is the one we cannot act on.
+        // Arrange & Act — a field sitting only in "properties" and absent from "required" is a
+        // field the model may omit, and an omitted classification is the one we cannot act on. This
+        // must inspect the "required" array specifically, not merely check the field names appear
+        // somewhere in the serialized schema (they always would, from "properties" alone).
         var json = System.Text.Json.JsonSerializer.Serialize(DecisionSchema.Value);
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var required = doc.RootElement.GetProperty("required")
+            .EnumerateArray().Select(e => e.GetString()).ToList();
 
         // Assert
-        json.Should().Contain("relationshipContext");
-        json.Should().Contain("harmDirection");
+        required.Should().Contain("relationshipContext");
+        required.Should().Contain("harmDirection");
         json.Should().NotContain("interpersonal");
     }
 }

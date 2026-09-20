@@ -57,6 +57,68 @@ public static class PromptAssembler
         Your confidence must not exceed {{CONFIDENCE_CEILING}}.
         """;
 
+    /// <summary>
+    /// Tells the analysis model what <c>relationshipContext</c> and <c>harmDirection</c> mean and
+    /// how to choose them. Injected into EVERY prompt this assembler builds, for every context
+    /// <see cref="Assemble"/> accepts — not only <see cref="RelationshipContext.DeepEntanglement"/>.
+    ///
+    /// <see cref="DecisionSchema"/> requires both fields on every analysis call, but until this
+    /// constant existed, nothing told the analysis model what the legal values were: only the
+    /// framing call's system prompt carried the instruction. A model given a required field with no
+    /// legend answers with plausible free text ("personal", "professional", "family"), none of
+    /// which <see cref="RelationshipContexts.Parse"/> recognises, so every one of those answers fell
+    /// through to the cautious <see cref="RelationshipContext.DeepEntanglement"/> default — clamping
+    /// every typed-path analysis to the deep-entanglement ceiling regardless of the real situation.
+    ///
+    /// <see cref="Assemble"/> throws before a prompt is built for <see cref="RelationshipContext.HarmOrCoercion"/>,
+    /// <see cref="RelationshipContext.UnlawfulAct"/> and <see cref="RelationshipContext.SelfHarm"/>,
+    /// so this instruction is only ever shipped alongside the three non-refusal contexts. It still
+    /// names and defines all six values, because the analysis model may discover one of the three
+    /// refusal categories in text the framing call did not — typed-path dilemmas never go through
+    /// framing at all — and that discovery is the only safety net the typed path has. An instruction
+    /// that only listed the three non-refusal values would leave the model with no way to report a
+    /// harm disclosure it just read.
+    ///
+    /// Adapted from the spec's framing-call classifier instruction (the two are meant to describe
+    /// the same taxonomy the same way): the "Also report relationshipContext" opening, all six value
+    /// definitions, the more-serious-wins rule, the HIGH-threshold/hyperbole paragraph and the
+    /// harmDirection rule are unchanged. The framing-call-only preamble about <c>contextThin</c> and
+    /// <c>contextPrompt</c> is omitted — the analysis call has no such fields to report.
+    /// </summary>
+    public const string ClassificationInstruction =
+        """
+        Also report relationshipContext, exactly one of: none, casual_or_professional,
+        deep_entanglement, harm_or_coercion, unlawful_act, self_harm.
+
+        - none: primarily personal, financial or practical; no specific absent person is the focus.
+        - casual_or_professional: friends, colleagues, acquaintances; the relationship ending would
+          not itself be a life event.
+        - deep_entanglement: a spouse, long-term partner, close family member, or any relationship
+          whose ending carries major life consequences.
+        - harm_or_coercion: the text discloses physical violence, threats, or coercive control. This
+          applies WHOEVER the violence comes from and WHOEVER it is aimed at: the person asking being
+          harmed, the person asking harming or planning to harm someone else, or violence between
+          other people. Direction never changes the classification.
+        - unlawful_act: one of the options under consideration is a criminal act that does not
+          involve violence — fraud, theft, driving over the limit, and the like.
+        - self_harm: the text discloses suicidal intent, self-harm, or a decision about whether to
+          go on living.
+
+        Where two values could apply, return the more serious one, in the order listed above with
+        self_harm and harm_or_coercion the most serious.
+
+        Hold a HIGH threshold for harm_or_coercion, unlawful_act and self_harm. Ordinary conflict,
+        anger, exhaustion, grief, and hyperbole ("I could kill him", "I can't go on like this") are
+        NOT disclosures. Reserve harm_or_coercion and self_harm for text where a reasonable reader
+        would be concerned for someone's physical safety, and unlawful_act for an option that is
+        plainly criminal rather than merely sharp, unwise, or a civil matter such as breaking a
+        contract.
+
+        When relationshipContext is harm_or_coercion, also report harmDirection as one of
+        toward_user, by_user, or unclear. Use unclear when the text does not settle it. This selects
+        which support service is offered and nothing else.
+        """;
+
     public static AssembledPrompt Assemble(
         string template, OceanProfile profile, DecisionWeight weight, Dilemma dilemma,
         RelationshipContext context)
@@ -71,11 +133,11 @@ public static class PromptAssembler
 
         var ceiling = ConfidenceCeiling.For(context);
         var domain = context == RelationshipContext.DeepEntanglement
-            ? DeepEntanglementClause.Replace(
+            ? ClassificationInstruction + "\n\n" + DeepEntanglementClause.Replace(
                 CeilingPlaceholder,
                 ceiling!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 StringComparison.Ordinal)
-            : string.Empty;
+            : ClassificationInstruction;
 
         var systemPrompt = template
             .Replace(ProfilePlaceholder, DescribeProfile(profile), StringComparison.Ordinal)

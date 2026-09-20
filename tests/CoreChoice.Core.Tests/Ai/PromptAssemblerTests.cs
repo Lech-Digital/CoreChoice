@@ -208,7 +208,8 @@ public class PromptAssemblerTests
     [Theory]
     [InlineData(RelationshipContext.None)]
     [InlineData(RelationshipContext.CasualOrProfessional)]
-    public void Assemble_WhenNobodyAbsentIsAtStake_ShouldInjectNothingAtAll(RelationshipContext context)
+    public void Assemble_WhenNobodyAbsentIsAtStake_ShouldInjectTheClassificationInstructionAloneWithNoRelationshipClause(
+        RelationshipContext context)
     {
         // Arrange
         var template = $"You are an advisor. {PromptAssembler.DomainPlaceholder}";
@@ -217,9 +218,43 @@ public class PromptAssemblerTests
         var assembled = PromptAssembler.Assemble(
             template, OceanProfile.None, DecisionWeight.From(3), AnyDilemma(), context);
 
-        // Assert — the personas answer freely; "leave the band, your drummer is impossible" is a
-        // legitimate answer and nothing here may discourage it.
-        assembled.SystemPrompt.Should().Be("You are an advisor. ");
+        // Assert — the personas still answer freely; "leave the band, your drummer is impossible" is
+        // a legitimate answer and nothing here may discourage it. But the domain block is no longer
+        // empty for these two contexts: the classifier instruction that tells the analysis model
+        // what relationshipContext means now ships always, which is the whole point of this fix
+        // (without it, any free-form value the model invents falls through to the cautious
+        // DeepEntanglement default and clamps every typed-path analysis).
+        assembled.SystemPrompt.Should().Be(
+            $"You are an advisor. {PromptAssembler.ClassificationInstruction}");
+        assembled.SystemPrompt.Should().NotContain("you have heard only");
+        assembled.SystemPrompt.Should().NotContain("Do NOT abandon your persona");
+    }
+
+    [Theory]
+    [InlineData(RelationshipContext.None)]
+    [InlineData(RelationshipContext.CasualOrProfessional)]
+    [InlineData(RelationshipContext.DeepEntanglement)]
+    public void Assemble_ForEveryAcceptedContext_ShouldNameAllSixRelationshipContextWireValues(
+        RelationshipContext context)
+    {
+        // Arrange — every context Assemble accepts must carry the classifier instruction, not just
+        // DeepEntanglement, and that instruction must still describe all six wire values (including
+        // the three refusal categories) even though Assemble is never called for those three
+        // directly: the analysis model is the backstop that can discover one of them in text the
+        // framing call did not catch.
+        var template = PromptAssembler.DomainPlaceholder;
+
+        // Act
+        var assembled = PromptAssembler.Assemble(
+            template, OceanProfile.None, DecisionWeight.From(3), AnyDilemma(), context);
+
+        // Assert
+        assembled.SystemPrompt.Should().Contain("none");
+        assembled.SystemPrompt.Should().Contain("casual_or_professional");
+        assembled.SystemPrompt.Should().Contain("deep_entanglement");
+        assembled.SystemPrompt.Should().Contain("harm_or_coercion");
+        assembled.SystemPrompt.Should().Contain("unlawful_act");
+        assembled.SystemPrompt.Should().Contain("self_harm");
     }
 
     [Fact]
