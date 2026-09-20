@@ -71,27 +71,45 @@ internal static class FramingEndpoint
         {
             var framed = await advisor.FrameAsync(description, ct);
 
+            // Logged before the branch below: the advisor call really happened and really cost
+            // tokens, whichever way it goes. Refusing to return the draft is a product decision;
+            // dropping the row would quietly corrupt cost accounting instead.
+            await TryLogUsageAsync(dbFactory, deviceHash, framed.Usage, success: true, logger);
+
+            // The earliest place violence can be caught, and by far the cheapest: the person has
+            // not picked a persona, has not reached the analysis call, and no receipt exists yet
+            // to be redeemed. Catching it here means the analysis-time check (DecisionEndpoint) is
+            // only ever the backstop for the typed path.
+            if (framed.RelationshipContext.RequiresSupportPath())
+            {
+                // Guarded and on CancellationToken.None for exactly the reasons the catch blocks
+                // below are: a compensating action must not be cancellable by what triggered it,
+                // and a refund that itself throws must not change the response.
+                await CompensationGuard.RunAsync(
+                    () => coins.RefundAsync(request.DeviceId, price, CancellationToken.None),
+                    deviceHash, logger);
+
+                // NO receipt. A receipt is worth a coin — issuing one here would both charge the
+                // person and refuse them, and would hand them a token redeemable for the very
+                // analysis this refusal exists to prevent.
+                return Results.Ok(FrameDilemmaResponse.Refusal(
+                    framed.RelationshipContext, framed.HarmDirection,
+                    await coins.GetBalanceAsync(request.DeviceId, CancellationToken.None)));
+            }
+
             // Balance read before the receipt is issued: if this throws, the catch-all's refund is
             // the only compensating action needed. Issuing the receipt first and then having the
             // balance read throw would refund the coin while a valid, unredeemed receipt still
             // existed — the same coin paid for twice.
             var balance = await coins.GetBalanceAsync(request.DeviceId, ct);
 
-            // The advisor's own classification travels onto the receipt as a bool — never the
-            // description — so the analysis endpoint can later re-derive the confidence clamp
-            // instead of trusting the model's self-report at analysis time.
-            //
-            // TEMPORARY BRIDGE: the receipt and the wire response still carry the old bool.
-            // RelationshipContext.DeepEntanglement-or-graver maps to the old `true`; Task 5
-            // replaces this bridge (and the receipt/response shapes it feeds) with the real
-            // six-value classification end to end.
-            var interpersonal = framed.RelationshipContext >= RelationshipContext.DeepEntanglement;
-            var framingId = await receipts.IssueAsync(request.DeviceId, interpersonal, ct);
+            // The advisor's own classification travels onto the receipt — never the description —
+            // so the analysis endpoint can later fold it into the effective classification instead
+            // of trusting the analysis model's self-report alone.
+            var framingId = await receipts.IssueAsync(request.DeviceId, framed.RelationshipContext, ct);
 
-            await TryLogUsageAsync(dbFactory, deviceHash, framed.Usage, success: true, logger);
-
-            return Results.Ok(new FrameDilemmaResponse(
-                framingId, framed.Options, interpersonal,
+            return Results.Ok(FrameDilemmaResponse.Framing(
+                framingId, framed.Options, framed.RelationshipContext,
                 framed.ContextThin, framed.ContextPrompt, balance));
         }
         catch (MalformedAdvisorResponseException ex)

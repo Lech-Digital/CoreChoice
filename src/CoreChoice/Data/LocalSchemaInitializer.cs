@@ -32,6 +32,14 @@ internal static class LocalSchemaInitializer
         AddColumnIfMissing(db, "LimitsNote", "TEXT NOT NULL DEFAULT ''");
         AddColumnIfMissing(db, "Interpersonal", "INTEGER NOT NULL DEFAULT 0");
 
+        // Decisions.Interpersonal (INTEGER 0/1) is superseded by RelationshipContext (TEXT), which
+        // can tell a colleague from a marriage where the bool could not. Added, never replaced:
+        // every decision already on this device was written with only the bool, and a row with
+        // Interpersonal = 1 and no RelationshipContext reads as deep_entanglement — the cautious
+        // reading of what that bool used to mean. The empty-string default is what makes "never
+        // written" distinguishable from "classified as none".
+        AddColumnIfMissing(db, "RelationshipContext", "TEXT NOT NULL DEFAULT ''");
+
         // The Framings table is new, not a column on an existing table: EnsureCreated above will
         // create it for a brand-new database from the current model, but does nothing for a
         // database that already exists (it already found a Decisions table and considers the

@@ -167,9 +167,12 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
         var response = await SendAsync(HttpMethod.Post, "api/decisions", body, ct);
         var dto = await ReadAsync<DecisionResponseDto>(response, ct);
 
-        // TEMPORARY BRIDGE: the wire DTO still carries the old bool; RelationshipContext.
-        // DeepEntanglement stands in for the old `true`. Task 5 migrates the wire contract to carry
-        // the real six-value classification end to end.
+        // Parsed, not inferred. RelationshipContexts.Parse resolves an absent, unrecognised or
+        // truncated value to DeepEntanglement — the most cautious value that still describes an
+        // analysis — so a response this build cannot fully read never reads as "no one else is
+        // involved". HarmDirection is Unclear on every analysis by construction: a classification
+        // that carries a direction is one the server refused, and a refusal arrives as
+        // kind = "support" with no analysis in it at all.
         var analysis = new DecisionAnalysis(
             dto.Recommendation,
             dto.Confidence,
@@ -178,7 +181,7 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
             dto.PersonalityNote,
             dto.Personalized,
             dto.LimitsNote,
-            dto.Interpersonal ? RelationshipContext.DeepEntanglement : RelationshipContext.None,
+            RelationshipContexts.Parse(dto.RelationshipContext),
             HarmDirection.Unclear);
 
         return new AnalysedDecision(analysis, dto.Balance);
@@ -358,6 +361,11 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
     private sealed record OptionAssessmentDto(
         string Option, IReadOnlyList<string> Strengths, IReadOnlyList<string> Risks);
 
+    /// <summary>
+    /// The analysis half of POST /api/decisions. <c>Kind</c> and <c>Support</c> are on the wire
+    /// already and read back here so nothing silently drops them; routing a "support" response to
+    /// the support screen is Task 7's work, not this method's.
+    /// </summary>
     private sealed record DecisionResponseDto(
         string Recommendation,
         int Confidence,
@@ -366,6 +374,10 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
         string PersonalityNote,
         bool Personalized,
         string LimitsNote,
-        bool Interpersonal,
+        string? RelationshipContext,
+        string? Kind,
+        SupportPayloadDto? Support,
         int Balance);
+
+    private sealed record SupportPayloadDto(string Kind, string? Direction);
 }

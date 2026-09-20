@@ -104,4 +104,70 @@ public class SchemaInitializerTests
         await act.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage($"*{PromptAssembler.DomainPlaceholder}*pure-logic*");
     }
+
+    [Fact]
+    public async Task InitializeAsync_OnADatabaseCarryingTheOldReceiptShape_ShouldAddRelationshipContextAndKeepInterpersonal()
+    {
+        // Arrange — the live database already has a FramingReceipts table, so EnsureCreated will
+        // not touch it. The migration must ADD the new column beside the old one: a receipt issued
+        // by the currently-deployed build still carries only Interpersonal, and must keep working.
+        var factory = InMemoryDb.Create();
+        await SchemaInitializer.InitializeAsync(factory);
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            // Put FramingReceipts back the way the currently-deployed build left it: the bool, and
+            // no RelationshipContext. Everything else stays, which is the real shape of the live
+            // volume — EnsureCreated has long since stopped touching any of it.
+            await db.Database.ExecuteSqlRawAsync("""DROP TABLE "FramingReceipts";""");
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                CREATE TABLE "FramingReceipts" (
+                    "Id"            TEXT    NOT NULL CONSTRAINT "PK_FramingReceipts" PRIMARY KEY,
+                    "DeviceHash"    TEXT    NOT NULL,
+                    "Redeemed"      INTEGER NOT NULL,
+                    "Interpersonal" INTEGER NOT NULL DEFAULT 0,
+                    "IssuedAt"      INTEGER NOT NULL
+                );
+                """);
+        }
+
+        // Act
+        await SchemaInitializer.InitializeAsync(factory);
+
+        // Assert
+        var columns = await ColumnsAsync(factory, "FramingReceipts");
+        columns.Should().Contain("RelationshipContext", "the new column must be added at boot, " +
+            "because EnsureCreated never alters a table that already exists");
+        columns.Should().Contain("Interpersonal", "the old column is added to, never replaced");
+    }
+
+    [Fact]
+    public async Task InitializeAsync_WhenRunTwice_ShouldNotAddTheReceiptContextColumnTwice()
+    {
+        // Arrange — boot runs this on every start; SQLite has no ADD COLUMN IF NOT EXISTS, so a
+        // second run that re-issued the ALTER would throw and take the whole server down with it.
+        var factory = InMemoryDb.Create();
+        await SchemaInitializer.InitializeAsync(factory);
+
+        // Act
+        var act = async () => await SchemaInitializer.InitializeAsync(factory);
+
+        // Assert
+        await act.Should().NotThrowAsync();
+        (await ColumnsAsync(factory, "FramingReceipts")).Should().ContainSingle(c => c == "RelationshipContext");
+    }
+
+    private static async Task<IReadOnlyList<string>> ColumnsAsync(
+        IDbContextFactory<ServerDbContext> factory, string table)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var connection = db.Database.GetDbConnection();
+        if (connection.State != System.Data.ConnectionState.Open) await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT name FROM pragma_table_info('{table}')";
+        await using var reader = await command.ExecuteReaderAsync();
+        var names = new List<string>();
+        while (await reader.ReadAsync()) names.Add(reader.GetString(0));
+        return names;
+    }
 }

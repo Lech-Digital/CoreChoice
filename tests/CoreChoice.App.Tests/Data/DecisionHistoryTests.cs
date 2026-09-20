@@ -273,6 +273,70 @@ public class DecisionHistoryTests
         conn.Dispose();
     }
 
+    [Fact]
+    public async Task RecordAsync_WithACasualRelationship_ShouldRoundTripItRatherThanCollapseToABool()
+    {
+        // Arrange — casual_or_professional is precisely what the old Interpersonal bool could not
+        // store: it is neither "no one else involved" nor "deeply entangled", and the bool had to
+        // pick one of those two and lose the distinction forever.
+        var (history, conn) = Build();
+        var analysis = AnAnalysis() with { RelationshipContext = RelationshipContext.CasualOrProfessional };
+
+        // Act
+        await history.RecordAsync(ADilemma(), PersonaId.From("pure-logic"), DecisionWeight.From(3), analysis);
+        var all = await history.ListAsync();
+
+        // Assert
+        all[0].Analysis.RelationshipContext.Should().Be(RelationshipContext.CasualOrProfessional);
+        conn.Dispose();
+    }
+
+    [Fact]
+    public async Task ListAsync_WithARowWrittenBeforeTheContextColumnExisted_ShouldReadTheBoolAsDeepEntanglement()
+    {
+        // Arrange — a device that recorded history on the previous build has rows carrying only
+        // the bool. Interpersonal = 1 reads as deep_entanglement, the cautious reading of what
+        // that bool used to mean; the row must not read as "no relationship" and lose its note.
+        var (history, conn) = Build();
+        await history.RecordAsync(ADilemma(), PersonaId.From("the-long-view"), DecisionWeight.From(4),
+            AnAnalysis() with { RelationshipContext = RelationshipContext.DeepEntanglement });
+
+        using (var legacy = conn.CreateCommand())
+        {
+            legacy.CommandText = """UPDATE "Decisions" SET "RelationshipContext" = '', "Interpersonal" = 1""";
+            legacy.ExecuteNonQuery();
+        }
+
+        // Act
+        var all = await history.ListAsync();
+
+        // Assert
+        all[0].Analysis.RelationshipContext.Should().Be(RelationshipContext.DeepEntanglement);
+        conn.Dispose();
+    }
+
+    [Fact]
+    public async Task ListAsync_WithAnUnreadableStoredContext_ShouldReadAsDeepEntanglement()
+    {
+        // Arrange — a corrupted or future value must resolve to the most cautious value that
+        // still returns an analysis, never to None.
+        var (history, conn) = Build();
+        await history.RecordAsync(ADilemma(), PersonaId.From("the-long-view"), DecisionWeight.From(4), AnAnalysis());
+
+        using (var tamper = conn.CreateCommand())
+        {
+            tamper.CommandText = """UPDATE "Decisions" SET "RelationshipContext" = 'gibberish'""";
+            tamper.ExecuteNonQuery();
+        }
+
+        // Act
+        var all = await history.ListAsync();
+
+        // Assert
+        all[0].Analysis.RelationshipContext.Should().Be(RelationshipContext.DeepEntanglement);
+        conn.Dispose();
+    }
+
     private static (IDecisionHistory History, SqliteConnection Conn) Build()
     {
         var conn = new SqliteConnection("Filename=:memory:");

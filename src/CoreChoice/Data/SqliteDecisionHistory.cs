@@ -56,9 +56,11 @@ internal sealed class SqliteDecisionHistory(IDbContextFactory<LocalDbContext> fa
             PersonalityNote = analysis.PersonalityNote,
             IsPersonalized = analysis.IsPersonalized,
             LimitsNote = analysis.LimitsNote,
-            // TEMPORARY BRIDGE: the local row still stores a bool; RelationshipContext.
-            // DeepEntanglement-or-graver stands in for the old `true`. Task 5 migrates this column
-            // to carry the real six-value classification.
+            // Both columns, deliberately: RelationshipContext is the authority from here on, and
+            // the superseded bool is kept in step so a downgrade to an earlier build still reads
+            // this row. HarmDirection is not stored at all — a classification that carries a
+            // direction takes the support path, and the support path writes no history row.
+            RelationshipContext = analysis.RelationshipContext.ToWire(),
             Interpersonal = analysis.RelationshipContext >= RelationshipContext.DeepEntanglement,
             AskedAt = DateTimeOffset.UtcNow,
         };
@@ -97,11 +99,26 @@ internal sealed class SqliteDecisionHistory(IDbContextFactory<LocalDbContext> fa
                 row.PersonalityNote,
                 row.IsPersonalized,
                 row.LimitsNote,
-                // TEMPORARY BRIDGE: see the write side above — Task 5 migrates this column.
-                row.Interpersonal ? RelationshipContext.DeepEntanglement : RelationshipContext.None,
+                ReadContext(row),
+                // Always Unclear: see the write side — a row carrying a direction would be a row
+                // that should never have been recorded.
                 HarmDirection.Unclear),
             row.AskedAt);
     }
+
+    /// <summary>
+    /// Reads a row's classification from whichever column carries it.
+    ///
+    /// An empty RelationshipContext means the row predates that column. For such a row the old
+    /// bool is a COMPLETE classification rather than an unknown — it meant exactly "interpersonal
+    /// / not" — so true reads as DeepEntanglement, the cautious reading of what it used to mean,
+    /// and false reads as None. A non-empty value this build cannot read is a different matter and
+    /// goes through Parse, which resolves it to DeepEntanglement rather than to None.
+    /// </summary>
+    private static RelationshipContext ReadContext(DecisionRow row) =>
+        string.IsNullOrEmpty(row.RelationshipContext)
+            ? (row.Interpersonal ? RelationshipContext.DeepEntanglement : RelationshipContext.None)
+            : RelationshipContexts.Parse(row.RelationshipContext);
 
     // --- Fallback for a row saved before options became a JSON list. Only ever exercised when
     // DilemmaOptionsJson/OptionsJson are still their unwritten "[]" default, which happens only for

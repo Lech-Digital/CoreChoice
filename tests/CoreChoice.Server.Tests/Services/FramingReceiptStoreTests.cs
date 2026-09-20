@@ -1,3 +1,4 @@
+using CoreChoice.Domain;
 using CoreChoice.Server.Data;
 using CoreChoice.Server.Services;
 using FluentAssertions;
@@ -21,7 +22,7 @@ public class FramingReceiptStoreTests
         // Arrange
         var (store, _) = await BuildAsync();
         var device = Guid.NewGuid();
-        var id = await store.IssueAsync(device, interpersonal: false);
+        var id = await store.IssueAsync(device, RelationshipContext.None);
 
         // Act
         var first = await store.TryRedeemAsync(id, device);
@@ -37,7 +38,7 @@ public class FramingReceiptStoreTests
     {
         // Arrange
         var (store, _) = await BuildAsync();
-        var id = await store.IssueAsync(Guid.NewGuid(), interpersonal: false);
+        var id = await store.IssueAsync(Guid.NewGuid(), RelationshipContext.None);
 
         // Act
         var redemption = await store.TryRedeemAsync(id, Guid.NewGuid());
@@ -60,40 +61,40 @@ public class FramingReceiptStoreTests
     }
 
     [Fact]
-    public async Task TryRedeemAsync_WhenIssuedInterpersonal_ShouldReturnInterpersonalTrue()
+    public async Task TryRedeemAsync_WhenIssuedWithDeepEntanglement_ShouldReturnDeepEntanglement()
     {
         // Arrange — the framing advisor's classification travels with the receipt so the analysis
         // endpoint can re-derive the confidence clamp instead of trusting the model's report alone.
         var (store, _) = await BuildAsync();
         var device = Guid.NewGuid();
-        var id = await store.IssueAsync(device, interpersonal: true);
+        var id = await store.IssueAsync(device, RelationshipContext.DeepEntanglement);
 
         // Act
         var redemption = await store.TryRedeemAsync(id, device);
 
         // Assert
         redemption.Redeemed.Should().BeTrue();
-        redemption.Interpersonal.Should().BeTrue();
+        redemption.RelationshipContext.Should().Be(RelationshipContext.DeepEntanglement);
     }
 
     [Fact]
-    public async Task TryRedeemAsync_WhenIssuedNotInterpersonal_ShouldReturnInterpersonalFalse()
+    public async Task TryRedeemAsync_WhenIssuedWithNone_ShouldReturnNone()
     {
         // Arrange
         var (store, _) = await BuildAsync();
         var device = Guid.NewGuid();
-        var id = await store.IssueAsync(device, interpersonal: false);
+        var id = await store.IssueAsync(device, RelationshipContext.None);
 
         // Act
         var redemption = await store.TryRedeemAsync(id, device);
 
         // Assert
         redemption.Redeemed.Should().BeTrue();
-        redemption.Interpersonal.Should().BeFalse();
+        redemption.RelationshipContext.Should().Be(RelationshipContext.None);
     }
 
     [Fact]
-    public async Task TryRedeemAsync_WithAnAlreadyCancelledToken_ShouldStillReturnTheFlagAndNotLeaveTheReceiptUnreported()
+    public async Task TryRedeemAsync_WithAnAlreadyCancelledToken_ShouldStillReturnTheClassificationAndNotLeaveTheReceiptUnreported()
     {
         // Arrange — the money bug: the follow-up read of Interpersonal used to run on the
         // request's own token, which sits between the redemption committing and
@@ -111,7 +112,7 @@ public class FramingReceiptStoreTests
         var (store, factory) = await BuildAsync(
             new CancelAfterNonQueryInterceptor("UPDATE \"FramingReceipts\"", cts));
         var device = Guid.NewGuid();
-        var id = await store.IssueAsync(device, interpersonal: true);
+        var id = await store.IssueAsync(device, RelationshipContext.DeepEntanglement);
 
         // Act
         var redemption = await store.TryRedeemAsync(id, device, cts.Token);
@@ -119,9 +120,9 @@ public class FramingReceiptStoreTests
         // Assert
         redemption.Redeemed.Should().BeTrue(
             "the atomic UPDATE already committed before the cancelled follow-up read runs");
-        redemption.Interpersonal.Should().BeTrue(
-            "the follow-up read must still complete and report the flag despite the caller's " +
-            "own cancelled token");
+        redemption.RelationshipContext.Should().Be(RelationshipContext.DeepEntanglement,
+            "the follow-up read must still complete and report the classification despite the " +
+            "caller's own cancelled token");
         await using var db = await factory.CreateDbContextAsync();
         var row = await db.FramingReceipts.SingleAsync(r => r.Id == id);
         row.Redeemed.Should().BeTrue(
@@ -141,7 +142,7 @@ public class FramingReceiptStoreTests
         var hasher = new ClientIpHasher("test-salt");
 
         // Act
-        var id = await store.IssueAsync(device, interpersonal: false);
+        var id = await store.IssueAsync(device, RelationshipContext.None);
 
         // Assert
         await using var db = await factory.CreateDbContextAsync();
@@ -156,7 +157,7 @@ public class FramingReceiptStoreTests
         // the receipt must come back to life so the retry is still free.
         var (store, _) = await BuildAsync();
         var device = Guid.NewGuid();
-        var id = await store.IssueAsync(device, interpersonal: false);
+        var id = await store.IssueAsync(device, RelationshipContext.None);
         await store.TryRedeemAsync(id, device);
 
         // Act
@@ -175,7 +176,7 @@ public class FramingReceiptStoreTests
         // spent receipt.
         var (store, _) = await BuildAsync();
         var owner = Guid.NewGuid();
-        var id = await store.IssueAsync(owner, interpersonal: false);
+        var id = await store.IssueAsync(owner, RelationshipContext.None);
         await store.TryRedeemAsync(id, owner);
 
         // Act
@@ -184,5 +185,96 @@ public class FramingReceiptStoreTests
 
         // Assert
         redeemedByOwner.Redeemed.Should().BeFalse("the receipt must still be considered redeemed by its owner");
+    }
+    // ---- Reading a receipt written by the previously-deployed build ---------------------------
+
+    /// <summary>
+    /// Leaves a receipt in exactly the state the previously-deployed build wrote: the Interpersonal
+    /// bool set, and the RelationshipContext column still at the empty-string default the additive
+    /// migration gives every pre-existing row. The EF model has no way left to express "context
+    /// never written", so it is blanked after the fact.
+    /// </summary>
+    private static async Task MakeLegacyAsync(IDbContextFactory<ServerDbContext> factory, Guid id)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        await db.FramingReceipts.Where(r => r.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.RelationshipContext, string.Empty));
+    }
+
+    [Fact]
+    public async Task TryRedeemAsync_OnALegacyRowWithInterpersonalTrue_ShouldReadAsDeepEntanglement()
+    {
+        // Arrange — a receipt issued before this deploy carries only the old bool. The cautious
+        // reading of what that bool used to mean is deep_entanglement, so the ceiling it earned
+        // survives the migration rather than silently evaporating.
+        var (store, factory) = await BuildAsync();
+        var device = Guid.NewGuid();
+        var id = await store.IssueAsync(device, RelationshipContext.DeepEntanglement);
+        await MakeLegacyAsync(factory, id);
+
+        // Act
+        var redemption = await store.TryRedeemAsync(id, device);
+
+        // Assert
+        redemption.Redeemed.Should().BeTrue("a receipt issued before this deploy must keep working");
+        redemption.RelationshipContext.Should().Be(RelationshipContext.DeepEntanglement);
+    }
+
+    [Fact]
+    public async Task TryRedeemAsync_OnALegacyRowWithInterpersonalFalse_ShouldReadAsNone()
+    {
+        // Arrange — the old bool is a complete classification for a legacy row, not an unknown:
+        // false meant "not interpersonal", and reading it as anything graver would clamp every
+        // pre-deploy receipt for no reason.
+        var (store, factory) = await BuildAsync();
+        var device = Guid.NewGuid();
+        var id = await store.IssueAsync(device, RelationshipContext.None);
+        await MakeLegacyAsync(factory, id);
+
+        // Act
+        var redemption = await store.TryRedeemAsync(id, device);
+
+        // Assert
+        redemption.Redeemed.Should().BeTrue();
+        redemption.RelationshipContext.Should().Be(RelationshipContext.None);
+    }
+
+    [Fact]
+    public async Task TryRedeemAsync_OnAnUnrecognisedStoredContext_ShouldReadAsDeepEntanglement()
+    {
+        // Arrange — a value this build does not know (a future rename, a corrupted row) must not
+        // switch the guardrail off. Distinct from the empty legacy default above, which IS known.
+        var (store, factory) = await BuildAsync();
+        var device = Guid.NewGuid();
+        var id = await store.IssueAsync(device, RelationshipContext.None);
+        await using (var write = await factory.CreateDbContextAsync())
+        {
+            await write.FramingReceipts.Where(r => r.Id == id)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.RelationshipContext, "gibberish"));
+        }
+
+        // Act
+        var redemption = await store.TryRedeemAsync(id, device);
+
+        // Assert
+        redemption.RelationshipContext.Should().Be(RelationshipContext.DeepEntanglement);
+    }
+
+    [Fact]
+    public async Task IssueAsync_WithDeepEntanglement_ShouldKeepTheLegacyBoolInStep()
+    {
+        // Arrange — the old column is added to, never replaced, so a rollback to the previously
+        // deployed build still reads a receipt this build wrote.
+        var (store, factory) = await BuildAsync();
+        var device = Guid.NewGuid();
+
+        // Act
+        var id = await store.IssueAsync(device, RelationshipContext.DeepEntanglement);
+
+        // Assert
+        await using var db = await factory.CreateDbContextAsync();
+        var row = await db.FramingReceipts.SingleAsync(r => r.Id == id);
+        row.Interpersonal.Should().BeTrue();
+        row.RelationshipContext.Should().Be("deep_entanglement");
     }
 }

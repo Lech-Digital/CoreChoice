@@ -70,7 +70,19 @@ internal sealed class DecisionRow
 
     public string LimitsNote { get; set; } = string.Empty;
 
+    /// <summary>
+    /// SUPERSEDED by <see cref="RelationshipContext"/>, and kept rather than dropped so history
+    /// recorded by an earlier build does not silently lose its classification. Still written, in
+    /// step with the column below.
+    /// </summary>
     public bool Interpersonal { get; set; }
+
+    /// <summary>
+    /// The wire form of <see cref="Domain.RelationshipContext"/> ("none", "deep_entanglement", …).
+    /// Empty means the row predates this column, and only then is <see cref="Interpersonal"/> read
+    /// instead — see <c>SqliteDecisionHistory.Map</c>.
+    /// </summary>
+    public string RelationshipContext { get; set; } = string.Empty;
 
     public DateTimeOffset AskedAt { get; set; }
 

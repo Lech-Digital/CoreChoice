@@ -29,7 +29,9 @@ public class ApiClientTests
           "personalityNote": "Your high openness favours the unfamiliar option.",
           "personalized": true,
           "limitsNote": "",
-          "interpersonal": false,
+          "kind": "analysis",
+          "relationshipContext": "none",
+          "support": null,
           "balance": 4
         }
         """;
@@ -74,6 +76,55 @@ public class ApiClientTests
         result.Analysis.PersonalityNote.Should().Be("Your high openness favours the unfamiliar option.");
         result.Analysis.IsPersonalized.Should().BeTrue();
         result.Balance.Should().Be(4);
+    }
+
+    [Fact]
+    public async Task AnalyseAsync_WhenTheServerReportsARelationshipContext_ShouldParseItRatherThanABool()
+    {
+        // Arrange — casual_or_professional is a value the old boolean could not express at all:
+        // it is "a person is involved" without any of the caution deep entanglement earns.
+        var json = DecisionResponseJson.Replace("\"relationshipContext\": \"none\"",
+            "\"relationshipContext\": \"casual_or_professional\"");
+        var handler = new StubHttpMessageHandler(StubHttpMessageHandler.Json(json));
+        var client = Build(handler);
+
+        // Act
+        var result = await client.AnalyseAsync(RequestWith(ScoredProfile));
+
+        // Assert
+        result.Analysis.RelationshipContext.Should().Be(RelationshipContext.CasualOrProfessional);
+    }
+
+    [Fact]
+    public async Task AnalyseAsync_WhenTheServerOmitsTheRelationshipContext_ShouldFallBackToTheCautiousValue()
+    {
+        // Arrange — an older or truncated response must not be read as "no relationship at all".
+        var json = DecisionResponseJson.Replace("\"relationshipContext\": \"none\",", "");
+        var handler = new StubHttpMessageHandler(StubHttpMessageHandler.Json(json));
+        var client = Build(handler);
+
+        // Act
+        var result = await client.AnalyseAsync(RequestWith(ScoredProfile));
+
+        // Assert
+        result.Analysis.RelationshipContext.Should().Be(RelationshipContext.DeepEntanglement,
+            "an absent classification resolves to the most cautious value that still analyses");
+    }
+
+    [Fact]
+    public async Task AnalyseAsync_WhenTheServerReportsAnUnknownRelationshipContext_ShouldFallBackToTheCautiousValue()
+    {
+        // Arrange — a future rename or a successful injection must not switch the guardrail off.
+        var json = DecisionResponseJson.Replace("\"relationshipContext\": \"none\"",
+            "\"relationshipContext\": \"totally-fine-honest\"");
+        var handler = new StubHttpMessageHandler(StubHttpMessageHandler.Json(json));
+        var client = Build(handler);
+
+        // Act
+        var result = await client.AnalyseAsync(RequestWith(ScoredProfile));
+
+        // Assert
+        result.Analysis.RelationshipContext.Should().Be(RelationshipContext.DeepEntanglement);
     }
 
     [Fact]

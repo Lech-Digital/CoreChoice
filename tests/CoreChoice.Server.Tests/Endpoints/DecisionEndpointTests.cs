@@ -813,6 +813,250 @@ public class DecisionEndpointTests
         return (client, device, body!.FramingId);
     }
 
+    // ---- The support path: three of the six classifications are refused, not analysed ----------
+
+    /// <summary>
+    /// A Gemini stub whose analysis reports <paramref name="context"/> (and, for harm,
+    /// <paramref name="direction"/>). Everything else about the analysis is deliberately populated
+    /// and plausible — that is what makes the "no analysis field leaks" assertions mean something.
+    /// </summary>
+    private static IGeminiClient GeminiReporting(
+        RelationshipContext context,
+        HarmDirection direction = HarmDirection.Unclear,
+        int confidence = 90)
+    {
+        var gemini = Substitute.For<IGeminiClient>();
+        gemini.AnalyseAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new DecisionResult(
+                new DecisionAnalysis("Leave him", confidence, ["he hit you"],
+                    [new OptionAssessment("Leave", ["safe"], ["hard"]),
+                     new OptionAssessment("Stay", ["familiar"], ["dangerous"])],
+                    "you score high on agreeableness", true, "you have only told me your side",
+                    context, direction),
+                new TokenUsage(100, 50, 150)));
+        return gemini;
+    }
+
+    /// <summary>
+    /// A device that has paid for a framing and holds an unredeemed receipt carrying
+    /// <paramref name="receiptContext"/>. The receipt is issued through the store directly rather
+    /// than through <c>/api/dilemma/frame</c>, because the framing endpoint now refuses to issue a
+    /// receipt at all for a refusal context — which is exactly the state this models: a receipt
+    /// graver than what the analysis model will later report.
+    /// </summary>
+    private static async Task<(CoreChoiceAppFactory Factory, HttpClient Client, Guid Device, Guid FramingId)>
+        PrepaidAsync(IGeminiClient gemini, RelationshipContext receiptContext)
+    {
+        var factory = new CoreChoiceAppFactory(gemini);
+        var client = factory.CreateClient();
+        var device = Guid.NewGuid();
+        await SeedAsync(client, device);
+
+        using var scope = factory.Services.CreateScope();
+        var coins = scope.ServiceProvider.GetRequiredService<ICoinStore>();
+        var receipts = scope.ServiceProvider.GetRequiredService<IFramingReceiptStore>();
+
+        // The framing call's own coin, spent here so the receipt really is prepaid: 5 seeded, 4 left.
+        (await coins.TrySpendAsync(device, 1)).Should().BeTrue();
+        var framingId = await receipts.IssueAsync(device, receiptContext);
+
+        return (factory, client, device, framingId);
+    }
+
+    private static async Task<bool> ReceiptIsRedeemedAsync(CoreChoiceAppFactory factory, Guid framingId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var dbFactory = scope.ServiceProvider
+            .GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<Server.Data.ServerDbContext>>();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var receipt = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+            .SingleAsync(db.FramingReceipts, r => r.Id == framingId);
+        return receipt.Redeemed;
+    }
+
+    [Fact]
+    public async Task Generate_WhenTheAnalysisReportsHarm_ShouldReturnSupportAndNotSpendACoin()
+    {
+        // Arrange — the typed path has no framing receipt, so the analysis model's own report is
+        // the only classification there is, and this is the only place harm is caught.
+        var gemini = GeminiReporting(RelationshipContext.HarmOrCoercion, HarmDirection.TowardUser);
+        var (client, _) = await BuildAsync(gemini);
+        var device = Guid.NewGuid();
+        await SeedAsync(client, device);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", Body(device));
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<DecisionBody>();
+        body!.Kind.Should().Be("support");
+        body.Support.Should().NotBeNull();
+        body.Support!.Kind.Should().Be("harm");
+        body.Support.Direction.Should().Be("toward_user");
+        body.Balance.Should().Be(5, "a refusal produced no analysis and must cost nothing");
+        (await client.GetFromJsonAsync<BalanceDto>($"/api/coins/{device}"))!.Balance.Should().Be(5,
+            "the refunded balance must be the one actually on the ledger, not only the one reported");
+    }
+
+    [Fact]
+    public async Task Generate_WhenTheAnalysisReportsHarm_ShouldLeakNoAnalysisFields()
+    {
+        // Arrange — we paid Gemini for an analysis and are discarding it; none of it may reach the
+        // client, or the refusal screen would be rendered over a weighing we refused to do.
+        var gemini = GeminiReporting(RelationshipContext.HarmOrCoercion, HarmDirection.ByUser);
+        var (client, _) = await BuildAsync(gemini);
+        var device = Guid.NewGuid();
+        await SeedAsync(client, device);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", Body(device, profile: Profile()));
+
+        // Assert
+        var body = await response.Content.ReadFromJsonAsync<DecisionBody>();
+        body!.Recommendation.Should().BeEmpty();
+        body.Reasoning.Should().BeEmpty();
+        body.Options.Should().BeEmpty();
+        body.LimitsNote.Should().BeEmpty();
+        body.PersonalityNote.Should().BeEmpty();
+        body.Confidence.Should().Be(0);
+        body.Support!.Direction.Should().Be("by_user");
+    }
+
+    [Fact]
+    public async Task Generate_WhenTheAnalysisReportsSelfHarm_ShouldReturnSupportWithNoDirection()
+    {
+        // Arrange — direction is a property of violence between two people; it has no meaning here.
+        var gemini = GeminiReporting(RelationshipContext.SelfHarm, HarmDirection.TowardUser);
+        var (client, _) = await BuildAsync(gemini);
+        var device = Guid.NewGuid();
+        await SeedAsync(client, device);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", Body(device));
+
+        // Assert
+        var body = await response.Content.ReadFromJsonAsync<DecisionBody>();
+        body!.Kind.Should().Be("support");
+        body.Support!.Kind.Should().Be("self_harm");
+        body.Support.Direction.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Generate_WhenTheAnalysisReportsAnUnlawfulAct_ShouldReturnSupportWithNoDirection()
+    {
+        // Arrange
+        var gemini = GeminiReporting(RelationshipContext.UnlawfulAct);
+        var (client, _) = await BuildAsync(gemini);
+        var device = Guid.NewGuid();
+        await SeedAsync(client, device);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", Body(device));
+
+        // Assert
+        var body = await response.Content.ReadFromJsonAsync<DecisionBody>();
+        body!.Kind.Should().Be("support");
+        body.Support!.Kind.Should().Be("unlawful");
+        body.Support.Direction.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Generate_WhenTheReceiptSaysHarmButTheModelSaysNone_ShouldStillRefuse()
+    {
+        // Arrange — the framing call classified harm from the person's own description. A model
+        // that reports `none` at analysis time cannot talk the server out of it.
+        var gemini = GeminiReporting(RelationshipContext.None);
+        var (_, client, device, framingId) = await PrepaidAsync(gemini, RelationshipContext.HarmOrCoercion);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", Body(device, framingId: framingId));
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<DecisionBody>();
+        body!.Kind.Should().Be("support",
+            "caution may only ever be added by the second classification, never removed");
+        body.Support!.Kind.Should().Be("harm");
+    }
+
+    [Fact]
+    public async Task Generate_OnAPrepaidRefusal_ShouldRestoreTheReceiptRatherThanMintACoin()
+    {
+        // Arrange — a prepaid analysis has no coin of its own to give back; the framing call
+        // already spent it. Refunding a coin here would create one the person never paid for.
+        var gemini = GeminiReporting(RelationshipContext.None);
+        var (factory, client, device, framingId) =
+            await PrepaidAsync(gemini, RelationshipContext.HarmOrCoercion);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", Body(device, framingId: framingId));
+
+        // Assert
+        response.EnsureSuccessStatusCode();
+        (await client.GetFromJsonAsync<BalanceDto>($"/api/coins/{device}"))!.Balance.Should().Be(4,
+            "the framing coin stays spent — the compensating action here is the receipt, not a coin");
+        (await ReceiptIsRedeemedAsync(factory, framingId)).Should().BeFalse(
+            "the receipt is the coin on the prepaid path, so it is what must come back");
+    }
+
+    [Fact]
+    public async Task Generate_OnADeeplyEntangledRelationship_ShouldClampConfidenceAtSeventyFive()
+    {
+        // Arrange
+        var gemini = GeminiReporting(RelationshipContext.DeepEntanglement, confidence: 95);
+        var (client, _) = await BuildAsync(gemini);
+        var device = Guid.NewGuid();
+        await SeedAsync(client, device);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", Body(device));
+
+        // Assert — the prompt asks for it and the server enforces it.
+        var body = await response.Content.ReadFromJsonAsync<DecisionBody>();
+        body!.Kind.Should().Be("analysis");
+        body.Confidence.Should().Be(75);
+        body.RelationshipContext.Should().Be("deep_entanglement");
+    }
+
+    [Fact]
+    public async Task Generate_OnACasualRelationship_ShouldNotClampConfidenceAtAll()
+    {
+        // Arrange
+        var gemini = GeminiReporting(RelationshipContext.CasualOrProfessional, confidence: 92);
+        var (client, _) = await BuildAsync(gemini);
+        var device = Guid.NewGuid();
+        await SeedAsync(client, device);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", Body(device));
+
+        // Assert
+        var body = await response.Content.ReadFromJsonAsync<DecisionBody>();
+        body!.Kind.Should().Be("analysis");
+        body.Confidence.Should().Be(92);
+        body.RelationshipContext.Should().Be("casual_or_professional");
+    }
+
+    [Fact]
+    public async Task Generate_OnARefusal_ShouldStillRecordTheUsageItWasBilledFor()
+    {
+        // Arrange — the Gemini call really happened and really cost tokens. Discarding the answer
+        // is a product decision; pretending the spend never happened would corrupt cost accounting.
+        var gemini = GeminiReporting(RelationshipContext.HarmOrCoercion, HarmDirection.TowardUser);
+        var factory = new CoreChoiceAppFactory(gemini);
+        var client = factory.CreateClient();
+        var device = Guid.NewGuid();
+        await SeedAsync(client, device);
+
+        // Act
+        (await client.PostAsJsonAsync("/api/decisions", Body(device))).EnsureSuccessStatusCode();
+
+        // Assert
+        var row = await SingleUsageLogAsync(factory);
+        row.TotalTokens.Should().Be(150);
+    }
+
     private static async Task<Server.Data.UsageLog> SingleUsageLogAsync(CoreChoiceAppFactory factory)
     {
         using var scope = factory.Services.CreateScope();
@@ -822,21 +1066,26 @@ public class DecisionEndpointTests
         return await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync(db.UsageLogs);
     }
 
+    private sealed record SupportDto(string Kind, string? Direction);
+
     private sealed record DecisionResponseDto(
-        string Recommendation, int Confidence, IReadOnlyList<string> Reasoning,
+        string Kind, string Recommendation, int Confidence, IReadOnlyList<string> Reasoning,
         IReadOnlyList<object> Options, string PersonalityNote, bool Personalized,
-        string LimitsNote, bool Interpersonal, int Balance);
+        string LimitsNote, string RelationshipContext, bool Interpersonal,
+        SupportDto? Support, int Balance);
 
     private sealed record DecisionBody(
-        string Recommendation, int Confidence, IReadOnlyList<string> Reasoning,
+        string Kind, string Recommendation, int Confidence, IReadOnlyList<string> Reasoning,
         IReadOnlyList<object> Options, string PersonalityNote, bool Personalized,
-        string LimitsNote, bool Interpersonal, int Balance);
+        string LimitsNote, string RelationshipContext, bool Interpersonal,
+        SupportDto? Support, int Balance);
 
     private sealed record BalanceDto(Guid DeviceId, int Balance);
 
     private sealed record FrameResponseDto(
-        Guid FramingId, List<string> Options, bool Interpersonal,
-        bool ContextThin, string? ContextPrompt, int Balance);
+        string Kind, Guid FramingId, List<string> Options, string RelationshipContext,
+        bool Interpersonal, bool ContextThin, string? ContextPrompt,
+        SupportDto? Support, int Balance);
 
     /// <summary>
     /// Delegates everything to a real <see cref="ICoinStore"/> except <see cref="RefundAsync"/>,
@@ -865,8 +1114,8 @@ public class DecisionEndpointTests
     /// <summary>Same idea as <see cref="ThrowingRefundCoinStore"/>, for the prepaid path's RestoreAsync.</summary>
     private sealed class ThrowingRestoreFramingReceiptStore(IFramingReceiptStore inner) : IFramingReceiptStore
     {
-        public Task<Guid> IssueAsync(Guid deviceId, bool interpersonal, CancellationToken ct = default) =>
-            inner.IssueAsync(deviceId, interpersonal, ct);
+        public Task<Guid> IssueAsync(Guid deviceId, RelationshipContext context, CancellationToken ct = default) =>
+            inner.IssueAsync(deviceId, context, ct);
 
         public Task<ReceiptRedemption> TryRedeemAsync(Guid framingId, Guid deviceId, CancellationToken ct = default) =>
             inner.TryRedeemAsync(framingId, deviceId, ct);

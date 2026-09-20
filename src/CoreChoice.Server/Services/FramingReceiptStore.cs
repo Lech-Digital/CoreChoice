@@ -1,26 +1,35 @@
+using CoreChoice.Domain;
 using CoreChoice.Server.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace CoreChoice.Server.Services;
 
 /// <summary>
-/// The result of a redemption attempt. <see cref="Interpersonal"/> is only meaningful when
-/// <see cref="Redeemed"/> is true — it is the framing advisor's own classification, carried back
-/// so the analysis endpoint can fold it into its clamp decision without a second read of the row.
+/// The result of a redemption attempt. <see cref="RelationshipContext"/> is the framing advisor's
+/// own classification, carried back so the analysis endpoint can fold it into its decision without
+/// a second read of the row.
+///
+/// <see cref="Refused"/> carries <see cref="RelationshipContext.None"/>, and that is deliberate
+/// rather than incidental: None is the identity of <see cref="RelationshipContexts.MoreSerious"/>,
+/// so a request with no receipt at all — the typed path, where the person wrote their own options
+/// and never made a framing call — resolves to the analysis model's own classification standing
+/// alone, NOT to "nothing was classified". That is the whole reason the analysis call was taught
+/// to classify.
 /// </summary>
-internal sealed record ReceiptRedemption(bool Redeemed, bool Interpersonal)
+internal sealed record ReceiptRedemption(bool Redeemed, RelationshipContext RelationshipContext)
 {
-    public static readonly ReceiptRedemption Refused = new(false, false);
+    public static readonly ReceiptRedemption Refused = new(false, RelationshipContext.None);
 }
 
 internal interface IFramingReceiptStore
 {
     /// <summary>
-    /// Records that a framing was paid for. Returns the receipt id. <paramref name="interpersonal"/>
-    /// is the framing advisor's classification at issue time — never user text — carried so the
-    /// analysis endpoint can later re-derive the clamp instead of trusting the model's report alone.
+    /// Records that a framing was paid for. Returns the receipt id. <paramref name="context"/> is
+    /// the framing advisor's classification at issue time — never user text — carried so the
+    /// analysis endpoint can later re-derive the situation instead of trusting the analysis model's
+    /// report alone.
     /// </summary>
-    Task<Guid> IssueAsync(Guid deviceId, bool interpersonal, CancellationToken ct = default);
+    Task<Guid> IssueAsync(Guid deviceId, RelationshipContext context, CancellationToken ct = default);
 
     /// <summary>
     /// Consumes a receipt. Succeeds exactly once per receipt, and only for the device that paid for
@@ -41,7 +50,7 @@ internal interface IFramingReceiptStore
 internal sealed class SqliteFramingReceiptStore(
     IDbContextFactory<ServerDbContext> factory, IClientIpHasher hasher) : IFramingReceiptStore
 {
-    public async Task<Guid> IssueAsync(Guid deviceId, bool interpersonal, CancellationToken ct = default)
+    public async Task<Guid> IssueAsync(Guid deviceId, RelationshipContext context, CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
 
@@ -50,7 +59,12 @@ internal sealed class SqliteFramingReceiptStore(
             Id = Guid.NewGuid(),
             DeviceHash = hasher.HashDevice(deviceId),
             Redeemed = false,
-            Interpersonal = interpersonal,
+            // Both columns, deliberately. RelationshipContext is the authority from here on, but
+            // the superseded bool is kept in step so a rollback to the previously deployed build
+            // can still read a receipt this build issued — the migration is additive in both
+            // directions, not only forwards.
+            Interpersonal = context >= RelationshipContext.DeepEntanglement,
+            RelationshipContext = context.ToWire(),
             IssuedAt = DateTimeOffset.UtcNow,
         };
 
@@ -74,9 +88,9 @@ internal sealed class SqliteFramingReceiptStore(
 
         if (rows != 1) return ReceiptRedemption.Refused;
 
-        // Interpersonal is set once, at IssueAsync, and never changes afterwards, so reading it
-        // here — after the atomic UPDATE above has already decided success — carries no race: this
-        // read cannot affect whether the redemption succeeded, only what we report about a
+        // The classification is set once, at IssueAsync, and never changes afterwards, so reading
+        // it here — after the atomic UPDATE above has already decided success — carries no race:
+        // this read cannot affect whether the redemption succeeded, only what we report about a
         // redemption that already has.
         //
         // CancellationToken.None on purpose, unlike the UPDATE above: this read sits between the
@@ -85,13 +99,32 @@ internal sealed class SqliteFramingReceiptStore(
         // disconnect here would otherwise leave the receipt spent but the flag never reported,
         // with no compensating action able to run. Same rule as every other compensating read in
         // this codebase.
-        var interpersonal = await db.FramingReceipts.AsNoTracking()
+        var row = await db.FramingReceipts.AsNoTracking()
             .Where(r => r.Id == framingId)
-            .Select(r => r.Interpersonal)
+            .Select(r => new { r.RelationshipContext, r.Interpersonal })
             .SingleAsync(CancellationToken.None);
 
-        return new ReceiptRedemption(true, interpersonal);
+        return new ReceiptRedemption(true, Classify(row.RelationshipContext, row.Interpersonal));
     }
+
+    /// <summary>
+    /// Reads a receipt's classification, from whichever column actually carries it.
+    ///
+    /// An empty RelationshipContext means the row was written before that column existed — the
+    /// additive migration gives every pre-deploy row that default. For such a row the old bool is
+    /// a COMPLETE classification, not an unknown: it meant exactly "interpersonal / not", so
+    /// true reads as DeepEntanglement (the cautious reading of what it used to mean, which keeps
+    /// the ceiling that receipt earned) and false reads as None. Treating false as anything
+    /// graver would clamp every pre-deploy receipt for no reason.
+    ///
+    /// A NON-empty value this build does not recognise is a different thing entirely — a future
+    /// rename, a corrupted row, a successful injection — and <see cref="RelationshipContexts.Parse"/>
+    /// resolves it to DeepEntanglement rather than letting it switch the guardrail off.
+    /// </summary>
+    private static RelationshipContext Classify(string storedContext, bool legacyInterpersonal) =>
+        string.IsNullOrEmpty(storedContext)
+            ? (legacyInterpersonal ? RelationshipContext.DeepEntanglement : RelationshipContext.None)
+            : RelationshipContexts.Parse(storedContext);
 
     public async Task RestoreAsync(Guid framingId, Guid deviceId, CancellationToken ct = default)
     {

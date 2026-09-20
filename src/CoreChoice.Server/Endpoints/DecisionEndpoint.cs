@@ -76,16 +76,27 @@ internal static class DecisionEndpoint
             // client-supplied value must never be able to raise a confidence ceiling by itself. It
             // stays on the wire contract for the app to keep sending — removing it there is a
             // separate change — but ConfidenceCeiling.For(Dilemma) has nothing left to buy with it.
-            // TEMPORARY BRIDGE: This is replaced by the real classification in Task 5.
             //
-            // Assemble derives the PROMPT ceiling internally from the context passed here. The
-            // receipt alone is all there is to state that context with pre-call, since the model's
-            // own report does not exist yet at this point. The CLAMP ceiling (below, after the
-            // call) is a separate, later derivation from the combined signal — it must not be
-            // confused with this one.
+            // Assemble derives the PROMPT ceiling internally from the context passed here, and the
+            // receipt's classification is all there is to state that context with pre-call: the
+            // analysis model's own report does not exist yet at this point. The EFFECTIVE
+            // classification (below, after the call) is a separate, later derivation from both
+            // reports — it must not be confused with this one.
+            //
+            // Assemble refuses to build an analysis prompt for a refusal context, and rightly so —
+            // but the decision to refuse is deliberately NOT taken here. It is taken below, from
+            // the effective classification, so that it never rests on a single report having got
+            // it right. A receipt carrying a refusal context cannot arise in production anyway
+            // (the framing endpoint refuses before issuing one, and a legacy or unreadable row
+            // resolves no higher than DeepEntanglement); should one ever exist, it assembles the
+            // most cautious prompt that CAN be assembled, and the answer that prompt produces is
+            // discarded a few lines further down.
+            var promptContext = redemption.RelationshipContext.RequiresSupportPath()
+                ? RelationshipContext.DeepEntanglement
+                : redemption.RelationshipContext;
+
             var assembled = PromptAssembler.Assemble(
-                prompt.Template, profile, weight, dilemma,
-                redemption.Interpersonal ? RelationshipContext.DeepEntanglement : RelationshipContext.None);
+                prompt.Template, profile, weight, dilemma, promptContext);
 
             var result = await gemini.AnalyseAsync(
                 assembled.SystemPrompt, assembled.UserBlock, assembled.Personalized, ct);
@@ -93,38 +104,55 @@ internal static class DecisionEndpoint
             await LogUsageAsync(dbFactory, deviceHash, persona, prompt.Version, weight,
                 assembled.Personalized, result.Usage, success: true, ct);
 
+            // The graver of two INDEPENDENT reports, and the single authority from here on.
+            //
+            // The receipt's value was classified server-side, at framing time, from the same
+            // description the person actually typed. The analysis model classifies again, while it
+            // analyses. Taking the more serious of the two means caution can only ever be ADDED by
+            // the second report, never removed: a model that reports `none` on a receipt that says
+            // otherwise cannot talk the server out of the guardrail it already earned.
+            //
+            // It also closes the typed path, which is the reason the analysis call was taught to
+            // classify at all. Someone who writes their two options by hand never makes the framing
+            // call and so has no receipt — ReceiptRedemption.Refused carries None, the identity of
+            // MoreSerious, so for them this resolves to the model's own report standing alone
+            // rather than to "nothing was classified". That report is enough to trigger a clamp or
+            // a refusal on its own, even though it is not enough to lift one a receipt imposed.
+            var effective = RelationshipContexts.MoreSerious(
+                redemption.RelationshipContext, result.Analysis.RelationshipContext);
+
+            if (effective.RequiresSupportPath())
+            {
+                // Paid for at Gemini and thrown away on purpose. The alternative is a third model
+                // call on every single request to classify up front; one wasted response on the
+                // rare refusal is far cheaper. CompensateAsync is the same compensating action the
+                // failure paths use — and for the same reason it takes CancellationToken.None
+                // inside. Note what it does NOT do on the prepaid path: refund a coin. The framing
+                // call already spent that coin, so the receipt is what comes back; minting a coin
+                // here would hand the person one they never paid for.
+                await CompensateAsync(prepaid, request.FramingId, request.DeviceId, deviceHash, price,
+                    receipts, coins, logger);
+
+                // Read after the compensation, and on CancellationToken.None for the same reason
+                // the compensation is: the balance we report must be the one the refund just left
+                // on the ledger, and a caller who disconnected must not turn that read into a
+                // cancellation that loses the whole response.
+                return Results.Ok(DecisionResponse.Refusal(
+                    effective, result.Analysis.HarmDirection,
+                    await coins.GetBalanceAsync(request.DeviceId, CancellationToken.None)));
+            }
+
             var balance = await coins.GetBalanceAsync(request.DeviceId, ct);
 
-            // The prompt states the ceiling, but the ceiling is not left to the model to honour.
-            // Interpersonal is re-derived here, not trusted from the model alone: a framing receipt
-            // classifies interpersonal server-side, at issue time, from the same description the
-            // person actually typed, and that classification can only ADD caution on top of the
-            // model's own report — never remove it. A model that returns `interpersonal: false` on
-            // a receipt that says otherwise still gets clamped.
-            //
-            // The typed path — options written by hand, no framing receipt presented — has no
-            // server-side classification of its own, so the model's own self-report is the only
-            // signal available there. That signal still drives the clamp: the whole point of a
-            // ceiling the model cannot decline is that its word is enough to trigger one, even
-            // though it is not enough to lift one a receipt already imposed. Deriving the clamp
-            // ceiling from the receipt alone — as the prompt ceiling above must, for lack of
-            // anything else at that point — would leave that path unclamped no matter what the
-            // model reports, so the clamp ceiling is derived here, post-call, from the combined
-            // signal instead.
-            //
-            // TEMPORARY BRIDGE: the receipt and the wire response still carry the old bool, and the
-            // analysis now reports the real six-value classification; RelationshipContext.
-            // DeepEntanglement-or-graver stands in for the old `true`. Task 5 replaces this bridge
-            // with MoreSerious(receipt, analysis) and the support-path short-circuit.
-            var analysisInterpersonal = result.Analysis.RelationshipContext >= RelationshipContext.DeepEntanglement;
-            var interpersonal = redemption.Interpersonal || analysisInterpersonal;
-            var clampCeiling = ConfidenceCeiling.For(
-                interpersonal ? RelationshipContext.DeepEntanglement : RelationshipContext.None);
+            // The prompt states the ceiling, but the ceiling is not left to the model to honour:
+            // the prompt is the layer a persuasive payload argues with, and this clamp is the layer
+            // it cannot. Derived from `effective` rather than from either report alone.
+            var clampCeiling = ConfidenceCeiling.For(effective);
             var confidence = clampCeiling is { } cap
                 ? Math.Min(result.Analysis.Confidence, cap)
                 : result.Analysis.Confidence;
 
-            return Results.Ok(new DecisionResponse(
+            return Results.Ok(DecisionResponse.Analysis(
                 result.Analysis.Recommendation,
                 confidence,
                 result.Analysis.Reasoning,
@@ -133,7 +161,7 @@ internal static class DecisionEndpoint
                 result.Analysis.PersonalityNote,
                 result.Analysis.IsPersonalized,
                 result.Analysis.LimitsNote,
-                analysisInterpersonal,
+                effective,
                 balance));
         }
         catch (MalformedAdvisorResponseException ex)

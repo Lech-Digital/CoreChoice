@@ -99,21 +99,39 @@ internal sealed class Persona
 /// <summary>
 /// Proof that a framing call was paid for, redeemable once for one analysis.
 ///
-/// Holds an id, a hashed device and three flags — never the description, the options or the
-/// context. The framings themselves live on the person's device. That split is what lets the
+/// Holds an id, a hashed device and the classification — never the description, the options or
+/// the context. The framings themselves live on the person's device. That split is what lets the
 /// server charge for framing while keeping "nothing you type is written down" true.
 ///
-/// <see cref="Interpersonal"/> is a bool, classified by the framing advisor at issue time, never
-/// user text. It exists so the analysis endpoint can re-derive whether the confidence ceiling
-/// applies rather than trusting the model's self-report at analysis time — the derivation is the
-/// authority, and the model's own report can only ever add caution on top of it, never remove it.
+/// <see cref="RelationshipContext"/> is the framing advisor's own classification at issue time,
+/// never user text. It exists so the analysis endpoint can re-derive what kind of situation this
+/// is rather than trusting the model's self-report at analysis time — the receipt is the
+/// authority, and the analysis model's own report can only ever ADD caution on top of it, never
+/// remove it.
 /// </summary>
 internal sealed class FramingReceipt
 {
     public Guid Id { get; set; }
     public string DeviceHash { get; set; } = string.Empty;
     public bool Redeemed { get; set; }
+
+    /// <summary>
+    /// SUPERSEDED by <see cref="RelationshipContext"/>, and kept rather than dropped.
+    ///
+    /// Receipts written by the previously-deployed build carry only this bool, and one issued
+    /// before this deploy must keep working — see <c>SqliteFramingReceiptStore.TryRedeemAsync</c>
+    /// for how such a row is read. It is still WRITTEN, in step with the column below, so that a
+    /// rollback to the previous build can still read a receipt this build issued.
+    /// </summary>
     public bool Interpersonal { get; set; }
+
+    /// <summary>
+    /// The wire form of <see cref="CoreChoice.Domain.RelationshipContext"/> ("none",
+    /// "deep_entanglement", …). Empty string means "written before this column existed" — the
+    /// only case in which <see cref="Interpersonal"/> is consulted instead.
+    /// </summary>
+    public string RelationshipContext { get; set; } = string.Empty;
+
     public DateTimeOffset IssuedAt { get; set; }
 }
 

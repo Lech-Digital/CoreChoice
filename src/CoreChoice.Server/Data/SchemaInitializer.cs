@@ -81,6 +81,15 @@ internal static class SchemaInitializer
         // EXISTS", so this checks pragma_table_info first, same as the app's LocalSchemaInitializer.
         await AddColumnIfMissingAsync(db, "FramingReceipts", "Interpersonal", "INTEGER NOT NULL DEFAULT 0", ct);
 
+        // FramingReceipts.Interpersonal (INTEGER 0/1) is superseded by RelationshipContext (TEXT).
+        // Added, never replaced: rows written by the previous build still carry Interpersonal, and
+        // a receipt issued before this deploy must keep working. A legacy row with Interpersonal = 1
+        // and no RelationshipContext reads as deep_entanglement — the cautious reading of what that
+        // bool used to mean. The default is the empty string rather than "none" precisely so that
+        // "never written" stays distinguishable from "classified as none"; see
+        // SqliteFramingReceiptStore.TryRedeemAsync, which is the only place that distinction is made.
+        await AddColumnIfMissingAsync(db, "FramingReceipts", "RelationshipContext", "TEXT NOT NULL DEFAULT ''", ct);
+
         // Content the application cannot run without. Idempotent: does nothing when rows exist.
         await ContentSeed.SeedAsync(factory, ct);
     }

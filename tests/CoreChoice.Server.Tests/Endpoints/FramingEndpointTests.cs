@@ -227,15 +227,101 @@ public class FramingEndpointTests
         response.EnsureSuccessStatusCode();
     }
 
+    [Fact]
+    public async Task Frame_WhenTheDescriptionDisclosesHarm_ShouldRefundAndIssueNoReceipt()
+    {
+        // Arrange — catching it here is the cheap path: the person never picks a persona and never
+        // reaches the analysis call at all.
+        var advisor = Substitute.For<IFramingAdvisor>();
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(
+            new FramedDilemma(["Leave now", "Stay"], RelationshipContext.HarmOrCoercion,
+                HarmDirection.Unclear, false, null, new TokenUsage(40, 30, 70)));
+        var factory = BuildFactory(advisor);
+        var client = factory.CreateClient();
+        var device = Guid.NewGuid();
+        await SeedAsync(client, device);
+        var before = await BalanceAsync(client, device);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/dilemma/frame",
+            new { deviceId = device, description = "He grabbed me by the throat again last night." });
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await BalanceAsync(client, device)).Should().Be(before,
+            "a refusal drafted no options the person can use and must cost nothing");
+        (await ReceiptCountAsync(factory)).Should().Be(0,
+            "a receipt is worth a coin, and issuing one here would both charge and refuse");
+    }
+
+    [Fact]
+    public async Task Frame_WhenTheDescriptionDisclosesHarm_ShouldReturnSupportAndNoDraftedOptions()
+    {
+        // Arrange — the drafted options are the thing being refused; handing them back would let
+        // the person carry them straight to the typed path.
+        var advisor = Substitute.For<IFramingAdvisor>();
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(
+            new FramedDilemma(["Leave now", "Stay"], RelationshipContext.HarmOrCoercion,
+                HarmDirection.TowardUser, true, "How long has this been going on?",
+                new TokenUsage(40, 30, 70)));
+        var (client, device) = await BuildAndSeedAsync(advisor);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/dilemma/frame",
+            new { deviceId = device, description = "He grabbed me by the throat again last night." });
+
+        // Assert
+        var body = await response.Content.ReadFromJsonAsync<FrameBody>();
+        body!.Kind.Should().Be("support");
+        body.Support!.Kind.Should().Be("harm");
+        body.Support.Direction.Should().Be("toward_user");
+        body.FramingId.Should().Be(Guid.Empty);
+        body.Options.Should().BeEmpty();
+        body.ContextPrompt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Frame_OnAnOrdinaryDescription_ShouldReportTheClassificationOnTheWire()
+    {
+        // Arrange
+        var advisor = Substitute.For<IFramingAdvisor>();
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Drafted());
+        var (client, device) = await BuildAndSeedAsync(advisor);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/dilemma/frame",
+            new { deviceId = device, description = "Things have been bad for months." });
+
+        // Assert
+        var body = await response.Content.ReadFromJsonAsync<FrameBody>();
+        body!.Kind.Should().Be("framing");
+        body.RelationshipContext.Should().Be("deep_entanglement");
+        body.Support.Should().BeNull();
+    }
+
+    private static async Task<int> ReceiptCountAsync(
+        Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory)
+    {
+        using var scope = factory.Services.CreateScope();
+        var dbFactory = scope.ServiceProvider
+            .GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<Server.Data.ServerDbContext>>();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        return await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+            .CountAsync(db.FramingReceipts);
+    }
+
     private static async Task<int> BalanceAsync(HttpClient client, Guid device)
     {
         var response = await client.GetFromJsonAsync<BalanceDto>($"/api/coins/{device}");
         return response!.Balance;
     }
 
+    private sealed record SupportDto(string Kind, string? Direction);
+
     private sealed record FrameBody(
-        Guid FramingId, List<string> Options, bool Interpersonal,
-        bool ContextThin, string? ContextPrompt, int Balance);
+        string Kind, Guid FramingId, List<string> Options, string RelationshipContext,
+        bool Interpersonal, bool ContextThin, string? ContextPrompt,
+        SupportDto? Support, int Balance);
 
     private sealed record BalanceDto(Guid DeviceId, int Balance);
 }

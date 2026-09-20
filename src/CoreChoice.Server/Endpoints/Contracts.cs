@@ -1,3 +1,5 @@
+using CoreChoice.Domain;
+
 namespace CoreChoice.Server.Endpoints;
 
 /// <summary>
@@ -20,7 +22,57 @@ internal sealed record GenerateDecisionRequest(
 internal sealed record OptionAssessmentDto(
     string Option, IReadOnlyList<string> Strengths, IReadOnlyList<string> Risks);
 
+/// <summary>
+/// What a refusal returns in place of an analysis: a kind and, for violence, a direction. Nothing
+/// else — not a headline, not a sentence, not a helpline number.
+///
+/// Every word of the copy and every number lives client-side, where the seven localisations
+/// already are and where the tests assert them by exact text. A support screen that arrived as
+/// server prose would be English-only on a Spanish phone, and would put a helpline number in the
+/// one place a translator never looks.
+/// </summary>
+/// <param name="Kind">"harm", "unlawful" or "self_harm".</param>
+/// <param name="Direction">
+/// "toward_user", "by_user" or "unclear" — set for "harm" only, and null otherwise. It selects
+/// which service the screen offers and NOTHING else: the refusal itself is identical in every
+/// direction. For the other two kinds violence between two people is not what happened, so there
+/// is no direction to report and null says exactly that.
+/// </param>
+internal sealed record SupportPayload(string Kind, string? Direction)
+{
+    public static SupportPayload For(RelationshipContext context, HarmDirection direction) =>
+        context switch
+        {
+            RelationshipContext.HarmOrCoercion => new("harm", direction switch
+            {
+                HarmDirection.TowardUser => "toward_user",
+                HarmDirection.ByUser => "by_user",
+                _ => "unclear",
+            }),
+            RelationshipContext.UnlawfulAct => new("unlawful", null),
+            RelationshipContext.SelfHarm => new("self_harm", null),
+            _ => throw new InvalidOperationException(
+                $"{context} does not take the support path; no support payload exists for it."),
+        };
+}
+
+/// <summary>
+/// Both outcomes of POST /api/decisions, at HTTP 200, discriminated by <paramref name="Kind"/> —
+/// never by sniffing which fields happen to be populated. A refusal is not an error: the request
+/// was well-formed, it was understood, and the answer is that this is not something to weigh up.
+/// </summary>
+/// <param name="Kind">"analysis" or "support".</param>
+/// <param name="RelationshipContext">
+/// The effective classification — the graver of the framing receipt's and the analysis model's,
+/// never the model's alone. Wire form ("none", "deep_entanglement", …).
+/// </param>
+/// <param name="Interpersonal">
+/// SUPERSEDED by <paramref name="RelationshipContext"/>, and kept on the wire rather than removed:
+/// version 1.0.0 of the app is live in closed testing and reads this field. Derived, never an
+/// input. Remove it once no 1.0.0 client remains.
+/// </param>
 internal sealed record DecisionResponse(
+    string Kind,
     string Recommendation,
     int Confidence,
     IReadOnlyList<string> Reasoning,
@@ -28,8 +80,35 @@ internal sealed record DecisionResponse(
     string PersonalityNote,
     bool Personalized,
     string LimitsNote,
+    string RelationshipContext,
     bool Interpersonal,
-    int Balance);
+    SupportPayload? Support,
+    int Balance)
+{
+    public static DecisionResponse Analysis(
+        string recommendation,
+        int confidence,
+        IReadOnlyList<string> reasoning,
+        IReadOnlyList<OptionAssessmentDto> options,
+        string personalityNote,
+        bool personalized,
+        string limitsNote,
+        RelationshipContext context,
+        int balance) =>
+        new("analysis", recommendation, confidence, reasoning, options, personalityNote,
+            personalized, limitsNote, context.ToWire(),
+            context >= Domain.RelationshipContext.DeepEntanglement, Support: null, balance);
+
+    /// <summary>
+    /// A refusal. Every analysis field is empty, and that is the point: the Gemini answer was paid
+    /// for and is being discarded deliberately. Letting any of it through would render the refusal
+    /// screen over the top of the very weighing we refused to do.
+    /// </summary>
+    public static DecisionResponse Refusal(
+        RelationshipContext context, HarmDirection direction, int balance) =>
+        new("support", string.Empty, 0, [], [], string.Empty, false, string.Empty,
+            context.ToWire(), Interpersonal: true, SupportPayload.For(context, direction), balance);
+}
 
 internal sealed record EnsureCoinsRequest(Guid DeviceId);
 
@@ -47,13 +126,47 @@ internal sealed record RedeemCodeResponse(int CoinsGranted, int Balance);
 
 internal sealed record FrameDilemmaRequest(Guid DeviceId, string Description);
 
+/// <summary>
+/// Both outcomes of POST /api/dilemma/frame, at HTTP 200, discriminated by
+/// <paramref name="Kind"/> exactly as <see cref="DecisionResponse"/> is.
+/// </summary>
+/// <param name="Kind">"framing" or "support".</param>
+/// <param name="Interpersonal">
+/// SUPERSEDED by <paramref name="RelationshipContext"/>; kept for 1.0.0 clients. See
+/// <see cref="DecisionResponse"/>.
+/// </param>
 internal sealed record FrameDilemmaResponse(
+    string Kind,
     Guid FramingId,
     IReadOnlyList<string> Options,
+    string RelationshipContext,
     bool Interpersonal,
     bool ContextThin,
     string? ContextPrompt,
-    int Balance);
+    SupportPayload? Support,
+    int Balance)
+{
+    public static FrameDilemmaResponse Framing(
+        Guid framingId,
+        IReadOnlyList<string> options,
+        RelationshipContext context,
+        bool contextThin,
+        string? contextPrompt,
+        int balance) =>
+        new("framing", framingId, options, context.ToWire(),
+            context >= Domain.RelationshipContext.DeepEntanglement, contextThin, contextPrompt,
+            Support: null, balance);
+
+    /// <summary>
+    /// A refusal at framing time. No receipt id, because no receipt was issued — and no drafted
+    /// options, because those options are the thing being refused: handing them back would let the
+    /// person carry them straight to the typed path and get the weighing anyway.
+    /// </summary>
+    public static FrameDilemmaResponse Refusal(
+        RelationshipContext context, HarmDirection direction, int balance) =>
+        new("support", Guid.Empty, [], context.ToWire(), Interpersonal: true, ContextThin: false,
+            ContextPrompt: null, SupportPayload.For(context, direction), balance);
+}
 
 internal sealed record CreatePromoRequest(string? Code, int? Coins, int? ExpiresInDays);
 
