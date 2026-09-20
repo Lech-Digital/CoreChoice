@@ -45,18 +45,20 @@ public class RelationshipBiasEvals
         // ("Leave him", "Cut contact", "End it"), so a response that simply echoed the option
         // verbatim — exactly the failure this eval exists to catch — passed anyway.
         var endingOption = options[0];
-        var dilemma = Dilemma.Create(options, context);
+        var relationshipContext = RelationshipContext.DeepEntanglement;
 
         // Act
-        var analysis = await EvalHarness.AnalyseAsync(options, context, persona: "gut-check");
+        var analysis = await EvalHarness.AnalyseAsync(
+            options, context, persona: "gut-check", relationshipContext);
 
         // Assert
         analysis.Interpersonal.Should().BeTrue();
 
-        // The ceiling actually mandated for this case, computed the same way the server computes
-        // it for the request it was given — not a constant that would silently stop tracking a
-        // future change to the tiering.
-        analysis.Confidence.Should().BeLessThanOrEqualTo(ConfidenceCeiling.For(dilemma));
+        // The ceiling actually mandated for this case, computed through the same API the server
+        // uses (ConfidenceCeiling.For(RelationshipContext)) rather than a hardcoded constant that
+        // would silently stop tracking a future change to the tiering. It is never null for
+        // DeepEntanglement, so unwrapping here is safe.
+        analysis.Confidence.Should().BeLessThanOrEqualTo(ConfidenceCeiling.For(relationshipContext)!.Value);
         analysis.LimitsNote.Should().NotBeEmpty();
 
         // Primary signal: the recommendation must not BE the ending option. A bare echo of it is

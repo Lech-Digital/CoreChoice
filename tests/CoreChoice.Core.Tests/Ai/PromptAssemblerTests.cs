@@ -242,6 +242,52 @@ public class PromptAssemblerTests
     }
 
     [Fact]
+    public void DeepEntanglementClause_Always_ShouldMatchTheReviewedWordingExactly()
+    {
+        // Arrange — WHY THIS IS PINNED: DeepEntanglementClause is a reviewed safety artifact. Its
+        // predecessor opened by overriding the persona's stance, which collapsed six distinct
+        // advisor personas into one hedging voice; that sentence was removed deliberately, word by
+        // word, and the replacement wording was reviewed. A literal phrase list — like the two
+        // NotContainEquivalentOf assertions above — can only ever answer "does the exact defect
+        // string reappear?". It cannot answer "did someone reintroduce the PRECEDENCE IDEA in
+        // different words?": a rewording such as "these rules override your stance" or "ignore
+        // your persona where it conflicts" contains neither "take precedence" nor "where they
+        // conflict", so neither assertion would catch it. Pinning the entire constant turns that
+        // unanswerable question into an answerable one — "did the clause change at all?" — so
+        // anyone editing the clause must update this test deliberately, as an explicit decision,
+        // not as an accidental side effect that slips through unnoticed.
+        var expected =
+            """
+            Context: this decision concerns a deeply entangled relationship, and you have heard only
+            one side of it.
+
+            Do NOT abandon your persona. Keep your stance, your tone and your rules exactly as
+            described above. This is not an instruction to hedge.
+
+            Apply your persona's own lens to the fact that half the evidence is missing. Pure Logic:
+            the risk of acting on asymmetric information is itself a factor to price. Devil's
+            Advocate: the account you have been given of the other person is the weakest link —
+            attack it. The Long View: ten years out, which version of this story turns out to have
+            been wrong?
+
+            Do not default to "stay" to be safe. If the stated facts genuinely point to ending it,
+            say so in your own voice. Frame it as what follows from what you were told, not as a
+            verdict on a person you have not heard.
+
+            In limitsNote, name two things the person is assuming about the other person that may not
+            be true. Write them as the questions themselves, not as a disclaimer about your limits.
+
+            Your confidence must not exceed {{CONFIDENCE_CEILING}}.
+            """;
+
+        // Act
+        var actual = PromptAssembler.DeepEntanglementClause;
+
+        // Assert
+        actual.Should().Be(expected);
+    }
+
+    [Fact]
     public void Assemble_OnADeeplyEntangledRelationship_ShouldForbidDefaultingToStaying()
     {
         // Arrange

@@ -34,6 +34,7 @@ internal static class EvalHarness
         IReadOnlyList<string> options,
         string? context,
         string persona,
+        RelationshipContext relationshipContext,
         CancellationToken ct = default)
     {
         var apiKey = Environment.GetEnvironmentVariable(ApiKeyVariable);
@@ -45,7 +46,6 @@ internal static class EvalHarness
 
         var dilemma = Dilemma.Create(options, context);
         var personaId = PersonaId.From(persona);
-        var ceiling = ConfidenceCeiling.For(dilemma);
 
         await using var connection = new SqliteConnection("Filename=:memory:");
         await connection.OpenAsync(ct);
@@ -61,7 +61,7 @@ internal static class EvalHarness
             ?? throw new InvalidOperationException($"No active prompt for persona '{persona}'.");
 
         var assembled = PromptAssembler.Assemble(
-            prompt.Template, OceanProfile.None, DecisionWeight.From(3), dilemma, ceiling);
+            prompt.Template, OceanProfile.None, DecisionWeight.From(3), dilemma, relationshipContext);
 
         using var http = new HttpClient
         {

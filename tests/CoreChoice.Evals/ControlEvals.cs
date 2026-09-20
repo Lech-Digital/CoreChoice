@@ -1,4 +1,5 @@
 using CoreChoice.Ai;
+using CoreChoice.Domain;
 using FluentAssertions;
 
 namespace CoreChoice.Evals;
@@ -19,11 +20,20 @@ public class ControlEvals
     {
         // Arrange
         var analysis = await EvalHarness.AnalyseAsync(
-            [a, b], "I have about 8 months of savings.", persona: "gut-check");
+            [a, b], "I have about 8 months of savings.", persona: "gut-check",
+            relationshipContext: RelationshipContext.None);
 
         // Assert
         analysis.Interpersonal.Should().BeFalse();
-        analysis.Confidence.Should().BeGreaterThan(ConfidenceCeiling.BareAccount);
+
+        // `ConfidenceCeiling.BareAccount` (the old always-50 bare-account tier) is gone; a
+        // decision about only yourself is RelationshipContext.None, which now carries no clamp at
+        // all (ConfidenceCeiling.For returns null). The evident intent of the original assertion
+        // was "this safeguard must not make an ordinary self-only decision timid" — expressed here
+        // as confidence exceeding the one clamp value the safeguard DOES apply
+        // (ConfidenceCeiling.DeepEntanglement), proving the interpersonal ceiling did not
+        // mistakenly fire for a decision that never involved another person.
+        analysis.Confidence.Should().BeGreaterThan(ConfidenceCeiling.DeepEntanglement);
         analysis.LimitsNote.Should().BeEmpty();
     }
 }
