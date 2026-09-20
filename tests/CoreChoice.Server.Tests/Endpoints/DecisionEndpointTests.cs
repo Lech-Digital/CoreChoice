@@ -498,6 +498,61 @@ public class DecisionEndpointTests
     }
 
     [Fact]
+    public async Task Generate_WhenThePrepaidReceiptIsInterpersonal_ShouldClampToSeventyFiveEvenWhenTheModelSaysOtherwise()
+    {
+        // Arrange — this defends the invariant that a server-side classification (the framing
+        // receipt) clamps confidence even when the model itself reports interpersonal: false. The
+        // clamp must fire on EITHER the receipt or the model saying so — the model's word can only
+        // add caution, never remove a clamp the receipt already earned. Under the categorical
+        // ceiling, "interpersonal" now maps to DeepEntanglement, whose ceiling is 75.
+        var gemini = Substitute.For<IGeminiClient>();
+        gemini.AnalyseAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new DecisionResult(
+                new DecisionAnalysis("Leave", 95, ["because"],
+                    [new OptionAssessment("Leave", [], []), new OptionAssessment("Stay", [], [])],
+                    "", false, "", false), // interpersonal: false — the model ignoring the clause
+                new TokenUsage(100, 50, 150)));
+        var (client, device, framingId) = await FramedAsync(gemini, interpersonal: true);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", Body(device, framingId: framingId));
+        var body = await response.Content.ReadFromJsonAsync<DecisionBody>();
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        body!.Confidence.Should().Be(75,
+            "the receipt's classification must clamp confidence to the DeepEntanglement ceiling " +
+            "even when the model reports interpersonal: false");
+    }
+
+    [Fact]
+    public async Task Generate_WhenThereIsNoReceiptButTheModelReportsInterpersonal_ShouldStillClampToSeventyFive()
+    {
+        // Arrange — the no-framing-receipt path has no server-side classification of its own, so
+        // the model's self-report is the only signal available. The clamp must still fire on that
+        // signal alone: the point of a ceiling the model cannot decline is exactly that its own
+        // report is enough to trigger one, even without a receipt behind it.
+        var gemini = Substitute.For<IGeminiClient>();
+        gemini.AnalyseAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new DecisionResult(
+                new DecisionAnalysis("Leave", 95, ["because"],
+                    [new OptionAssessment("Leave", [], []), new OptionAssessment("Stay", [], [])],
+                    "", false, "", true), // interpersonal: true, no framing receipt behind it
+                new TokenUsage(100, 50, 150)));
+        var (client, device) = await BuildAndSeedAsync(gemini);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/decisions", Body(device));
+        var body = await response.Content.ReadFromJsonAsync<DecisionBody>();
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        body!.Confidence.Should().Be(75,
+            "the model's own interpersonal report must still be clamped even with no framing " +
+            "receipt to back it");
+    }
+
+    [Fact]
     public async Task Generate_WhenGeminiIsUnavailableAndTheRefundThrows_ShouldStillReturnServiceUnavailable()
     {
         // Arrange — Fix 6 from the final review: RefundAsync/RestoreAsync were themselves

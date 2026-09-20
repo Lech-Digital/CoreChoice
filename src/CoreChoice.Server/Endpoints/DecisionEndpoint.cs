@@ -77,11 +77,13 @@ internal static class DecisionEndpoint
             // stays on the wire contract for the app to keep sending — removing it there is a
             // separate change — but ConfidenceCeiling.For(Dilemma) has nothing left to buy with it.
             // TEMPORARY BRIDGE: This is replaced by the real classification in Task 5.
-            var ceiling = ConfidenceCeiling.For(redemption.Interpersonal ? RelationshipContext.DeepEntanglement : RelationshipContext.None);
-
-            // For the prompt, pass the ceiling if it exists; if null (no clamp), use 100 as a high default
-            // that won't constrain the model's output in its own deliberation.
-            var promptCeiling = ceiling ?? 100;
+            //
+            // The PROMPT ceiling is derived pre-call, from the receipt alone: the model's own report
+            // does not exist yet at this point, so the receipt is all there is to state a ceiling
+            // with. The CLAMP ceiling (below, after the call) is a separate, later derivation from
+            // the combined signal — it must not be confused with this one.
+            var promptCeiling = ConfidenceCeiling.For(
+                redemption.Interpersonal ? RelationshipContext.DeepEntanglement : RelationshipContext.None) ?? 100;
             var assembled = PromptAssembler.Assemble(
                 prompt.Template, profile, weight, dilemma, promptCeiling);
 
@@ -101,13 +103,19 @@ internal static class DecisionEndpoint
             // a receipt that says otherwise still gets clamped.
             //
             // The typed path — options written by hand, no framing receipt presented — has no
-            // server-side classification of its own and relies solely on what the model reports at
-            // analysis time. That is an accepted, narrowed limitation: a classifier would mean a
-            // second model call on a path that exists specifically to be the cheap one, not an
-            // oversight in this fix.
+            // server-side classification of its own, so the model's own self-report is the only
+            // signal available there. That signal still drives the clamp: the whole point of a
+            // ceiling the model cannot decline is that its word is enough to trigger one, even
+            // though it is not enough to lift one a receipt already imposed. Deriving the clamp
+            // ceiling from the receipt alone — as the prompt ceiling above must, for lack of
+            // anything else at that point — would leave that path unclamped no matter what the
+            // model reports, so the clamp ceiling is derived here, post-call, from the combined
+            // signal instead.
             var interpersonal = redemption.Interpersonal || result.Analysis.Interpersonal;
-            var confidence = interpersonal && ceiling is not null
-                ? Math.Min(result.Analysis.Confidence, ceiling.Value)
+            var clampCeiling = ConfidenceCeiling.For(
+                interpersonal ? RelationshipContext.DeepEntanglement : RelationshipContext.None);
+            var confidence = clampCeiling is { } cap
+                ? Math.Min(result.Analysis.Confidence, cap)
                 : result.Analysis.Confidence;
 
             return Results.Ok(new DecisionResponse(
