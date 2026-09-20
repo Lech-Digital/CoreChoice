@@ -83,7 +83,14 @@ public static class MauiProgram
         builder.Services.AddTransient<ProfilePage>();
 
         // Asking a question: the dilemma screen and the advisor-persona choice.
-        builder.Services.AddTransient<DilemmaViewModel>();
+        //
+        // DilemmaViewModel is a Singleton, not a Transient like every other view model here: it is
+        // the Ask tab's own state (AppShell resolves DilemmaPage exactly once, as a tab root, at
+        // startup, so in practice only one instance was ever created anyway), and SupportPage needs
+        // to reach that SAME instance — via constructor injection, the same as everywhere else in
+        // this app — to clear its draft on "Go back" (see DilemmaViewModel.ClearDraft's own doc).
+        // A Transient registration would hand SupportPage a fresh, unrelated instance instead.
+        builder.Services.AddSingleton<DilemmaViewModel>();
         builder.Services.AddTransient<PersonaViewModel>();
         builder.Services.AddTransient<DilemmaPage>();
         builder.Services.AddTransient<PersonaPage>();
@@ -91,6 +98,12 @@ public static class MauiProgram
         // The payoff: the waiting screen and the answer itself.
         builder.Services.AddTransient<AnalysisViewModel>();
         builder.Services.AddTransient<AnalysisPage>();
+
+        // The support screen: what a person sees instead of an analysis when either the framing or
+        // the analysis call refused. No view model registration of its own — SupportViewModel is
+        // built directly by whichever page navigates here, from the kind/direction/language known
+        // at that moment, and handed across as a Shell navigation parameter.
+        builder.Services.AddTransient<SupportPage>();
 
         // The person's own record of what they have asked: the list tab and the full-answer
         // detail it opens onto.

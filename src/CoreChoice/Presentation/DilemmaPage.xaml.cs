@@ -48,8 +48,22 @@ public partial class DilemmaPage : ContentPage, IQueryAttributable
 
     private async void OnContinueClicked(object? sender, EventArgs e)
     {
-        if (_viewModel.CanFrame)
-            await _viewModel.FrameAsync();
+        if (!_viewModel.CanFrame)
+            return;
+
+        await _viewModel.FrameAsync();
+
+        // The cheap short-circuit: refused before a persona is even chosen. Navigate straight to
+        // the support screen rather than falling through to Confirm — FrameAsync's own support
+        // branch returns before Stage is ever set to AskStage.Confirm, so without this the person
+        // would simply stay on the Describe screen with nothing having visibly happened.
+        if (_viewModel.Support is { } support && _viewModel.SupportKind is { } kind)
+        {
+            await Shell.Current.GoToAsync(nameof(SupportPage), new Dictionary<string, object>
+            {
+                ["Support"] = new SupportViewModel(kind, support.Direction, CurrentLanguage.Code()),
+            });
+        }
     }
 
     private void OnSkipToManualEntryTapped(object? sender, EventArgs e) =>

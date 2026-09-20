@@ -116,6 +116,17 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
         var deviceId = await deviceIdentity.GetOrCreateAsync(ct);
         var response = await SendAsync(HttpMethod.Post, "api/dilemma/frame", new { deviceId, description }, ct);
         var dto = await ReadAsync<FramingResponseDto>(response, ct);
+
+        // The cheap short-circuit: refused before the person has even picked a persona. Routed
+        // here, not just at analysis time, so this path never quietly falls through to an ordinary
+        // "framing" result with an empty options list.
+        if (dto.Kind == "support" && dto.Support is { } support)
+        {
+            return new FramingResult(
+                Guid.Empty, [], Interpersonal: true, ContextThin: false, ContextPrompt: null, dto.Balance,
+                new SupportOutcome(support.Kind, RelationshipContexts.ParseDirection(support.Direction)));
+        }
+
         return new FramingResult(dto.FramingId, dto.Options, dto.Interpersonal, dto.ContextThin, dto.ContextPrompt, dto.Balance);
     }
 
@@ -166,6 +177,17 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
 
         var response = await SendAsync(HttpMethod.Post, "api/decisions", body, ct);
         var dto = await ReadAsync<DecisionResponseDto>(response, ct);
+
+        // A refusal at analysis time. Every analysis field on the wire is empty by construction
+        // (see DecisionResponse.Refusal on the server) — routed here, before any of it is read,
+        // rather than built into a DecisionAnalysis with nothing in it.
+        if (dto.Kind == "support" && dto.Support is { } support)
+        {
+            return new AnalysedDecision(
+                Analysis: null,
+                dto.Balance,
+                new SupportOutcome(support.Kind, RelationshipContexts.ParseDirection(support.Direction)));
+        }
 
         // Parsed, not inferred. RelationshipContexts.Parse resolves an absent, unrecognised or
         // truncated value to DeepEntanglement — the most cautious value that still describes an
@@ -350,12 +372,21 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
 
     private sealed record PersonaDto(string Id, string DisplayName, string Description);
 
+    /// <summary>
+    /// <c>Kind</c> and <c>Support</c> are read back here so a refusal at framing time — the cheap
+    /// short-circuit, before the person has even picked a persona — is never silently dropped.
+    /// Before this, only <see cref="DecisionResponseDto"/> read these fields, which meant the
+    /// framing endpoint's own refusal reached this client as an ordinary "framing" result with an
+    /// empty options list rather than as the support outcome it actually was.
+    /// </summary>
     private sealed record FramingResponseDto(
         Guid FramingId,
         IReadOnlyList<string> Options,
         bool Interpersonal,
         bool ContextThin,
         string? ContextPrompt,
+        string? Kind,
+        SupportPayloadDto? Support,
         int Balance);
 
     private sealed record OptionAssessmentDto(

@@ -2,8 +2,14 @@ using CoreChoice.Domain;
 
 namespace CoreChoice.Application;
 
-/// <summary>The analysis, plus the balance left after paying for it — both from one round trip.</summary>
-public sealed record AnalysedDecision(DecisionAnalysis Analysis, int Balance);
+/// <summary>
+/// The analysis, plus the balance left after paying for it — both from one round trip.
+/// <see cref="Analysis"/> is <c>null</c> exactly when <see cref="Support"/> is not: a support-path
+/// refusal never produces an analysis (see <c>DecisionResponse.Refusal</c> on the server, which
+/// leaves every analysis field empty on purpose), so there is nothing for a caller to read there —
+/// <see cref="Support"/> is what a caller must check first.
+/// </summary>
+public sealed record AnalysedDecision(DecisionAnalysis? Analysis, int Balance, SupportOutcome? Support = null);
 
 /// <summary>
 /// The app's route to the decision endpoint. Distinct from <see cref="IDecisionAdvisor"/>, which

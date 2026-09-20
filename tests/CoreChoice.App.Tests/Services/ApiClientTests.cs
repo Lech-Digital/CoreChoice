@@ -695,4 +695,49 @@ public class ApiClientTests
         // Assert
         await act.Should().ThrowAsync<DecisionUnavailableException>();
     }
+
+    // ===== The support path — a refusal discovered only at analysis time =====
+
+    [Fact]
+    public async Task AnalyseAsync_WhenTheServerRefusesWithSupport_ShouldReturnTheOutcomeInsteadOfAnAnalysis()
+    {
+        // Arrange — every analysis field on the wire is empty by construction for a refusal (see
+        // DecisionResponse.Refusal on the server); this must be routed before any of them is read.
+        var json = """
+        {
+          "recommendation": "", "confidence": 0, "reasoning": [], "options": [],
+          "personalityNote": "", "personalized": false, "limitsNote": "",
+          "kind": "support",
+          "relationshipContext": "harm_or_coercion",
+          "support": { "kind": "harm", "direction": "toward_user" },
+          "balance": 4
+        }
+        """;
+        var handler = new StubHttpMessageHandler(StubHttpMessageHandler.Json(json));
+        var client = Build(handler);
+
+        // Act
+        var result = await client.AnalyseAsync(RequestWith(ScoredProfile));
+
+        // Assert
+        result.Analysis.Should().BeNull();
+        result.Support.Should().Be(new SupportOutcome("harm", HarmDirection.TowardUser));
+        result.Balance.Should().Be(4);
+    }
+
+    [Fact]
+    public async Task AnalyseAsync_WhenTheServerAnswersOrdinarily_ShouldLeaveSupportNull()
+    {
+        // Arrange — the ordinary analysis path (already covered above) must never be mistaken for
+        // a refusal now that Kind/Support are read.
+        var handler = new StubHttpMessageHandler(StubHttpMessageHandler.Json(DecisionResponseJson));
+        var client = Build(handler);
+
+        // Act
+        var result = await client.AnalyseAsync(RequestWith(ScoredProfile));
+
+        // Assert
+        result.Support.Should().BeNull();
+        result.Analysis.Should().NotBeNull();
+    }
 }

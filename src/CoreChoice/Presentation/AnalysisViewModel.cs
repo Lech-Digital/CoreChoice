@@ -103,6 +103,18 @@ public sealed partial class AnalysisViewModel(IDecisionClient client, IDecisionH
 
     private DecisionRequest? _lastRequest;
 
+    /// <summary>Set exactly when the server refused to analyse and returned a support payload
+    /// instead. <see cref="Analysis"/> is never set alongside this — see <see cref="AskAsync"/>'s
+    /// support branch, which returns before either the history write or the framing redemption
+    /// below it, so a refusal never produces a history row and never redeems a receipt it did not
+    /// use. The page reads this after <see cref="AskAsync"/> completes and navigates to the
+    /// support screen instead of rendering an analysis.</summary>
+    public SupportOutcome? Support { get; private set; }
+
+    /// <summary>The client-side kind <see cref="SupportPage"/> switches its copy on, resolved from
+    /// <see cref="Support"/>'s raw wire string. Null until a support outcome exists.</summary>
+    public SupportKind? SupportKind => Support is null ? null : SupportCopy.KindFromWire(Support.Kind);
+
     public bool HasReadingSummary => !string.IsNullOrEmpty(ReadingSummary);
 
     public bool HasAnalysis => Analysis is not null;
@@ -141,12 +153,32 @@ public sealed partial class AnalysisViewModel(IDecisionClient client, IDecisionH
         CanRetry = false;
         IsOutOfCoins = false;
         Analysis = null;
+        Support = null;
         AreBothSidesShown = false;
         IsWorking = true;
         try
         {
             var result = await client.AnalyseAsync(request, FramingId, FollowUpAnswered, ct);
-            Analysis = result.Analysis;
+
+            if (result.Support is not null)
+            {
+                // A refusal, not a failure: the server understood the request perfectly and the
+                // answer is that this is not something to weigh up. Nothing here may write a
+                // history row (see this class's own doc — that history is evidence on a phone
+                // another person may hold) or mark FramingId redeemed (no analysis was produced,
+                // so the receipt this framing paid for is still unused and can be picked back up
+                // without spending a second coin). The draft that led here is cleared separately,
+                // by the support screen's own "Go back" — never here, since this class has no
+                // reference to the compose screen's own state.
+                Support = result.Support;
+                Balance = result.Balance;
+                return;
+            }
+
+            // Never null here: the branch above already returned for the one case
+            // (result.Support is not null) where the API client leaves Analysis unset.
+            var analysis = result.Analysis!;
+            Analysis = analysis;
             Balance = result.Balance;
 
             // Recorded the instant the answer is known — the moment no later screen can miss it —
@@ -157,7 +189,7 @@ public sealed partial class AnalysisViewModel(IDecisionClient client, IDecisionH
             // thrown exception, nothing.
             try
             {
-                await history.RecordAsync(request.Dilemma, request.Persona, request.Weight, result.Analysis, CancellationToken.None);
+                await history.RecordAsync(request.Dilemma, request.Persona, request.Weight, analysis, CancellationToken.None);
             }
             catch (Exception)
             {

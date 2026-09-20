@@ -13,13 +13,21 @@ namespace CoreChoice.Application;
 /// same namespace, different shape (this one carries the receipt's <see cref="FramingId"/> and the
 /// post-charge <see cref="Balance"/>; that one carries token usage instead).
 /// </summary>
+/// <summary>
+/// <see cref="Support"/> is set exactly when the framing call itself refused — the cheap
+/// short-circuit, before the person has picked a persona or spent anything. When it is set,
+/// <see cref="FramingId"/> is <see cref="Guid.Empty"/> and <see cref="Options"/> is empty: no
+/// receipt was issued and no options were drafted, because handing back drafted options would let
+/// the person carry them straight to the typed path and get the very weighing that was refused.
+/// </summary>
 public sealed record FramingResult(
     Guid FramingId,
     IReadOnlyList<string> Options,
     bool Interpersonal,
     bool ContextThin,
     string? ContextPrompt,
-    int Balance);
+    int Balance,
+    SupportOutcome? Support = null);
 
 /// <summary>
 /// The app's route to <c>POST /api/dilemma/frame</c>: turns a free-text description of a

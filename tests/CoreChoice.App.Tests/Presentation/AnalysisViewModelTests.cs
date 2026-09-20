@@ -597,4 +597,104 @@ public class AnalysisViewModelTests
         // Assert
         await framingStore.DidNotReceiveWithAnyArgs().MarkRedeemedAsync(default, default);
     }
+
+    // ===== Support path =====
+
+    private static IDecisionClient SupportClient(SupportOutcome outcome, int balance = 4)
+    {
+        var client = Substitute.For<IDecisionClient>();
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new AnalysedDecision(Analysis: null, balance, outcome));
+        return client;
+    }
+
+    [Fact]
+    public async Task AskAsync_WhenTheServerReturnsSupport_ShouldWriteNoHistoryRow()
+    {
+        // Arrange — CoreChoice keeps every decision on the device permanently and says so in the
+        // store listing. For someone under coercive control that history is evidence on a phone
+        // another person may hold.
+        var history = Substitute.For<IDecisionHistory>();
+        var client = SupportClient(new SupportOutcome("harm", HarmDirection.ByUser));
+        var vm = BuildViewModel(client, history: history);
+
+        // Act
+        await vm.AskAsync(BuildRequest());
+
+        // Assert
+        await history.DidNotReceive().RecordAsync(
+            Arg.Any<Dilemma>(), Arg.Any<PersonaId>(), Arg.Any<DecisionWeight>(),
+            Arg.Any<DecisionAnalysis>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AskAsync_WhenTheServerReturnsSupport_ShouldNotMarkTheFramingRedeemed()
+    {
+        // Arrange — no analysis was produced, so the receipt this framing paid for is still
+        // unused and must remain pickup-able without spending a second coin.
+        var framingStore = Substitute.For<IFramingStore>();
+        var client = SupportClient(new SupportOutcome("unlawful", HarmDirection.Unclear));
+        var vm = BuildViewModel(client, framingStore: framingStore);
+        vm.FramingId = Guid.NewGuid();
+
+        // Act
+        await vm.AskAsync(BuildRequest());
+
+        // Assert
+        await framingStore.DidNotReceiveWithAnyArgs().MarkRedeemedAsync(default, default);
+    }
+
+    [Fact]
+    public async Task AskAsync_WhenTheServerReturnsSupport_ShouldExposeTheOutcomeAndNoAnalysis()
+    {
+        // Arrange
+        var client = SupportClient(new SupportOutcome("self_harm", HarmDirection.Unclear), balance: 7);
+        var vm = BuildViewModel(client);
+
+        // Act
+        await vm.AskAsync(BuildRequest());
+
+        // Assert
+        vm.Support.Should().Be(new SupportOutcome("self_harm", HarmDirection.Unclear));
+        vm.SupportKind.Should().Be(SupportKind.SelfHarm);
+        vm.HasAnalysis.Should().BeFalse();
+        vm.Analysis.Should().BeNull();
+        vm.Balance.Should().Be(7);
+        vm.HasError.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AskAsync_WhenTheServerReturnsSupport_ShouldLeaveIsWorkingFalse()
+    {
+        // Arrange
+        var client = SupportClient(new SupportOutcome("harm", HarmDirection.TowardUser));
+        var vm = BuildViewModel(client);
+
+        // Act
+        await vm.AskAsync(BuildRequest());
+
+        // Assert
+        vm.IsWorking.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AskAsync_WhenARetryFollowsASupportResponse_ShouldClearTheStaleOutcome()
+    {
+        // Arrange — a retry after a support response (e.g. a rebuilt, edited request) must not
+        // leave the previous refusal's Support sitting there if the new attempt actually succeeds.
+        var client = Substitute.For<IDecisionClient>();
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new AnalysedDecision(Analysis: null, Balance: 4, new SupportOutcome("harm", HarmDirection.Unclear)),
+                new AnalysedDecision(BuildAnalysis(60), Balance: 3));
+        var vm = BuildViewModel(client);
+        await vm.AskAsync(BuildRequest());
+
+        // Act
+        await vm.AskAsync(BuildRequest());
+
+        // Assert
+        vm.Support.Should().BeNull();
+        vm.HasAnalysis.Should().BeTrue();
+    }
 }

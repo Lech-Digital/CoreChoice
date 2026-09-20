@@ -15,8 +15,9 @@ namespace CoreChoice;
 /// view model by constructor injection) rather than an ambiguous Activator.CreateInstance path —
 /// the same reasoning this class used for its single root page before tabs existed.
 /// <see cref="TestPage"/>, <see cref="ProfilePage"/>, <see cref="PersonaPage"/>,
-/// <see cref="AnalysisPage"/> and <see cref="AnswerDetailPage"/> stay ordinary routes, pushed onto
-/// whichever tab's own stack sent the person there, never tabs of their own.
+/// <see cref="AnalysisPage"/>, <see cref="AnswerDetailPage"/> and <see cref="SupportPage"/> stay
+/// ordinary routes, pushed onto whichever tab's own stack sent the person there, never tabs of
+/// their own.
 /// </summary>
 public partial class AppShell : Shell
 {
@@ -35,6 +36,7 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(nameof(PersonaPage), typeof(PersonaPage));
         Routing.RegisterRoute(nameof(AnalysisPage), typeof(AnalysisPage));
         Routing.RegisterRoute(nameof(AnswerDetailPage), typeof(AnswerDetailPage));
+        Routing.RegisterRoute(nameof(SupportPage), typeof(SupportPage));
 
         var tabs = new TabBar();
         tabs.Items.Add(new ShellContent { Title = "Ask", Route = nameof(DilemmaPage), Content = dilemmaPage });

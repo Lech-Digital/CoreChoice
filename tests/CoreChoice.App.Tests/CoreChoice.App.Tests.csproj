@@ -96,5 +96,9 @@
     <!-- Task 6: the verified per-locale helpline table for the harm/coercion and self-harm
          guardrail screens, MAUI-free by design like everything else linked above. -->
     <Compile Include="..\..\src\CoreChoice\Presentation\SupportResources.cs" Link="Linked\SupportResources.cs" />
+    <!-- Task 7: the support screen's copy (all seven languages) and its view model, both
+         MAUI-free by design like SupportResources.cs above — the exact wording is asserted here. -->
+    <Compile Include="..\..\src\CoreChoice\Presentation\SupportCopy.cs" Link="Linked\SupportCopy.cs" />
+    <Compile Include="..\..\src\CoreChoice\Presentation\SupportViewModel.cs" Link="Linked\SupportViewModel.cs" />
   </ItemGroup>
 </Project>

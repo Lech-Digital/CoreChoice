@@ -60,6 +60,19 @@ public partial class AnalysisPage : ContentPage, IQueryAttributable
 
         _hasAsked = true;
         await _viewModel.AskAsync(_request);
+
+        // A refusal discovered only once the request was already built and sent — the analysis
+        // call classified it, not the framing call. Navigate straight to the support screen rather
+        // than rendering any of this page's own states: HasAnalysis and HasError are both false
+        // here (AskAsync's support branch sets neither), so falling through would leave this page
+        // showing nothing at all instead of the refusal.
+        if (_viewModel.Support is { } support && _viewModel.SupportKind is { } kind)
+        {
+            await Shell.Current.GoToAsync(nameof(SupportPage), new Dictionary<string, object>
+            {
+                ["Support"] = new SupportViewModel(kind, support.Direction, CurrentLanguage.Code()),
+            });
+        }
     }
 
     private async void OnRetryClicked(object? sender, EventArgs e) =>

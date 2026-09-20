@@ -177,6 +177,19 @@ public sealed partial class DilemmaViewModel(
     [ObservableProperty]
     private bool framingFailed;
 
+    /// <summary>
+    /// Set exactly when the framing call itself refused — the cheap short-circuit, before the
+    /// person has even picked a persona. Cleared at the start of every new <see cref="FrameAsync"/>
+    /// attempt. The page reads this right after <see cref="FrameAsync"/> completes and navigates
+    /// to the support screen instead of moving to <see cref="AskStage.Confirm"/>; nothing here
+    /// spends a coin or saves a framing, because a refusal produces neither.
+    /// </summary>
+    public SupportOutcome? Support { get; private set; }
+
+    /// <summary>The client-side kind <see cref="SupportPage"/> switches its copy on, resolved from
+    /// <see cref="Support"/>'s raw wire string. Null until a support outcome exists.</summary>
+    public SupportKind? SupportKind => Support is null ? null : SupportCopy.KindFromWire(Support.Kind);
+
     /// <summary>Whether the post-skip strip should show at all: no profile yet, and never
     /// dismissed. Recomputed by <see cref="InitializeAsync"/> on every appearance, so dismissing
     /// it once and later finishing the test (from elsewhere, e.g. the Profile tab) both take
@@ -357,10 +370,21 @@ public sealed partial class DilemmaViewModel(
     public async Task FrameAsync(CancellationToken ct = default)
     {
         FramingFailed = false;
+        Support = null;
 
         try
         {
             var result = await framingClient.FrameAsync(Description, ct);
+
+            if (result.Support is not null)
+            {
+                // The cheap short-circuit: refused before the person has even picked a persona.
+                // No coin was spent producing this (a refusal never redeems), so there is nothing
+                // to save and nothing to redeem — just a Support to surface. The draft itself is
+                // cleared separately, by the support screen's own "Go back" (see ClearDraft).
+                Support = result.Support;
+                return;
+            }
 
             FramingId = result.FramingId;
             ContextPrompt = result.ContextPrompt;
@@ -404,6 +428,26 @@ public sealed partial class DilemmaViewModel(
         ContextAnswer = string.Empty;
         Options = new ObservableCollection<string> { string.Empty, string.Empty };
         Stage = AskStage.Confirm;
+    }
+
+    /// <summary>
+    /// Resets the compose screen to a blank slate. Called only from the support screen's own
+    /// "Go back" (see <c>SupportPage.OnGoBackClicked</c>), never from here directly on the way to
+    /// that screen: CoreChoice keeps every decision on the device permanently and says so in the
+    /// store listing, so for someone under coercive control this draft is evidence on a phone
+    /// another person may hold, and it must not be left sitting on this screen once the refusal
+    /// has been shown.
+    /// </summary>
+    public void ClearDraft()
+    {
+        Description = string.Empty;
+        Options = new ObservableCollection<string> { string.Empty, string.Empty };
+        ContextPrompt = null;
+        ContextAnswer = string.Empty;
+        FramingId = null;
+        FramingFailed = false;
+        Support = null;
+        Stage = AskStage.Describe;
     }
 
     /// <summary>

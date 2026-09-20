@@ -1320,4 +1320,100 @@ public class DilemmaViewModelTests
         vm.ShowSkipStrip.Should().BeFalse();
         onboardingStore.Received(1).SkipStripDismissed = true;
     }
+
+    // ===== FrameAsync: the support path =====
+
+    private static IFramingClient SupportFramingClient(SupportOutcome outcome)
+    {
+        var client = Substitute.For<IFramingClient>();
+        client.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new FramingResult(Guid.Empty, [], true, false, null, 4, outcome));
+        return client;
+    }
+
+    [Fact]
+    public async Task FrameAsync_WhenTheServerReturnsSupport_ShouldNeverReachConfirmStage()
+    {
+        // Arrange — the cheap short-circuit: refused before a persona is even chosen. The page
+        // navigates away entirely; this screen must not silently show Confirm underneath it.
+        var vm = BuildVm(framingClient: SupportFramingClient(new SupportOutcome("harm", HarmDirection.ByUser)));
+        vm.Description = "describing what happened";
+
+        // Act
+        await vm.FrameAsync();
+
+        // Assert
+        vm.Stage.Should().Be(AskStage.Describe);
+        vm.Support.Should().Be(new SupportOutcome("harm", HarmDirection.ByUser));
+        vm.SupportKind.Should().Be(SupportKind.Harm);
+    }
+
+    [Fact]
+    public async Task FrameAsync_WhenTheServerReturnsSupport_ShouldNotSaveAFraming()
+    {
+        // Arrange — a refusal never redeems and never drafts anything worth resuming later.
+        var framingStore = Substitute.For<IFramingStore>();
+        var vm = BuildVm(
+            framingClient: SupportFramingClient(new SupportOutcome("unlawful", HarmDirection.Unclear)),
+            framingStore: framingStore);
+        vm.Description = "describing what happened";
+
+        // Act
+        await vm.FrameAsync();
+
+        // Assert
+        await framingStore.DidNotReceiveWithAnyArgs().SaveAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task FrameAsync_WhenARetryFollowsASupportResponse_ShouldClearTheStaleOutcome()
+    {
+        // Arrange — editing the description and trying again must not leave the previous
+        // refusal's Support sitting there once a real framing succeeds.
+        var client = Substitute.For<IFramingClient>();
+        client.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(
+            new FramingResult(Guid.Empty, [], true, false, null, 4, new SupportOutcome("self_harm", HarmDirection.Unclear)),
+            new FramingResult(Guid.NewGuid(), ["Leave now", "Stay"], false, false, null, 3));
+        var vm = BuildVm(framingClient: client);
+        vm.Description = "first description";
+        await vm.FrameAsync();
+
+        // Act
+        vm.Description = "second description";
+        await vm.FrameAsync();
+
+        // Assert
+        vm.Support.Should().BeNull();
+        vm.Stage.Should().Be(AskStage.Confirm);
+    }
+
+    // ===== ClearDraft =====
+
+    [Fact]
+    public void ClearDraft_ShouldResetEveryPieceOfTheDraftAndReturnToDescribe()
+    {
+        // Arrange — called only from the support screen's own "Go back": CoreChoice keeps every
+        // decision on the device permanently, so a draft that disclosed violence must never be
+        // left sitting on this screen once the refusal has been shown.
+        var vm = BuildVm();
+        vm.Description = "describing what happened";
+        vm.Options = new System.Collections.ObjectModel.ObservableCollection<string> { "Leave now", "Stay", "Something else" };
+        vm.ContextAnswer = "an answer";
+        vm.FramingId = Guid.NewGuid();
+        vm.FramingFailed = true;
+        vm.Stage = AskStage.Confirm;
+
+        // Act
+        vm.ClearDraft();
+
+        // Assert
+        vm.Description.Should().BeEmpty();
+        vm.Options.Should().Equal(string.Empty, string.Empty);
+        vm.ContextPrompt.Should().BeNull();
+        vm.ContextAnswer.Should().BeEmpty();
+        vm.FramingId.Should().BeNull();
+        vm.FramingFailed.Should().BeFalse();
+        vm.Support.Should().BeNull();
+        vm.Stage.Should().Be(AskStage.Describe);
+    }
 }

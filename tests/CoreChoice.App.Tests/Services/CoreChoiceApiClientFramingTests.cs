@@ -1,5 +1,6 @@
 using System.Net;
 using CoreChoice.Application;
+using CoreChoice.Domain;
 using CoreChoice.Services;
 using FluentAssertions;
 using Microsoft.Extensions.Options;
@@ -116,5 +117,69 @@ public class CoreChoiceApiClientFramingTests
         using var doc = System.Text.Json.JsonDocument.Parse(handler.RequestBodies.Single());
         doc.RootElement.GetProperty("deviceId").GetGuid().Should().Be(DeviceId);
         doc.RootElement.GetProperty("description").GetString().Should().Be("Things have been bad for months.");
+    }
+
+    // ===== The support path — the cheap short-circuit, before a persona is even chosen =====
+
+    [Fact]
+    public async Task FrameAsync_WhenTheServerRefusesWithSupport_ShouldReturnTheOutcomeInsteadOfOptions()
+    {
+        // Arrange — the carried-forward finding this task fixes: before this, FramingResponseDto
+        // had no Kind/Support fields at all, so a refusal here silently read as an ordinary framing
+        // with an empty options list rather than as the support outcome it actually was.
+        var json = """
+        {"framingId":"00000000-0000-0000-0000-000000000000",
+         "options":[],"interpersonal":true,"contextThin":false,"contextPrompt":null,
+         "kind":"support","support":{"kind":"harm","direction":"by_user"},"balance":4}
+        """;
+        var client = ClientReturning(HttpStatusCode.OK, json);
+
+        // Act
+        var framed = await client.FrameAsync("describing what happened");
+
+        // Assert
+        framed.Support.Should().Be(new SupportOutcome("harm", HarmDirection.ByUser));
+        framed.FramingId.Should().Be(Guid.Empty);
+        framed.Options.Should().BeEmpty();
+        framed.Balance.Should().Be(4);
+    }
+
+    [Fact]
+    public async Task FrameAsync_WhenTheServerRefusesWithSupport_ShouldParseAnUnrecognizedDirectionAsUnclear()
+    {
+        // Arrange — RelationshipContexts.ParseDirection already resolves an unreadable value to
+        // Unclear; this proves the client actually calls it rather than passing the raw string
+        // straight through.
+        var json = """
+        {"framingId":"00000000-0000-0000-0000-000000000000",
+         "options":[],"interpersonal":true,"contextThin":false,"contextPrompt":null,
+         "kind":"support","support":{"kind":"unlawful","direction":null},"balance":4}
+        """;
+        var client = ClientReturning(HttpStatusCode.OK, json);
+
+        // Act
+        var framed = await client.FrameAsync("describing what happened");
+
+        // Assert
+        framed.Support.Should().Be(new SupportOutcome("unlawful", HarmDirection.Unclear));
+    }
+
+    [Fact]
+    public async Task FrameAsync_WhenTheServerAnswersOrdinarily_ShouldLeaveSupportNull()
+    {
+        // Arrange — the ordinary framing path must never be mistaken for a refusal.
+        var json = """
+        {"framingId":"11111111-1111-1111-1111-111111111111",
+         "options":["Leave now","Stay"],"interpersonal":false,"contextThin":false,
+         "contextPrompt":null,"kind":"framing","support":null,"balance":4}
+        """;
+        var client = ClientReturning(HttpStatusCode.OK, json);
+
+        // Act
+        var framed = await client.FrameAsync("an ordinary question");
+
+        // Assert
+        framed.Support.Should().BeNull();
+        framed.Options.Should().Equal("Leave now", "Stay");
     }
 }
