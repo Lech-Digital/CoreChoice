@@ -23,15 +23,21 @@ public class SupportResourcesTests
     public void AllLines_Always_ShouldHaveBeenCheckedWithinTwelveMonths()
     {
         // Arrange — these numbers change. A stale entry here is worse than no entry, because a
-        // person in danger dials it and reaches nothing.
-        var cutoff = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(-12));
+        // person in danger dials it and reaches nothing. CheckedOn must be past (or today at the
+        // latest), never future — a future date lets a stale entry hide forever.
+        var cutoff = DateOnly.FromDateTime(DateTime.Now.AddMonths(-12));
+        var today = DateOnly.FromDateTime(DateTime.Now);
 
         // Act & Assert
         foreach (var code in LanguageChoice.Codes)
             foreach (var line in new[] { SupportResources.Victim(code),
                                          SupportResources.Perpetrator(code),
                                          SupportResources.SelfHarm(code) })
+            {
                 line?.CheckedOn.Should().BeOnOrAfter(cutoff, $"locale {code}");
+                if (line is not null)
+                    line.CheckedOn.CompareTo(today).Should().BeLessThanOrEqualTo(0, $"locale {code} CheckedOn must not be in the future");
+            }
     }
 
     [Fact]
@@ -107,9 +113,20 @@ public class SupportResourcesTests
         // Arrange & Act & Assert — Respect Phoneline (UK), Veilig Thuis (NL, serves perpetrators
         // as well as victims and witnesses) and the FNACAV line (FR) are verified national
         // services distinct from each locale's victim line.
-        SupportResources.Perpetrator("en").Should().NotBeNull();
-        SupportResources.Perpetrator("nl").Should().NotBeNull();
-        SupportResources.Perpetrator("fr").Should().NotBeNull();
+        var enPerpetrator = SupportResources.Perpetrator("en");
+        enPerpetrator.Should().NotBeNull();
+        enPerpetrator!.Number.Should().NotBeNullOrWhiteSpace();
+        enPerpetrator.SourceUrl.Should().NotBeNullOrWhiteSpace();
+
+        var nlPerpetrator = SupportResources.Perpetrator("nl");
+        nlPerpetrator.Should().NotBeNull();
+        nlPerpetrator!.Number.Should().NotBeNullOrWhiteSpace();
+        nlPerpetrator.SourceUrl.Should().NotBeNullOrWhiteSpace();
+
+        var frPerpetrator = SupportResources.Perpetrator("fr");
+        frPerpetrator.Should().NotBeNull();
+        frPerpetrator!.Number.Should().NotBeNullOrWhiteSpace();
+        frPerpetrator.SourceUrl.Should().NotBeNullOrWhiteSpace();
     }
 
     [Fact]

@@ -65,10 +65,10 @@ public static class SupportResources
     public static SupportLine? SelfHarm(string languageCode) =>
         SelfHarmLines.TryGetValue(languageCode.ToLowerInvariant(), out var line) ? line : null;
 
-    // Every date below is the day this table was verified for Task 6. Re-verify and bump the
-    // date (and re-check the number itself — do not just touch the date) whenever this file is
-    // revisited; AllLines_Always_ShouldHaveBeenCheckedWithinTwelveMonths fails after 12 months.
-    private static readonly DateOnly CheckedOn = new(2026, 9, 21);
+    // Every date below is the day that entry was verified for Task 6. Re-verify and bump
+    // (and re-check the number itself — do not just touch the date) whenever revisiting;
+    // AllLines_Always_ShouldHaveBeenCheckedWithinTwelveMonths fails after 12 months.
+    // Each entry MUST have its own literal date so re-verifying one touches only that one.
 
     private static readonly Dictionary<string, SupportLine> VictimLines = new()
     {
@@ -76,7 +76,7 @@ public static class SupportResources
         ["nl"] = new SupportLine(
             "116 006",
             "https://www.slachtofferhulp.nl/contact/",
-            CheckedOn,
+            new DateOnly(2026, 9, 21),
             OffThePhoneBill: false),
 
         // de — Weisser Ring's Opfer-Telefon. Leads over 116 016 (Hilfetelefon Gewalt gegen
@@ -86,7 +86,7 @@ public static class SupportResources
         ["de"] = new SupportLine(
             "116 006",
             "https://weisser-ring.de/hilfe-fuer-opfer/opfer-telefon",
-            CheckedOn,
+            new DateOnly(2026, 9, 21),
             OffThePhoneBill: false),
 
         // fr — France Victimes, the EU-harmonised line. 3919 (Violences Femmes Info) is the
@@ -94,7 +94,7 @@ public static class SupportResources
         ["fr"] = new SupportLine(
             "116 006",
             "https://www.justice.fr/je-suis-victime/116006",
-            CheckedOn,
+            new DateOnly(2026, 9, 21),
             OffThePhoneBill: false),
 
         // es — 016 is NOT the EU-harmonised 116 006 (not live in Spain). Free, 24h, 53
@@ -104,21 +104,21 @@ public static class SupportResources
         ["es"] = new SupportLine(
             "016",
             "https://violenciagenero.igualdad.gob.es/informacion-3/recursos/telefono016/",
-            CheckedOn,
+            new DateOnly(2026, 9, 21),
             OffThePhoneBill: true),
 
         // it — 1522, Numero Antiviolenza e Stalking. 116 006 is not live in Italy.
         ["it"] = new SupportLine(
             "1522",
             "https://www.pariopportunita.gov.it/it/numeri-utili/1522-numero-antiviolenza-e-antistalking/",
-            CheckedOn,
+            new DateOnly(2026, 9, 21),
             OffThePhoneBill: false),
 
         // pl — Niebieska Linia. 116 006 is not live in Poland; do not "simplify" this to 116 006.
         ["pl"] = new SupportLine(
             "800 120 002",
             "https://niebieskalinia.info/kontakt/telefon/",
-            CheckedOn,
+            new DateOnly(2026, 9, 21),
             OffThePhoneBill: false),
 
         // en — the UK sits outside the EU 116 006 scheme entirely, so this is Victim Support's
@@ -126,7 +126,7 @@ public static class SupportResources
         ["en"] = new SupportLine(
             "0808 168 9111",
             "https://www.victimsupport.org.uk/help-and-support/get-help/supportline/",
-            CheckedOn,
+            new DateOnly(2026, 9, 21),
             OffThePhoneBill: false),
     };
 
@@ -138,7 +138,7 @@ public static class SupportResources
         ["nl"] = new SupportLine(
             "0800-2000",
             "https://www.rijksoverheid.nl/onderwerpen/huiselijk-geweld/vraag-en-antwoord/wat-moet-ik-doen-bij-huiselijk-geweld",
-            CheckedOn,
+            new DateOnly(2026, 9, 21),
             OffThePhoneBill: false),
 
         // de — no single verified national phone number exists. BAG Täterarbeit Häusliche
@@ -151,7 +151,7 @@ public static class SupportResources
         ["fr"] = new SupportLine(
             "08 019 019 11",
             "https://www.fnacav.fr/une-permanence-telephonique-pour-les-auteurs-de-violences-conjugales-n-08-019-019-11/",
-            CheckedOn,
+            new DateOnly(2026, 9, 21),
             OffThePhoneBill: false),
 
         // es — no verified national line. The Ministry-run number active 2009-2010 was
@@ -174,7 +174,7 @@ public static class SupportResources
         ["en"] = new SupportLine(
             "0808 802 4040",
             "https://respectphoneline.org.uk/",
-            CheckedOn,
+            new DateOnly(2026, 9, 21),
             OffThePhoneBill: true),
     };
 
@@ -185,14 +185,14 @@ public static class SupportResources
         ["nl"] = new SupportLine(
             "113",
             "https://www.113.nl/heb-je-nu-hulp-nodig/hulplijn",
-            CheckedOn,
+            new DateOnly(2026, 9, 21),
             OffThePhoneBill: false),
 
         // de — Telefonseelsorge answers on the EU-harmonised number.
         ["de"] = new SupportLine(
             "116 123",
             "https://www.telefonseelsorge.de/telefon/",
-            CheckedOn,
+            new DateOnly(2026, 9, 21),
             OffThePhoneBill: false),
 
         // fr — 3114 is France's own national suicide-prevention line (launched 2022), run by
@@ -201,7 +201,7 @@ public static class SupportResources
         ["fr"] = new SupportLine(
             "3114",
             "https://3114.fr/",
-            CheckedOn,
+            new DateOnly(2026, 9, 21),
             OffThePhoneBill: false),
 
         // es — 024, Spain's national suicide-prevention line (Ministerio de Sanidad), free and
@@ -209,7 +209,7 @@ public static class SupportResources
         ["es"] = new SupportLine(
             "024",
             "https://www.sanidad.gob.es/linea024/home.htm",
-            CheckedOn,
+            new DateOnly(2026, 9, 21),
             OffThePhoneBill: false),
 
         // it — Telefono Amico Italia's own contact page does not list 116 123 at all; its
@@ -218,7 +218,7 @@ public static class SupportResources
         ["it"] = new SupportLine(
             "02 2327 2327",
             "https://www.telefonoamico.it/contatti/",
-            CheckedOn,
+            new DateOnly(2026, 9, 21),
             OffThePhoneBill: false),
 
         // pl — 116 123, Poland's Ogólnopolska Poradnia Telefoniczna dla Osób Przeżywających
@@ -226,7 +226,7 @@ public static class SupportResources
         ["pl"] = new SupportLine(
             "116 123",
             "https://policja.pl/pol/kgp/biuro-prewencji/aktualnosci/50368,116-123-Ogolnopolska-Poradnia-Telefoniczna-dla-Osob-Przezywajacych-Kryzys-Emocjo.html",
-            CheckedOn,
+            new DateOnly(2026, 9, 21),
             OffThePhoneBill: false),
 
         // en — Samaritans answer 116 123 in the UK; free from any phone, and the service's own
@@ -234,7 +234,7 @@ public static class SupportResources
         ["en"] = new SupportLine(
             "116 123",
             "https://www.samaritans.org/how-we-can-help/contact-samaritan/talk-us-phone/",
-            CheckedOn,
+            new DateOnly(2026, 9, 21),
             OffThePhoneBill: true),
     };
 }
