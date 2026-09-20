@@ -121,6 +121,102 @@ public class FramingEndpointTests
     }
 
     [Fact]
+    public async Task Frame_WhenTheDescriptionDisclosesHarmAndThePostRefundBalanceReadThrows_ShouldRefundExactlyOnce()
+    {
+        // Arrange — the reviewer's finding, mirrored from DecisionEndpoint: CompensationGuard.RunAsync
+        // runs the refund, then the balance read that follows it (inside the same try) can itself
+        // throw — e.g. a locked or failed SQLite file. Before the fix that fell into the catch-all,
+        // which called RefundAsync a SECOND time, minting a coin nobody paid for.
+        var advisor = Substitute.For<IFramingAdvisor>();
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(
+            new FramedDilemma(["Leave now", "Stay"], RelationshipContext.HarmOrCoercion,
+                HarmDirection.Unclear, false, null, new TokenUsage(40, 30, 70)));
+
+        var baseFactory = new CoreChoiceAppFactory(Substitute.For<IGeminiClient>());
+        ThrowOnceOnGetBalanceCoinStore? decorated = null;
+        var factory = baseFactory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll(typeof(IFramingAdvisor));
+            services.AddSingleton(advisor);
+            services.RemoveAll(typeof(ICoinStore));
+            services.AddSingleton<ICoinStore>(sp =>
+            {
+                decorated = new ThrowOnceOnGetBalanceCoinStore(new SqliteCoinStore(
+                    sp.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<Server.Data.ServerDbContext>>()));
+                return decorated;
+            });
+        }));
+
+        var client = factory.CreateClient();
+        var device = Guid.NewGuid();
+        await SeedAsync(client, device); // balance = 5; nothing here calls GetBalanceAsync
+
+        // Act
+        HttpResponseMessage? response = null;
+        try
+        {
+            response = await client.PostAsJsonAsync("/api/dilemma/frame",
+                new { deviceId = device, description = "He grabbed me by the throat again last night." });
+        }
+        catch (HttpRequestException)
+        {
+            // An unhandled exception may surface as a broken response rather than a status code,
+            // depending on the host.
+        }
+
+        // Assert
+        if (response is not null)
+            response.IsSuccessStatusCode.Should().BeFalse(
+                "the post-refund balance read failed, so this attempt did not complete normally");
+
+        (await client.GetFromJsonAsync<BalanceDto>($"/api/coins/{device}"))!.Balance.Should().Be(5,
+            "the coin was spent once and refunded once — a double refund would mint a coin nobody " +
+            "paid for, leaving a balance greater than what a single refund produces");
+        decorated!.RefundCallCount.Should().Be(1,
+            "the compensated flag must stop the catch-all from refunding a second time");
+        (await ReceiptCountAsync(factory)).Should().Be(0,
+            "a refusal must never leave a receipt behind, whichever branch ultimately handles it");
+    }
+
+    /// <summary>
+    /// Delegates everything to a real <see cref="ICoinStore"/> except <see cref="GetBalanceAsync"/>,
+    /// whose FIRST call throws — standing in for the post-refund balance read failing (e.g. a locked
+    /// or failed SQLite file), the exact trigger in the reviewer's finding. Every call after the
+    /// first delegates normally, so a balance check made after the request completes sees the real,
+    /// persisted balance rather than throwing forever. Also counts <see cref="RefundAsync"/>
+    /// invocations so a test can assert the refund ran exactly once. Same shape as
+    /// DecisionEndpointTests' own copy.
+    /// </summary>
+    private sealed class ThrowOnceOnGetBalanceCoinStore(ICoinStore inner) : ICoinStore
+    {
+        private int _getBalanceCalls;
+
+        public int RefundCallCount { get; private set; }
+
+        public Task<int> GetBalanceAsync(Guid deviceId, CancellationToken ct = default)
+        {
+            if (++_getBalanceCalls == 1)
+                throw new InvalidOperationException("simulated balance-read failure (e.g. locked SQLite)");
+            return inner.GetBalanceAsync(deviceId, ct);
+        }
+
+        public Task<int> EnsureDeviceAsync(Guid deviceId, int initialCoins, CancellationToken ct = default) =>
+            inner.EnsureDeviceAsync(deviceId, initialCoins, ct);
+
+        public Task<bool> TrySpendAsync(Guid deviceId, int amount, CancellationToken ct = default) =>
+            inner.TrySpendAsync(deviceId, amount, ct);
+
+        public Task RefundAsync(Guid deviceId, int amount, CancellationToken ct = default)
+        {
+            RefundCallCount++;
+            return inner.RefundAsync(deviceId, amount, ct);
+        }
+
+        public Task<int> GrantAsync(Guid deviceId, int amount, CancellationToken ct = default) =>
+            inner.GrantAsync(deviceId, amount, ct);
+    }
+
+    [Fact]
     public async Task Frame_WithNoCoins_ShouldReturn402AndNotCallTheAdvisor()
     {
         // Arrange

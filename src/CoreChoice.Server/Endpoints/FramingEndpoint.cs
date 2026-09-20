@@ -67,6 +67,11 @@ internal static class FramingEndpoint
         }
 
         // ---- 3. Everything from here refunds on failure --------------------------------------
+        // Set the instant the refusal branch below refunds, and checked by every catch block
+        // before it refunds again. Without it, a throw from the balance read that follows that
+        // refund — e.g. a locked or failed SQLite file — falls into the catch-all, which would
+        // call RefundAsync a SECOND time and mint a coin never paid for.
+        var compensated = false;
         try
         {
             var framed = await advisor.FrameAsync(description, ct);
@@ -88,10 +93,16 @@ internal static class FramingEndpoint
                 await CompensationGuard.RunAsync(
                     () => coins.RefundAsync(request.DeviceId, price, CancellationToken.None),
                     deviceHash, logger);
+                compensated = true;
 
                 // NO receipt. A receipt is worth a coin — issuing one here would both charge the
                 // person and refuse them, and would hand them a token redeemable for the very
                 // analysis this refusal exists to prevent.
+                //
+                // The balance below is read AFTER the refund and on CancellationToken.None. If
+                // THIS throws (e.g. a locked SQLite file), it falls into the catch-all further
+                // down — `compensated` is already true, so that catch does not refund a second
+                // time and mint a coin never paid for.
                 return Results.Ok(FrameDilemmaResponse.Refusal(
                     framed.RelationshipContext, framed.HarmDirection,
                     await coins.GetBalanceAsync(request.DeviceId, CancellationToken.None)));
@@ -119,8 +130,12 @@ internal static class FramingEndpoint
             // that itself throws would turn this handled 502 into a bare 500 AND keep the user's
             // coin. CancellationToken.None for the same reason DecisionEndpoint uses it: a
             // compensating action must not be cancellable by the failure that triggered it.
-            await CompensationGuard.RunAsync(
-                () => coins.RefundAsync(request.DeviceId, price, CancellationToken.None), deviceHash, logger);
+            if (!compensated)
+            {
+                await CompensationGuard.RunAsync(
+                    () => coins.RefundAsync(request.DeviceId, price, CancellationToken.None), deviceHash, logger);
+                compensated = true;
+            }
             await TryLogUsageAsync(dbFactory, deviceHash, TokenUsage.Empty, success: false, logger);
             logger.LogWarning(ex, "Malformed framing response.");
             return Results.Json(new { error = "The advisor returned an unusable response." },
@@ -128,8 +143,12 @@ internal static class FramingEndpoint
         }
         catch (Exception ex) when (ex is DecisionUnavailableException or OperationCanceledException or HttpRequestException)
         {
-            await CompensationGuard.RunAsync(
-                () => coins.RefundAsync(request.DeviceId, price, CancellationToken.None), deviceHash, logger);
+            if (!compensated)
+            {
+                await CompensationGuard.RunAsync(
+                    () => coins.RefundAsync(request.DeviceId, price, CancellationToken.None), deviceHash, logger);
+                compensated = true;
+            }
             await TryLogUsageAsync(dbFactory, deviceHash, TokenUsage.Empty, success: false, logger);
             // Matches the 502 branch above: this path was previously silent, which meant a framing
             // outage left no trace anywhere — no row (fixed above) and no log line either.
@@ -139,8 +158,14 @@ internal static class FramingEndpoint
         }
         catch
         {
-            await CompensationGuard.RunAsync(
-                () => coins.RefundAsync(request.DeviceId, price, CancellationToken.None), deviceHash, logger);
+            // Also the branch a throw from the refusal path's post-refund balance read falls
+            // into — `compensated` is what stops that from refunding a second time.
+            if (!compensated)
+            {
+                await CompensationGuard.RunAsync(
+                    () => coins.RefundAsync(request.DeviceId, price, CancellationToken.None), deviceHash, logger);
+                compensated = true;
+            }
             throw;
         }
     }

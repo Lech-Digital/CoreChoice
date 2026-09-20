@@ -1001,6 +1001,126 @@ public class DecisionEndpointTests
     }
 
     [Fact]
+    public async Task Generate_WhenTheAnalysisReportsHarmAndThePostCompensationBalanceReadThrows_ShouldRefundExactlyOnce()
+    {
+        // Arrange — the reviewer's finding: CompensateAsync runs, then the balance read that
+        // follows it (inside the same try) can itself throw — e.g. a locked or failed SQLite file.
+        // Before the fix that fell into the catch-all, which called CompensateAsync a SECOND time:
+        // on this unprepaid path a second RefundAsync mints a coin nobody paid for. RestoreAsync
+        // (the prepaid path) is idempotent and would not show this — which is exactly why it must
+        // be pinned here, on the unprepaid path specifically.
+        var gemini = GeminiReporting(RelationshipContext.HarmOrCoercion, HarmDirection.TowardUser);
+
+        var baseFactory = new CoreChoiceAppFactory(gemini);
+        ThrowOnceOnGetBalanceCoinStore? decorated = null;
+        var factory = baseFactory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll(typeof(ICoinStore));
+            services.AddSingleton<ICoinStore>(sp =>
+            {
+                decorated = new ThrowOnceOnGetBalanceCoinStore(new SqliteCoinStore(
+                    sp.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<Server.Data.ServerDbContext>>()));
+                return decorated;
+            });
+        }));
+
+        var client = factory.CreateClient();
+        var device = Guid.NewGuid();
+        await SeedAsync(client, device); // balance = 5; nothing here calls GetBalanceAsync
+
+        // Act
+        HttpResponseMessage? response = null;
+        try
+        {
+            response = await client.PostAsJsonAsync("/api/decisions", Body(device));
+        }
+        catch (HttpRequestException)
+        {
+            // An unhandled exception may surface as a broken response rather than a status code,
+            // depending on the host.
+        }
+
+        // Assert
+        if (response is not null)
+            response.IsSuccessStatusCode.Should().BeFalse(
+                "the post-compensation balance read failed, so this attempt did not complete normally");
+
+        (await client.GetFromJsonAsync<BalanceDto>($"/api/coins/{device}"))!.Balance.Should().Be(5,
+            "the coin was spent once and refunded once — a double refund would mint a coin " +
+            "nobody paid for, leaving a balance greater than what a single refund produces");
+        decorated!.RefundCallCount.Should().Be(1,
+            "the compensated flag must stop the catch-all from refunding a second time");
+    }
+
+    [Fact]
+    public async Task Generate_OnAPrepaidRefusalAndThePostCompensationBalanceReadThrows_ShouldRestoreTheReceiptExactlyOnce()
+    {
+        // Arrange — same shape as the unprepaid test above, but for the prepaid path, whose
+        // compensating action is receipts.RestoreAsync rather than coins.RefundAsync. RestoreAsync
+        // is idempotent, so a second call would not by itself corrupt the receipt's final state —
+        // that is exactly why the prepaid path is described as "immune" to the visible symptom —
+        // but the same `compensated` flag must guard both compensating actions uniformly, and this
+        // pins that RestoreAsync is invoked exactly once even so.
+        var gemini = GeminiReporting(RelationshipContext.None);
+
+        var baseFactory = new CoreChoiceAppFactory(gemini);
+        CountingRestoreFramingReceiptStore? countingReceipts = null;
+        var factory = baseFactory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll(typeof(ICoinStore));
+            services.AddSingleton<ICoinStore>(sp =>
+                new ThrowOnceOnGetBalanceCoinStore(new SqliteCoinStore(
+                    sp.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<Server.Data.ServerDbContext>>())));
+
+            services.RemoveAll(typeof(IFramingReceiptStore));
+            services.AddSingleton<IFramingReceiptStore>(sp =>
+            {
+                countingReceipts = new CountingRestoreFramingReceiptStore(new SqliteFramingReceiptStore(
+                    sp.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<Server.Data.ServerDbContext>>(),
+                    sp.GetRequiredService<IClientIpHasher>()));
+                return countingReceipts;
+            });
+        }));
+
+        var client = factory.CreateClient();
+        var device = Guid.NewGuid();
+        await SeedAsync(client, device);
+
+        using var scope = factory.Services.CreateScope();
+        var coins = scope.ServiceProvider.GetRequiredService<ICoinStore>();
+        var receipts = scope.ServiceProvider.GetRequiredService<IFramingReceiptStore>();
+
+        // The framing call's own coin, spent here so the receipt really is prepaid: 5 seeded, 4 left.
+        (await coins.TrySpendAsync(device, 1)).Should().BeTrue();
+        var framingId = await receipts.IssueAsync(device, RelationshipContext.HarmOrCoercion);
+
+        // Act
+        HttpResponseMessage? response = null;
+        try
+        {
+            response = await client.PostAsJsonAsync("/api/decisions", Body(device, framingId: framingId));
+        }
+        catch (HttpRequestException)
+        {
+            // An unhandled exception may surface as a broken response rather than a status code,
+            // depending on the host.
+        }
+
+        // Assert
+        if (response is not null)
+            response.IsSuccessStatusCode.Should().BeFalse(
+                "the post-compensation balance read failed, so this attempt did not complete normally");
+
+        (await client.GetFromJsonAsync<BalanceDto>($"/api/coins/{device}"))!.Balance.Should().Be(4,
+            "no coin is ever refunded on the prepaid path — the receipt is the coin here");
+        (await ReceiptIsRedeemedAsync(baseFactory, framingId)).Should().BeFalse(
+            "the receipt must come back regardless of how many times restoration is attempted");
+        countingReceipts!.RestoreCallCount.Should().Be(1,
+            "the compensated flag must stop the catch-all from restoring a second time, even though " +
+            "RestoreAsync being idempotent means a second call would not itself be visible here");
+    }
+
+    [Fact]
     public async Task Generate_OnADeeplyEntangledRelationship_ShouldClampConfidenceAtSeventyFive()
     {
         // Arrange
@@ -1122,5 +1242,65 @@ public class DecisionEndpointTests
 
         public Task RestoreAsync(Guid framingId, Guid deviceId, CancellationToken ct = default) =>
             throw new InvalidOperationException("simulated restore failure");
+    }
+
+    /// <summary>
+    /// Delegates everything to a real <see cref="ICoinStore"/> except <see cref="GetBalanceAsync"/>,
+    /// whose FIRST call throws — standing in for the post-compensation balance read failing (e.g. a
+    /// locked or failed SQLite file), which is the exact trigger in the reviewer's finding. Every
+    /// call after the first delegates normally, so a balance check made after the request completes
+    /// (e.g. a follow-up GET) sees the real, persisted balance rather than throwing forever. Also
+    /// counts <see cref="RefundAsync"/> invocations so a test can assert the refund ran exactly once.
+    /// </summary>
+    private sealed class ThrowOnceOnGetBalanceCoinStore(ICoinStore inner) : ICoinStore
+    {
+        private int _getBalanceCalls;
+
+        public int RefundCallCount { get; private set; }
+
+        public Task<int> GetBalanceAsync(Guid deviceId, CancellationToken ct = default)
+        {
+            if (++_getBalanceCalls == 1)
+                throw new InvalidOperationException("simulated balance-read failure (e.g. locked SQLite)");
+            return inner.GetBalanceAsync(deviceId, ct);
+        }
+
+        public Task<int> EnsureDeviceAsync(Guid deviceId, int initialCoins, CancellationToken ct = default) =>
+            inner.EnsureDeviceAsync(deviceId, initialCoins, ct);
+
+        public Task<bool> TrySpendAsync(Guid deviceId, int amount, CancellationToken ct = default) =>
+            inner.TrySpendAsync(deviceId, amount, ct);
+
+        public Task RefundAsync(Guid deviceId, int amount, CancellationToken ct = default)
+        {
+            RefundCallCount++;
+            return inner.RefundAsync(deviceId, amount, ct);
+        }
+
+        public Task<int> GrantAsync(Guid deviceId, int amount, CancellationToken ct = default) =>
+            inner.GrantAsync(deviceId, amount, ct);
+    }
+
+    /// <summary>
+    /// Delegates everything to a real <see cref="IFramingReceiptStore"/> but counts
+    /// <see cref="RestoreAsync"/> invocations, so a test can assert the compensating action ran
+    /// exactly once even though it is idempotent and a second call would otherwise leave no trace
+    /// in the receipt's final persisted state.
+    /// </summary>
+    private sealed class CountingRestoreFramingReceiptStore(IFramingReceiptStore inner) : IFramingReceiptStore
+    {
+        public int RestoreCallCount { get; private set; }
+
+        public Task<Guid> IssueAsync(Guid deviceId, RelationshipContext context, CancellationToken ct = default) =>
+            inner.IssueAsync(deviceId, context, ct);
+
+        public Task<ReceiptRedemption> TryRedeemAsync(Guid framingId, Guid deviceId, CancellationToken ct = default) =>
+            inner.TryRedeemAsync(framingId, deviceId, ct);
+
+        public Task RestoreAsync(Guid framingId, Guid deviceId, CancellationToken ct = default)
+        {
+            RestoreCallCount++;
+            return inner.RestoreAsync(framingId, deviceId, ct);
+        }
     }
 }

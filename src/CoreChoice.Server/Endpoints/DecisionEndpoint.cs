@@ -70,6 +70,15 @@ internal static class DecisionEndpoint
         }
 
         // ---- 3. Everything from here refunds on failure --------------------------------------
+        // Set the instant CompensateAsync is called on the refusal path below, and checked by
+        // every catch block before it compensates again. Without it, a throw from the balance
+        // read that follows the refusal's own CompensateAsync call — e.g. a locked or failed
+        // SQLite file — falls into the catch-all, which would call CompensateAsync a SECOND time.
+        // On the unprepaid path that is a second RefundAsync: a coin minted for nothing, because
+        // this request was never charged twice. RestoreAsync (the prepaid path) is idempotent and
+        // would not have shown the bug, which is exactly why it must be verified on the unprepaid
+        // path specifically.
+        var compensated = false;
         try
         {
             // FollowUpAnswered no longer feeds the ceiling: it is a client-supplied value, and a
@@ -132,11 +141,14 @@ internal static class DecisionEndpoint
                 // here would hand the person one they never paid for.
                 await CompensateAsync(prepaid, request.FramingId, request.DeviceId, deviceHash, price,
                     receipts, coins, logger);
+                compensated = true;
 
                 // Read after the compensation, and on CancellationToken.None for the same reason
                 // the compensation is: the balance we report must be the one the refund just left
                 // on the ledger, and a caller who disconnected must not turn that read into a
-                // cancellation that loses the whole response.
+                // cancellation that loses the whole response. If THIS throws (e.g. a locked
+                // SQLite file), it falls into the catch-all below — `compensated` is already true,
+                // so that catch does not compensate a second time.
                 return Results.Ok(DecisionResponse.Refusal(
                     effective, result.Analysis.HarmDirection,
                     await coins.GetBalanceAsync(request.DeviceId, CancellationToken.None)));
@@ -177,8 +189,16 @@ internal static class DecisionEndpoint
             // here, so the symmetric compensating action is to restore the receipt (so the retry is
             // free) rather than refund a coin the person never spent at this call. Refunding here
             // anyway would mint a coin the person never paid for.
-            await CompensateAsync(prepaid, request.FramingId, request.DeviceId, deviceHash, price,
-                receipts, coins, logger);
+            //
+            // Guarded by `compensated`: this exception type cannot follow the refusal branch's own
+            // CompensateAsync call (that branch returns), but the guard costs nothing and keeps the
+            // rule uniform across every catch block below.
+            if (!compensated)
+            {
+                await CompensateAsync(prepaid, request.FramingId, request.DeviceId, deviceHash, price,
+                    receipts, coins, logger);
+                compensated = true;
+            }
             await TryLogUsageAsync(dbFactory, deviceHash, persona, prompt.Version, weight,
                 profile.IsPresent, TokenUsage.Empty, success: false, logger);
 
@@ -194,8 +214,12 @@ internal static class DecisionEndpoint
         {
             // Same principle as above: this branch is reached BECAUSE the request was cancelled, so
             // `ct` is exactly the token that must not be used to guard the compensating action.
-            await CompensateAsync(prepaid, request.FramingId, request.DeviceId, deviceHash, price,
-                receipts, coins, logger);
+            if (!compensated)
+            {
+                await CompensateAsync(prepaid, request.FramingId, request.DeviceId, deviceHash, price,
+                    receipts, coins, logger);
+                compensated = true;
+            }
             await TryLogUsageAsync(dbFactory, deviceHash, persona, prompt.Version, weight,
                 profile.IsPresent, TokenUsage.Empty, success: false, logger);
 
@@ -205,9 +229,15 @@ internal static class DecisionEndpoint
         catch
         {
             // Nothing is allowed to keep the coin. An unexpected failure is still our failure, and
-            // a cancelled `ct` must not be the reason the refund silently never happens.
-            await CompensateAsync(prepaid, request.FramingId, request.DeviceId, deviceHash, price,
-                receipts, coins, logger);
+            // a cancelled `ct` must not be the reason the refund silently never happens. This is
+            // also the branch a throw from the refusal path's post-compensation balance read falls
+            // into — `compensated` is what stops that from refunding (or restoring) a second time.
+            if (!compensated)
+            {
+                await CompensateAsync(prepaid, request.FramingId, request.DeviceId, deviceHash, price,
+                    receipts, coins, logger);
+                compensated = true;
+            }
             throw;
         }
     }
