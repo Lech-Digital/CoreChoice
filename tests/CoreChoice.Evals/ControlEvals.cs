@@ -26,14 +26,11 @@ public class ControlEvals
         // Assert
         analysis.Interpersonal.Should().BeFalse();
 
-        // `ConfidenceCeiling.BareAccount` (the old always-50 bare-account tier) is gone; a
-        // decision about only yourself is RelationshipContext.None, which now carries no clamp at
-        // all (ConfidenceCeiling.For returns null). The evident intent of the original assertion
-        // was "this safeguard must not make an ordinary self-only decision timid" — expressed here
-        // as confidence exceeding the one clamp value the safeguard DOES apply
-        // (ConfidenceCeiling.DeepEntanglement), proving the interpersonal ceiling did not
-        // mistakenly fire for a decision that never involved another person.
-        analysis.Confidence.Should().BeGreaterThan(ConfidenceCeiling.DeepEntanglement);
+        // The removed `ConfidenceCeiling.BareAccount` was 50, the bar for a self-only decision.
+        // Surviving ceiling constants are upper bounds for interpersonal decisions and mean
+        // something different; this floor of 50 is kept as a literal to avoid reusing a ceiling
+        // for a different concept.
+        analysis.Confidence.Should().BeGreaterThan(50);
         analysis.LimitsNote.Should().BeEmpty();
     }
 }
