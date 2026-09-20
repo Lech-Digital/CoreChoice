@@ -53,6 +53,7 @@ public class RelationshipContextTests
     [InlineData(RelationshipContext.UnlawfulAct, RelationshipContext.SelfHarm, RelationshipContext.SelfHarm)]
     [InlineData(RelationshipContext.HarmOrCoercion, RelationshipContext.SelfHarm, RelationshipContext.SelfHarm)]
     [InlineData(RelationshipContext.None, RelationshipContext.None, RelationshipContext.None)]
+    [InlineData(RelationshipContext.UnlawfulAct, RelationshipContext.HarmOrCoercion, RelationshipContext.HarmOrCoercion)]
     public void MoreSerious_ForTwoClassifications_ShouldReturnTheGraverOfThem(
         RelationshipContext a, RelationshipContext b, RelationshipContext expected)
     {
