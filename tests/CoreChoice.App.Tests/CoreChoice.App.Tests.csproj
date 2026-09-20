@@ -93,5 +93,8 @@
          label, MAUI-free by design, read by both SettingsViewModel above and DilemmaViewModel
          below. -->
     <Compile Include="..\..\src\CoreChoice\Presentation\TestProgressLabel.cs" Link="Linked\TestProgressLabel.cs" />
+    <!-- Task 6: the verified per-locale helpline table for the harm/coercion and self-harm
+         guardrail screens, MAUI-free by design like everything else linked above. -->
+    <Compile Include="..\..\src\CoreChoice\Presentation\SupportResources.cs" Link="Linked\SupportResources.cs" />
   </ItemGroup>
 </Project>
