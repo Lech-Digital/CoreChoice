@@ -78,14 +78,14 @@ internal static class DecisionEndpoint
             // separate change — but ConfidenceCeiling.For(Dilemma) has nothing left to buy with it.
             // TEMPORARY BRIDGE: This is replaced by the real classification in Task 5.
             //
-            // The PROMPT ceiling is derived pre-call, from the receipt alone: the model's own report
-            // does not exist yet at this point, so the receipt is all there is to state a ceiling
-            // with. The CLAMP ceiling (below, after the call) is a separate, later derivation from
-            // the combined signal — it must not be confused with this one.
-            var promptCeiling = ConfidenceCeiling.For(
-                redemption.Interpersonal ? RelationshipContext.DeepEntanglement : RelationshipContext.None) ?? 100;
+            // Assemble derives the PROMPT ceiling internally from the context passed here. The
+            // receipt alone is all there is to state that context with pre-call, since the model's
+            // own report does not exist yet at this point. The CLAMP ceiling (below, after the
+            // call) is a separate, later derivation from the combined signal — it must not be
+            // confused with this one.
             var assembled = PromptAssembler.Assemble(
-                prompt.Template, profile, weight, dilemma, promptCeiling);
+                prompt.Template, profile, weight, dilemma,
+                redemption.Interpersonal ? RelationshipContext.DeepEntanglement : RelationshipContext.None);
 
             var result = await gemini.AnalyseAsync(
                 assembled.SystemPrompt, assembled.UserBlock, assembled.Personalized, ct);

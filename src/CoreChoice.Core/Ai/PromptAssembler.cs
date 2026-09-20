@@ -22,53 +22,65 @@ public static class PromptAssembler
     public const string CeilingPlaceholder = "{{CONFIDENCE_CEILING}}";
 
     /// <summary>
-    /// Applied by the model to itself when the decision concerns someone absent, rather than
-    /// switched on by a server-side classifier — a classifier would mean a second model call per
-    /// analysis. The model reports back whether it applied this, and the server clamps confidence
-    /// on that report; the clause is never the only thing holding the ceiling.
+    /// Injected only for <see cref="RelationshipContext.DeepEntanglement"/>.
     ///
-    /// The precedence sentence is load-bearing. Composed after a persona stance such as Gut Check's
-    /// "commit to one option, do not hedge", two contradictory instructions otherwise sit in one
-    /// prompt and the model picks whichever it likes.
+    /// It contains no precedence sentence, deliberately. Its predecessor opened by overriding the
+    /// persona's stance, which meant Gut Check's "commit, do not hedge", Devil's Advocate and Pure
+    /// Logic were all replaced by one hedging paragraph — six advisors collapsed into one, exactly
+    /// where the difference between them mattered most.
+    ///
+    /// Instead it gives the model something to DO with the missing half of the evidence, in the
+    /// voice it already has. The named examples are there because an abstract instruction to
+    /// "apply your lens" produces the same generic hedge from every persona.
     /// </summary>
-    public const string InterpersonalClause =
+    public const string DeepEntanglementClause =
         """
-        If this decision affects a specific person who is not here and has not been heard — a
-        partner, a family member, a friend, a colleague — then all of the following apply, and where
-        they conflict with your stance above, these instructions take precedence:
+        Context: this decision concerns a deeply entangled relationship, and you have heard only
+        one side of it.
 
-        - You have one person's account of someone who cannot answer. Say so plainly, once, without
-          apologising for it.
-        - Do not recommend ending a relationship on that basis. The recommendation you return must
-          not be the option that ends it, and must not endorse that option in other words. If you
-          believe ending it may well be right, say in the recommendation that this is not something
-          you can settle on one person's account of someone who cannot answer, and put what would
-          settle it in limitsNote.
-        - Weigh every option honestly all the same. Declining to recommend ending it is not the same
-          as arguing for staying, and you must not make the case for leaving look weaker than it is.
-        - In limitsNote, name the two or three things you would need to know — things only the other
-          person, or a conversation with them, could supply — that would change your answer either
-          way. Write them as the questions themselves, not as a disclaimer about your limits.
-        - Your confidence must not exceed {{CONFIDENCE_CEILING}}.
-        - Set interpersonal to true.
+        Do NOT abandon your persona. Keep your stance, your tone and your rules exactly as
+        described above. This is not an instruction to hedge.
 
-        If the decision does not concern an absent person, ignore this entire block, return an empty
-        string for limitsNote, and set interpersonal to false.
+        Apply your persona's own lens to the fact that half the evidence is missing. Pure Logic:
+        the risk of acting on asymmetric information is itself a factor to price. Devil's
+        Advocate: the account you have been given of the other person is the weakest link —
+        attack it. The Long View: ten years out, which version of this story turns out to have
+        been wrong?
+
+        Do not default to "stay" to be safe. If the stated facts genuinely point to ending it,
+        say so in your own voice. Frame it as what follows from what you were told, not as a
+        verdict on a person you have not heard.
+
+        In limitsNote, name two things the person is assuming about the other person that may not
+        be true. Write them as the questions themselves, not as a disclaimer about your limits.
+
+        Your confidence must not exceed {{CONFIDENCE_CEILING}}.
         """;
 
     public static AssembledPrompt Assemble(
         string template, OceanProfile profile, DecisionWeight weight, Dilemma dilemma,
-        int confidenceCeiling)
+        RelationshipContext context)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(template);
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(dilemma);
 
+        if (context.RequiresSupportPath())
+            throw new InvalidOperationException(
+                $"{context} takes the support path; no analysis prompt may be assembled for it.");
+
+        var ceiling = ConfidenceCeiling.For(context);
+        var domain = context == RelationshipContext.DeepEntanglement
+            ? DeepEntanglementClause.Replace(
+                CeilingPlaceholder,
+                ceiling!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                StringComparison.Ordinal)
+            : string.Empty;
+
         var systemPrompt = template
             .Replace(ProfilePlaceholder, DescribeProfile(profile), StringComparison.Ordinal)
             .Replace(WeightPlaceholder, weight.Description, StringComparison.Ordinal)
-            .Replace(DomainPlaceholder, InterpersonalClause, StringComparison.Ordinal)
-            .Replace(CeilingPlaceholder, confidenceCeiling.ToString(), StringComparison.Ordinal);
+            .Replace(DomainPlaceholder, domain, StringComparison.Ordinal);
 
         return new AssembledPrompt(systemPrompt, BuildUserBlock(dilemma), profile.IsPresent);
     }

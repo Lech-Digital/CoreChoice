@@ -38,10 +38,10 @@ public class ContentSeedTests
         foreach (var template in templates)
         {
             var assembled = PromptAssembler.Assemble(
-                template, OceanProfile.None, DecisionWeight.From(3), dilemma, 50);
+                template, OceanProfile.None, DecisionWeight.From(3), dilemma,
+                RelationshipContext.DeepEntanglement);
 
-            assembled.SystemPrompt.Should().Contain("has not been heard");
-            assembled.SystemPrompt.Should().Contain("these instructions take precedence");
+            assembled.SystemPrompt.Should().Contain("you have heard only");
             assembled.SystemPrompt.Should().NotContain("{{");
         }
     }

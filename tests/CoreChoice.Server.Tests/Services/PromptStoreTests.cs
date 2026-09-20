@@ -171,7 +171,8 @@ public class PromptStoreTests
             activePrompt.Should().NotBeNull($"persona '{persona.Id}' is active and must have a prompt");
 
             // Act
-            var assembled = PromptAssembler.Assemble(activePrompt!.Template, profile, weight, dilemma, 50);
+            var assembled = PromptAssembler.Assemble(
+                activePrompt!.Template, profile, weight, dilemma, RelationshipContext.None);
 
             // Assert 1 — catches a rename/typo of a marker on either side of the seam.
             assembled.SystemPrompt.Should().NotContain("{{",
