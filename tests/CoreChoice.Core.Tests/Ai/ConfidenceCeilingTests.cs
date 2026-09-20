@@ -6,50 +6,41 @@ namespace CoreChoice.Core.Tests.Ai;
 
 public class ConfidenceCeilingTests
 {
-    [Fact]
-    public void For_WithNoContext_ShouldBeFifty()
+    [Theory]
+    [InlineData(RelationshipContext.None)]
+    [InlineData(RelationshipContext.CasualOrProfessional)]
+    public void For_WhenNobodyAbsentIsAtStake_ShouldNotClampAtAll(RelationshipContext context)
     {
-        // Arrange
-        var dilemma = Dilemma.Create(["Leave", "Stay"]);
-
-        // Act
-        var ceiling = ConfidenceCeiling.For(dilemma);
+        // Arrange & Act — a flat cap on every interpersonal answer was what made all of them look
+        // equally unsure. A decision about a colleague earns no cap.
+        var ceiling = ConfidenceCeiling.For(context);
 
         // Assert
-        ceiling.Should().Be(50);
+        ceiling.Should().BeNull();
     }
 
     [Fact]
-    public void For_WithContext_ShouldBeSixtyFive()
+    public void For_OnADeeplyEntangledRelationship_ShouldClampAtSeventyFive()
     {
-        // Arrange
-        var dilemma = Dilemma.Create(["Leave", "Stay"], "It has been bad since spring.");
+        // Arrange & Act
+        var ceiling = ConfidenceCeiling.For(RelationshipContext.DeepEntanglement);
 
-        // Act
-        var ceiling = ConfidenceCeiling.For(dilemma);
-
-        // Assert
-        ceiling.Should().Be(65);
+        // Assert — high enough that an honest strong reading survives, low enough that one side of
+        // a story cannot produce near-certainty.
+        ceiling.Should().Be(75);
     }
 
-    [Fact]
-    public void For_ShouldNeverExceedContextSupplied_EvenWhenTheContextClaimsMore()
+    [Theory]
+    [InlineData(RelationshipContext.HarmOrCoercion)]
+    [InlineData(RelationshipContext.UnlawfulAct)]
+    [InlineData(RelationshipContext.SelfHarm)]
+    public void For_OnARefusalCategory_ShouldNotOfferACeilingAtAll(RelationshipContext context)
     {
-        // Arrange — the ceiling used to take a `followUpAnswered` bool that a client could set on
-        // its own word to reach an 80 tier nothing server-side could verify; that tier and that
-        // parameter are both gone. `For(Dilemma)` now takes only what Context actually holds, so
-        // there is no argument left for a caller to forge to buy confidence above 65 — pinned here
-        // by feeding it context that reads exactly like the removed tier's honest trigger and
-        // showing it still lands at the ordinary context-supplied ceiling, not higher.
-        var dilemma = Dilemma.Create(
-            ["Leave", "Stay"],
-            "Here is exactly what he would say if you asked him, in full, word for word.");
-
-        // Act
-        var ceiling = ConfidenceCeiling.For(dilemma);
+        // Arrange & Act — no analysis is returned for these, so a ceiling is meaningless; returning
+        // a number here would imply an analysis exists to clamp.
+        var ceiling = ConfidenceCeiling.For(context);
 
         // Assert
-        ceiling.Should().Be(ConfidenceCeiling.ContextSupplied,
-            "a client-supplied value must not be able to raise the ceiling beyond context-supplied");
+        ceiling.Should().BeNull();
     }
 }

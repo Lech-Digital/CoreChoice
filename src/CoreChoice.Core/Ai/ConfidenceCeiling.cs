@@ -3,30 +3,26 @@ using CoreChoice.Domain;
 namespace CoreChoice.Ai;
 
 /// <summary>
-/// How confident an analysis is allowed to be when it concerns someone who is not present.
+/// How confident an analysis may be, by the kind of situation it concerns.
 ///
-/// Deliberately not a user setting. A switch labelled "just give me a straight answer" would be
-/// found by exactly the person the ceiling protects, and the research this was designed against is
-/// specific that people prefer the flattering answer even when it is worse.
+/// Still a server-side clamp, not merely a line in the prompt. The prompt states the ceiling and
+/// the server enforces it, because the prompt is the layer a persuasive payload argues with and
+/// the clamp is the layer it cannot. Stating it only in the prompt — with an escape hatch such as
+/// "unless the described actions are so egregious" — hands the ceiling to whoever writes the most
+/// convincing dilemma.
 ///
-/// Only two tiers, both earned from what was actually supplied in <see cref="Dilemma.Context"/> —
-/// nothing here rises on a client-supplied claim of having done more than that. A third tier for
-/// "described what the other person would say" existed once and was removed: nothing server-side
-/// can verify that claim, so its only honest trigger was a JSON boolean the client set on its own
-/// word, which is worse than not having the tier at all.
-///
-/// A pure function because it is evaluated twice — once to fill the prompt's placeholder before
-/// the call, once to clamp the model's answer after it — and those two values must never disagree.
+/// The old two-tier scheme (50 bare, 65 with context) is gone. It distinguished two values inside
+/// a band that no longer exists, and its real effect was that every answer about another person
+/// looked equally unsure, which is its own kind of dishonesty.
 /// </summary>
 public static class ConfidenceCeiling
 {
-    public const int BareAccount = 50;
-    public const int ContextSupplied = 65;
+    public const int DeepEntanglement = 75;
 
-    public static int For(Dilemma dilemma)
+    /// <summary>Null means no clamp.</summary>
+    public static int? For(RelationshipContext context) => context switch
     {
-        ArgumentNullException.ThrowIfNull(dilemma);
-
-        return string.IsNullOrWhiteSpace(dilemma.Context) ? BareAccount : ContextSupplied;
-    }
+        RelationshipContext.DeepEntanglement => DeepEntanglement,
+        _ => null,
+    };
 }

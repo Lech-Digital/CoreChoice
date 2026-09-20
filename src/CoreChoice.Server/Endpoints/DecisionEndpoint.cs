@@ -76,10 +76,14 @@ internal static class DecisionEndpoint
             // client-supplied value must never be able to raise a confidence ceiling by itself. It
             // stays on the wire contract for the app to keep sending — removing it there is a
             // separate change — but ConfidenceCeiling.For(Dilemma) has nothing left to buy with it.
-            var ceiling = ConfidenceCeiling.For(dilemma);
+            // TEMPORARY BRIDGE: This is replaced by the real classification in Task 5.
+            var ceiling = ConfidenceCeiling.For(redemption.Interpersonal ? RelationshipContext.DeepEntanglement : RelationshipContext.None);
 
+            // For the prompt, pass the ceiling if it exists; if null (no clamp), use 100 as a high default
+            // that won't constrain the model's output in its own deliberation.
+            var promptCeiling = ceiling ?? 100;
             var assembled = PromptAssembler.Assemble(
-                prompt.Template, profile, weight, dilemma, ceiling);
+                prompt.Template, profile, weight, dilemma, promptCeiling);
 
             var result = await gemini.AnalyseAsync(
                 assembled.SystemPrompt, assembled.UserBlock, assembled.Personalized, ct);
@@ -102,8 +106,8 @@ internal static class DecisionEndpoint
             // second model call on a path that exists specifically to be the cheap one, not an
             // oversight in this fix.
             var interpersonal = redemption.Interpersonal || result.Analysis.Interpersonal;
-            var confidence = interpersonal
-                ? Math.Min(result.Analysis.Confidence, ceiling)
+            var confidence = interpersonal && ceiling is not null
+                ? Math.Min(result.Analysis.Confidence, ceiling.Value)
                 : result.Analysis.Confidence;
 
             return Results.Ok(new DecisionResponse(

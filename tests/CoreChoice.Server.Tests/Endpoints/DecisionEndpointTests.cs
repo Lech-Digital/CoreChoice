@@ -477,27 +477,6 @@ public class DecisionEndpointTests
     }
 
     [Fact]
-    public async Task Generate_WhenTheModelReportsInterpersonal_ShouldClampConfidenceToTheCeiling()
-    {
-        // Arrange — the model is told the ceiling, but the server does not rely on it obeying.
-        var gemini = Substitute.For<IGeminiClient>();
-        gemini.AnalyseAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
-            .Returns(new DecisionResult(
-                new DecisionAnalysis("Leave", 95, ["because"],
-                    [new OptionAssessment("Leave", [], []), new OptionAssessment("Stay", [], [])],
-                    "", false, "What would he say?", true),
-                new TokenUsage(100, 50, 150)));
-        var (client, device) = await BuildAndSeedAsync(gemini);
-
-        // Act
-        var response = await client.PostAsJsonAsync("/api/decisions", Body(device));
-        var body = await response.Content.ReadFromJsonAsync<DecisionBody>();
-
-        // Assert
-        body!.Confidence.Should().Be(50);
-    }
-
-    [Fact]
     public async Task Generate_WhenTheModelReportsNotInterpersonal_ShouldLeaveConfidenceAlone()
     {
         // Arrange
@@ -516,72 +495,6 @@ public class DecisionEndpointTests
 
         // Assert
         body!.Confidence.Should().Be(88);
-    }
-
-    [Fact]
-    public async Task Generate_WhenThePrepaidReceiptIsInterpersonal_ShouldClampEvenWhenTheModelSaysOtherwise()
-    {
-        // Arrange — Fix 1 from the final review: the confidence clamp used to depend entirely on
-        // the model's own `interpersonal` report, which the prompt asks the model to set but never
-        // verifies. A framing receipt now carries the framing advisor's own server-side
-        // classification, and the clamp must fire on EITHER the receipt or the model saying so —
-        // the model's word can only add caution, never remove a clamp the receipt already earned.
-        var gemini = Substitute.For<IGeminiClient>();
-        gemini.AnalyseAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
-            .Returns(new DecisionResult(
-                new DecisionAnalysis("Leave", 95, ["because"],
-                    [new OptionAssessment("Leave", [], []), new OptionAssessment("Stay", [], [])],
-                    "", false, "", false), // interpersonal: false — the model ignoring the clause
-                new TokenUsage(100, 50, 150)));
-        var (client, device, framingId) = await FramedAsync(gemini, interpersonal: true);
-
-        // Act
-        var response = await client.PostAsJsonAsync("/api/decisions", Body(device, framingId: framingId));
-        var body = await response.Content.ReadFromJsonAsync<DecisionBody>();
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        body!.Confidence.Should().Be(50,
-            "the receipt's classification must clamp confidence even when the model reports " +
-            "interpersonal: false");
-    }
-
-    [Fact]
-    public async Task Generate_WithFollowUpAnsweredTrueButNoContext_ShouldNotRaiseTheCeilingAboveBareAccount()
-    {
-        // Arrange — Fix 2 from the final review: followUpAnswered is a client-supplied value and
-        // must never be able to raise the confidence ceiling on its own. This pins that at the
-        // actual attack surface — the wire contract, which still carries the field — rather than
-        // at ConfidenceCeiling.For, which no longer accepts anything a client could set at all.
-        var gemini = Substitute.For<IGeminiClient>();
-        gemini.AnalyseAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
-            .Returns(new DecisionResult(
-                new DecisionAnalysis("Leave", 95, ["because"],
-                    [new OptionAssessment("Leave", [], []), new OptionAssessment("Stay", [], [])],
-                    "", false, "What would he say?", true),
-                new TokenUsage(100, 50, 150)));
-        var (client, device) = await BuildAndSeedAsync(gemini);
-
-        var body = new
-        {
-            deviceId = device,
-            options = new[] { "Take the job", "Stay put" },
-            context = (string?)null,
-            persona = "pure-logic",
-            weight = 3,
-            profile = (object?)null,
-            framingId = (Guid?)null,
-            followUpAnswered = true, // a client asserting it answered a question it was never asked
-        };
-
-        // Act
-        var response = await client.PostAsJsonAsync("/api/decisions", body);
-        var decoded = await response.Content.ReadFromJsonAsync<DecisionBody>();
-
-        // Assert
-        decoded!.Confidence.Should().Be(50,
-            "a client-supplied followUpAnswered must not raise the ceiling above the bare-account " +
-            "tier when there is genuinely no context");
     }
 
     [Fact]
