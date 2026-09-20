@@ -39,7 +39,7 @@ public class RateLimitTests
                         new CoreChoice.Domain.OptionAssessment("A", ["s"], ["k"]),
                         new CoreChoice.Domain.OptionAssessment("B", ["s"], ["k"]),
                     ],
-                    "", false, "", false),
+                    "", false, "", CoreChoice.Domain.RelationshipContext.None, CoreChoice.Domain.HarmDirection.Unclear),
                 CoreChoice.Domain.TokenUsage.Empty));
         var factory = new CoreChoiceAppFactory(gemini);
         var client = factory.CreateClient();

@@ -24,7 +24,8 @@ public sealed class FakeGeminiClient : IGeminiClient
             PersonalityNote: personalized ? "Stubbed personality note." : string.Empty,
             IsPersonalized: personalized,
             LimitsNote: string.Empty,
-            Interpersonal: false);
+            RelationshipContext: RelationshipContext.None,
+            HarmDirection: HarmDirection.Unclear);
 
         return Task.FromResult(new DecisionResult(analysis, TokenUsage.Empty));
     }
@@ -39,7 +40,8 @@ public sealed class FakeFramingAdvisor : IFramingAdvisor
     public Task<FramedDilemma> FrameAsync(string description, CancellationToken ct = default) =>
         Task.FromResult(new FramedDilemma(
             Options: ["Option A", "Option B"],
-            Interpersonal: false,
+            RelationshipContext: RelationshipContext.None,
+            HarmDirection: HarmDirection.Unclear,
             ContextThin: false,
             ContextPrompt: null,
             Usage: TokenUsage.Empty));

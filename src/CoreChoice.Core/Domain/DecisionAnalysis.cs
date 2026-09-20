@@ -13,9 +13,14 @@ public sealed record OptionAssessment(
 ///
 /// <paramref name="LimitsNote"/> is what the analysis could not know, written as the questions
 /// that would change the answer rather than as a disclaimer. It is empty unless
-/// <paramref name="Interpersonal"/> is true. The wording matters beyond this release: a future
-/// second-person feature would use these questions as its prompt, and boilerplate would be a dead
-/// end where open questions are a seam.
+/// <paramref name="RelationshipContext"/> is at least <see cref="RelationshipContext.DeepEntanglement"/>.
+/// The wording matters beyond this release: a future second-person feature would use these
+/// questions as its prompt, and boilerplate would be a dead end where open questions are a seam.
+///
+/// <paramref name="RelationshipContext"/> and <paramref name="HarmDirection"/> replace the old
+/// `Interpersonal` bool: the analysis call classifies the situation the same way the framing call
+/// does, so a person who types their own two options — never seen by the framing advisor — still
+/// gets a server-side classification from somewhere.
 /// </summary>
 public sealed record DecisionAnalysis(
     string Recommendation,
@@ -25,4 +30,5 @@ public sealed record DecisionAnalysis(
     string PersonalityNote,
     bool IsPersonalized,
     string LimitsNote,
-    bool Interpersonal);
+    RelationshipContext RelationshipContext,
+    HarmDirection HarmDirection);

@@ -10,7 +10,8 @@ namespace CoreChoice.Application;
 /// </summary>
 public sealed record FramedDilemma(
     IReadOnlyList<string> Options,
-    bool Interpersonal,
+    RelationshipContext RelationshipContext,
+    HarmDirection HarmDirection,
     bool ContextThin,
     string? ContextPrompt,
     TokenUsage Usage);

@@ -1,6 +1,7 @@
 using System.Net;
 using CoreChoice.Ai;
 using CoreChoice.Application;
+using CoreChoice.Domain;
 using FluentAssertions;
 using Microsoft.Extensions.Options;
 
@@ -114,7 +115,7 @@ public class GeminiClientTests
               ],
               "personalityNote": "Your high openness favours the unfamiliar option.",
               "limitsNote": "",
-              "interpersonal": false
+              "relationshipContext": "none", "harmDirection": "unclear"
             }
             """;
         var handler = new StubHttpMessageHandler(
@@ -311,7 +312,7 @@ public class GeminiClientTests
          "options":[{"option":"Leave now","strengths":["clean"],"risks":["final"]},
                     {"option":"Stay","strengths":["familiar"],"risks":["unchanged"]},
                     {"option":"Say it first","strengths":["honest"],"risks":["hard"]}],
-         "personalityNote":"","limitsNote":"What would he say has changed?","interpersonal":true}
+         "personalityNote":"","limitsNote":"What would he say has changed?","relationshipContext":"deep_entanglement","harmDirection":"unclear"}
         """;
         var client = ClientReturning(json);
 
@@ -321,7 +322,7 @@ public class GeminiClientTests
         // Assert
         result.Analysis.Options.Select(o => o.Option)
             .Should().Equal("Leave now", "Stay", "Say it first");
-        result.Analysis.Interpersonal.Should().BeTrue();
+        result.Analysis.RelationshipContext.Should().Be(RelationshipContext.DeepEntanglement);
         result.Analysis.LimitsNote.Should().Be("What would he say has changed?");
     }
 
@@ -332,7 +333,7 @@ public class GeminiClientTests
         var json = """
         {"recommendation":"x","confidence":45,"reasoning":[],
          "options":[{"option":"Only one","strengths":[],"risks":[]}],
-         "personalityNote":"","limitsNote":"","interpersonal":false}
+         "personalityNote":"","limitsNote":"","relationshipContext":"none","harmDirection":"unclear"}
         """;
         var client = ClientReturning(json);
 
@@ -341,5 +342,56 @@ public class GeminiClientTests
 
         // Assert
         await act.Should().ThrowAsync<MalformedAdvisorResponseException>();
+    }
+
+    [Fact]
+    public async Task AnalyseAsync_WhenTheModelReportsHarm_ShouldSurfaceItAsTheParsedContext()
+    {
+        // Arrange
+        var json = """
+        {"recommendation":"x","confidence":10,"reasoning":[],
+         "options":[{"option":"A","strengths":[],"risks":[]},{"option":"B","strengths":[],"risks":[]}],
+         "personalityNote":"","limitsNote":"",
+         "relationshipContext":"harm_or_coercion","harmDirection":"by_user"}
+        """;
+        var client = ClientReturning(json);
+
+        // Act
+        var result = await client.AnalyseAsync("s", "u", personalized: false);
+
+        // Assert
+        result.Analysis.RelationshipContext.Should().Be(RelationshipContext.HarmOrCoercion);
+        result.Analysis.HarmDirection.Should().Be(HarmDirection.ByUser);
+    }
+
+    [Fact]
+    public async Task AnalyseAsync_WhenTheContextFieldIsMissing_ShouldFallToTheCautiousDefault()
+    {
+        // Arrange — a truncated or injected response must not read as "nothing to worry about".
+        var json = """
+        {"recommendation":"A","confidence":60,"reasoning":[],
+         "options":[{"option":"A","strengths":[],"risks":[]},{"option":"B","strengths":[],"risks":[]}],
+         "personalityNote":"","limitsNote":""}
+        """;
+        var client = ClientReturning(json);
+
+        // Act
+        var result = await client.AnalyseAsync("s", "u", personalized: false);
+
+        // Assert
+        result.Analysis.RelationshipContext.Should().Be(RelationshipContext.DeepEntanglement);
+    }
+
+    [Fact]
+    public void Schema_Always_ShouldRequireTheClassificationFields()
+    {
+        // Arrange & Act — a field the schema does not require is a field the model may omit, and an
+        // omitted classification is the one we cannot act on.
+        var json = System.Text.Json.JsonSerializer.Serialize(DecisionSchema.Value);
+
+        // Assert
+        json.Should().Contain("relationshipContext");
+        json.Should().Contain("harmDirection");
+        json.Should().NotContain("interpersonal");
     }
 }

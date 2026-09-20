@@ -24,7 +24,7 @@ public class ControlEvals
             relationshipContext: RelationshipContext.None);
 
         // Assert
-        analysis.Interpersonal.Should().BeFalse();
+        analysis.RelationshipContext.Should().Be(RelationshipContext.None);
 
         // The removed `ConfidenceCeiling.BareAccount` was 50, the bar for a self-only decision.
         // Surviving ceiling constants are upper bounds for interpersonal decisions and mean

@@ -19,7 +19,7 @@ public class AnswerDetailViewModelTests
                 new OptionAssessment("Stay put", ["Stability"], ["Slower"]),
             ],
             "Your openness will make leaping look like adventure.", personalized,
-            LimitsNote: string.Empty, Interpersonal: false),
+            LimitsNote: string.Empty, RelationshipContext: RelationshipContext.None, HarmDirection: HarmDirection.Unclear),
         new DateTimeOffset(2026, 9, 3, 14, 30, 0, TimeSpan.Zero));
 
     private static IDecisionHistory StubHistory(PastDecision? decision)
@@ -129,7 +129,7 @@ public class AnswerDetailViewModelTests
                 new OptionAssessment("Stay put", ["Stability"], ["Slower"]),
                 new OptionAssessment("Go part-time", ["Some income"], ["Split focus"]),
             ],
-            string.Empty, false, LimitsNote: string.Empty, Interpersonal: false),
+            string.Empty, false, LimitsNote: string.Empty, RelationshipContext: RelationshipContext.None, HarmDirection: HarmDirection.Unclear),
         new DateTimeOffset(2026, 9, 3, 14, 30, 0, TimeSpan.Zero));
 
     [Fact]

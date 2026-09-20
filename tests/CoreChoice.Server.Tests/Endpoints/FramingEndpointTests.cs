@@ -15,8 +15,9 @@ namespace CoreChoice.Server.Tests.Endpoints;
 public class FramingEndpointTests
 {
     private static FramedDilemma Drafted() =>
-        new(["Leave now", "Stay and set a deadline"], Interpersonal: true,
-            ContextThin: true, ContextPrompt: "How long has this been going on?",
+        new(["Leave now", "Stay and set a deadline"], RelationshipContext: RelationshipContext.DeepEntanglement,
+            HarmDirection: HarmDirection.Unclear, ContextThin: true,
+            ContextPrompt: "How long has this been going on?",
             Usage: new TokenUsage(40, 30, 70));
 
     [Fact]
@@ -191,7 +192,7 @@ public class FramingEndpointTests
                         new OptionAssessment("A", ["up"], ["down"]),
                         new OptionAssessment("B", ["up"], ["down"]),
                     ],
-                    "note", false, "", false),
+                    "note", false, "", RelationshipContext.None, HarmDirection.Unclear),
                 new TokenUsage(10, 10, 20)));
 
         var factory = BuildFactory(advisor, gemini);

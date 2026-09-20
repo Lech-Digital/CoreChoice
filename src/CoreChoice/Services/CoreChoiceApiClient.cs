@@ -167,6 +167,9 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
         var response = await SendAsync(HttpMethod.Post, "api/decisions", body, ct);
         var dto = await ReadAsync<DecisionResponseDto>(response, ct);
 
+        // TEMPORARY BRIDGE: the wire DTO still carries the old bool; RelationshipContext.
+        // DeepEntanglement stands in for the old `true`. Task 5 migrates the wire contract to carry
+        // the real six-value classification end to end.
         var analysis = new DecisionAnalysis(
             dto.Recommendation,
             dto.Confidence,
@@ -175,7 +178,8 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
             dto.PersonalityNote,
             dto.Personalized,
             dto.LimitsNote,
-            dto.Interpersonal);
+            dto.Interpersonal ? RelationshipContext.DeepEntanglement : RelationshipContext.None,
+            HarmDirection.Unclear);
 
         return new AnalysedDecision(analysis, dto.Balance);
     }

@@ -31,12 +31,12 @@ public class DecisionAnalysisTests
         // Act
         var analysis = new DecisionAnalysis(
             "Say it first", 45, ["you have not said it"], options, "", false,
-            "I have heard your side only.", true);
+            "I have heard your side only.", RelationshipContext.DeepEntanglement, HarmDirection.Unclear);
 
         // Assert
         analysis.Options.Select(o => o.Option)
             .Should().Equal("Leave now", "Stay", "Say it first");
-        analysis.Interpersonal.Should().BeTrue();
+        analysis.RelationshipContext.Should().Be(RelationshipContext.DeepEntanglement);
         analysis.LimitsNote.Should().NotBeEmpty();
     }
 }

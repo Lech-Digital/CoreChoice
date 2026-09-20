@@ -16,7 +16,7 @@ public class AnswersViewModelTests
         DecisionWeight.From(3),
         new DecisionAnalysis("Rec", confidence, ["Because"],
             [new OptionAssessment(optionA, [], []), new OptionAssessment(optionB, [], [])],
-            string.Empty, false, LimitsNote: string.Empty, Interpersonal: false),
+            string.Empty, false, LimitsNote: string.Empty, RelationshipContext: RelationshipContext.None, HarmDirection: HarmDirection.Unclear),
         DateTimeOffset.UtcNow);
 
     private static IDecisionHistory StubHistory(params PastDecision[] decisions)

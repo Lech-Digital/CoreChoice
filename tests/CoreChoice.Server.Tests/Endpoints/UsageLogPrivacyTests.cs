@@ -69,7 +69,7 @@ public class UsageLogPrivacyTests
                     [
                         new OptionAssessment("A", ["up"], ["down"]),
                         new OptionAssessment("B", ["up"], ["down"]),
-                    ], "note", true, "", false),
+                    ], "note", true, "", RelationshipContext.None, HarmDirection.Unclear),
                 new TokenUsage(1009, 2003, 3012)));
 
         using var factory = new CoreChoiceAppFactory(gemini);

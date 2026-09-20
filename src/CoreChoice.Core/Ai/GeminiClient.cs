@@ -84,7 +84,8 @@ public sealed class GeminiClient(
             payload.PersonalityNote?.Trim() ?? string.Empty,
             personalized,
             payload.LimitsNote?.Trim() ?? string.Empty,
-            payload.Interpersonal);
+            RelationshipContexts.Parse(payload.RelationshipContext),
+            RelationshipContexts.ParseDirection(payload.HarmDirection));
 
         return new DecisionResult(analysis, usage);
     }
@@ -100,7 +101,8 @@ public sealed class GeminiClient(
         [JsonPropertyName("options")] public List<OptionPayload>? Options { get; set; }
         [JsonPropertyName("personalityNote")] public string? PersonalityNote { get; set; }
         [JsonPropertyName("limitsNote")] public string? LimitsNote { get; set; }
-        [JsonPropertyName("interpersonal")] public bool Interpersonal { get; set; }
+        [JsonPropertyName("relationshipContext")] public string? RelationshipContext { get; set; }
+        [JsonPropertyName("harmDirection")] public string? HarmDirection { get; set; }
 
         internal sealed class OptionPayload
         {

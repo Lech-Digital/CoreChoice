@@ -14,7 +14,7 @@ public class PastDecisionRowTests
         DecisionWeight.From(3),
         new DecisionAnalysis("Move.", confidence, ["Because"],
             [new OptionAssessment("Move to Berlin", [], []), new OptionAssessment("Stay in Rotterdam", [], [])],
-            string.Empty, false, LimitsNote: string.Empty, Interpersonal: false),
+            string.Empty, false, LimitsNote: string.Empty, RelationshipContext: RelationshipContext.None, HarmDirection: HarmDirection.Unclear),
         new DateTimeOffset(2026, 3, 14, 9, 5, 0, TimeSpan.Zero));
 
     [Fact]
@@ -79,7 +79,7 @@ public class PastDecisionRowTests
                 new OptionAssessment("Stay in Rotterdam", [], []),
                 new OptionAssessment("Try Utrecht first", [], []),
             ],
-            string.Empty, false, LimitsNote: string.Empty, Interpersonal: false),
+            string.Empty, false, LimitsNote: string.Empty, RelationshipContext: RelationshipContext.None, HarmDirection: HarmDirection.Unclear),
         new DateTimeOffset(2026, 3, 14, 9, 5, 0, TimeSpan.Zero));
 
     [Fact]

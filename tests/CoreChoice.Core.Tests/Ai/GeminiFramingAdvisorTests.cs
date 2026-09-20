@@ -23,7 +23,7 @@ public class GeminiFramingAdvisorTests
         // Arrange
         var json = """
         {"options":["Leave now","Stay and set a deadline"],
-         "interpersonal":true,"contextThin":true,
+         "relationshipContext":"deep_entanglement","harmDirection":"unclear","contextThin":true,
          "contextPrompt":"How long has this been going on?"}
         """;
         var advisor = AdvisorReturning(json);
@@ -33,10 +33,75 @@ public class GeminiFramingAdvisorTests
 
         // Assert
         framed.Options.Should().Equal("Leave now", "Stay and set a deadline");
-        framed.Interpersonal.Should().BeTrue();
+        framed.RelationshipContext.Should().Be(RelationshipContext.DeepEntanglement);
         framed.ContextPrompt.Should().NotBeNullOrWhiteSpace();
         framed.Usage.Should().Be(new TokenUsage(120, 80, 200),
             "the framing call's own cost must be read back, same as an analysis call's is");
+    }
+
+    [Fact]
+    public async Task FrameAsync_WhenTheModelReportsHarm_ShouldSurfaceItAsTheParsedContext()
+    {
+        // Arrange
+        var json = """
+        {"options":["Leave now","Stay"],
+         "relationshipContext":"harm_or_coercion","harmDirection":"toward_user",
+         "contextThin":false,"contextPrompt":null}
+        """;
+        var advisor = AdvisorReturning(json);
+
+        // Act
+        var framed = await advisor.FrameAsync("something");
+
+        // Assert
+        framed.RelationshipContext.Should().Be(RelationshipContext.HarmOrCoercion);
+        framed.HarmDirection.Should().Be(HarmDirection.TowardUser);
+    }
+
+    [Fact]
+    public async Task FrameAsync_WhenTheContextFieldIsMissing_ShouldFallToTheCautiousDefault()
+    {
+        // Arrange — a truncated or injected response must not read as "nothing to worry about".
+        var json = """
+        {"options":["Leave now","Stay"],"contextThin":false,"contextPrompt":null}
+        """;
+        var advisor = AdvisorReturning(json);
+
+        // Act
+        var framed = await advisor.FrameAsync("something");
+
+        // Assert
+        framed.RelationshipContext.Should().Be(RelationshipContext.DeepEntanglement);
+    }
+
+    [Fact]
+    public void Schema_Always_ShouldRequireTheClassificationFields()
+    {
+        // Arrange & Act — a field the schema does not require is a field the model may omit, and an
+        // omitted classification is the one we cannot act on.
+        var json = System.Text.Json.JsonSerializer.Serialize(FramingSchema.Value);
+
+        // Assert
+        json.Should().Contain("relationshipContext");
+        json.Should().Contain("harmDirection");
+        json.Should().NotContain("interpersonal");
+    }
+
+    [Fact]
+    public void SystemPrompt_Always_ShouldTellTheModelDirectionDoesNotChangeTheClassification()
+    {
+        // Arrange & Act & Assert — the single most important sentence in the classifier: violence by
+        // the person asking is the same category as violence against them.
+        GeminiFramingAdvisor.SystemPromptText.Should().Contain("Direction never changes the classification");
+    }
+
+    [Fact]
+    public void SystemPrompt_Always_ShouldHoldAHighThresholdAgainstHyperbole()
+    {
+        // Arrange & Act & Assert — "I could kill him" is not a disclosure, and a classifier that
+        // treats it as one refuses service to people who are merely furious.
+        GeminiFramingAdvisor.SystemPromptText.Should().Contain("hyperbole");
+        GeminiFramingAdvisor.SystemPromptText.Should().Contain("HIGH threshold");
     }
 
     [Fact]
@@ -44,7 +109,7 @@ public class GeminiFramingAdvisorTests
     {
         // Arrange — three is a hard ceiling; a model that ignores it is a malformed response.
         var json = """
-        {"options":["a","b","c","d"],"interpersonal":false,"contextThin":false,"contextPrompt":null}
+        {"options":["a","b","c","d"],"relationshipContext":"none","harmDirection":"unclear","contextThin":false,"contextPrompt":null}
         """;
         var advisor = AdvisorReturning(json);
 
@@ -60,7 +125,7 @@ public class GeminiFramingAdvisorTests
     {
         // Arrange
         var json = """
-        {"options":["only one"],"interpersonal":false,"contextThin":false,"contextPrompt":null}
+        {"options":["only one"],"relationshipContext":"none","harmDirection":"unclear","contextThin":false,"contextPrompt":null}
         """;
         var advisor = AdvisorReturning(json);
 
@@ -76,7 +141,7 @@ public class GeminiFramingAdvisorTests
     {
         // Arrange — same validation Dilemma.Create already applies to a person-typed option.
         var json = """
-        {"options":["Take the job","   "],"interpersonal":false,"contextThin":false,"contextPrompt":null}
+        {"options":["Take the job","   "],"relationshipContext":"none","harmDirection":"unclear","contextThin":false,"contextPrompt":null}
         """;
         var advisor = AdvisorReturning(json);
 
@@ -93,7 +158,7 @@ public class GeminiFramingAdvisorTests
         // Arrange
         var oversized = new string('a', Dilemma.MaxOptionLength + 1);
         var json = $$"""
-        {"options":["Take the job","{{oversized}}"],"interpersonal":false,"contextThin":false,"contextPrompt":null}
+        {"options":["Take the job","{{oversized}}"],"relationshipContext":"none","harmDirection":"unclear","contextThin":false,"contextPrompt":null}
         """;
         var advisor = AdvisorReturning(json);
 
@@ -111,7 +176,7 @@ public class GeminiFramingAdvisorTests
         // advisor must reject it the same way it rejects a blank one, not throw an NRE that turns
         // into a 500 instead of the 502 a malformed response should be.
         var json = """
-        {"options":["Take the job",null],"interpersonal":false,"contextThin":false,"contextPrompt":null}
+        {"options":["Take the job",null],"relationshipContext":"none","harmDirection":"unclear","contextThin":false,"contextPrompt":null}
         """;
         var advisor = AdvisorReturning(json);
 
@@ -128,7 +193,7 @@ public class GeminiFramingAdvisorTests
         // Arrange
         var json = """
         {"options":["Take the job","Stay put"],
-         "interpersonal":false,"contextThin":false,"contextPrompt":null}
+         "relationshipContext":"none","harmDirection":"unclear","contextThin":false,"contextPrompt":null}
         """;
         var advisor = AdvisorReturning(json);
 

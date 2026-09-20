@@ -30,7 +30,8 @@ public class AnalysisViewModelTests
         PersonalityNote: "Because it is you asking.",
         IsPersonalized: true,
         LimitsNote: string.Empty,
-        Interpersonal: false);
+        RelationshipContext: RelationshipContext.None,
+        HarmDirection: HarmDirection.Unclear);
 
     private static IDecisionClient StubClient(AnalysedDecision result)
     {

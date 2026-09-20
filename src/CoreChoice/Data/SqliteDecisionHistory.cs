@@ -56,7 +56,10 @@ internal sealed class SqliteDecisionHistory(IDbContextFactory<LocalDbContext> fa
             PersonalityNote = analysis.PersonalityNote,
             IsPersonalized = analysis.IsPersonalized,
             LimitsNote = analysis.LimitsNote,
-            Interpersonal = analysis.Interpersonal,
+            // TEMPORARY BRIDGE: the local row still stores a bool; RelationshipContext.
+            // DeepEntanglement-or-graver stands in for the old `true`. Task 5 migrates this column
+            // to carry the real six-value classification.
+            Interpersonal = analysis.RelationshipContext >= RelationshipContext.DeepEntanglement,
             AskedAt = DateTimeOffset.UtcNow,
         };
 
@@ -94,7 +97,9 @@ internal sealed class SqliteDecisionHistory(IDbContextFactory<LocalDbContext> fa
                 row.PersonalityNote,
                 row.IsPersonalized,
                 row.LimitsNote,
-                row.Interpersonal),
+                // TEMPORARY BRIDGE: see the write side above — Task 5 migrates this column.
+                row.Interpersonal ? RelationshipContext.DeepEntanglement : RelationshipContext.None,
+                HarmDirection.Unclear),
             row.AskedAt);
     }
 

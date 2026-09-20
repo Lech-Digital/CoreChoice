@@ -20,7 +20,8 @@ public class DecisionHistoryTests
         "Your openness will make leaping look like adventure.",
         true,
         LimitsNote: string.Empty,
-        Interpersonal: false);
+        RelationshipContext: RelationshipContext.None,
+        HarmDirection: HarmDirection.Unclear);
 
     private static Dilemma ADilemma() =>
         Dilemma.Create(["Quit my job", "Keep the job"], "Eight months of savings.");
@@ -136,7 +137,8 @@ public class DecisionHistoryTests
             "Your openness will make leaping look like adventure.",
             true,
             LimitsNote: string.Empty,
-            Interpersonal: false);
+            RelationshipContext: RelationshipContext.None,
+            HarmDirection: HarmDirection.Unclear);
 
         // Act
         await history.RecordAsync(dilemma, PersonaId.From("the-long-view"), DecisionWeight.From(4), analysis);
@@ -190,7 +192,8 @@ public class DecisionHistoryTests
             "Your openness will make leaping look like adventure.",
             true,
             LimitsNote: "Whether your co-founder can cover the gap.",
-            Interpersonal: true);
+            RelationshipContext: RelationshipContext.DeepEntanglement,
+            HarmDirection: HarmDirection.Unclear);
 
         // Act
         await history.RecordAsync(ADilemma(), PersonaId.From("the-long-view"), DecisionWeight.From(4), analysis);
@@ -199,7 +202,7 @@ public class DecisionHistoryTests
         // Assert
         var d = all[0];
         d.Analysis.LimitsNote.Should().Be("Whether your co-founder can cover the gap.");
-        d.Analysis.Interpersonal.Should().BeTrue();
+        d.Analysis.RelationshipContext.Should().Be(RelationshipContext.DeepEntanglement);
         conn.Dispose();
     }
 
@@ -266,7 +269,7 @@ public class DecisionHistoryTests
         d.Analysis.Options[0].Strengths.Should().Equal("Growth");
         d.Analysis.Options[1].Risks.Should().Equal("Slower");
         d.Analysis.LimitsNote.Should().BeEmpty();
-        d.Analysis.Interpersonal.Should().BeFalse();
+        d.Analysis.RelationshipContext.Should().Be(RelationshipContext.None);
         conn.Dispose();
     }
 

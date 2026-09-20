@@ -30,7 +30,9 @@ public class FramingUsageLogPrivacyTests
         // Arrange
         var advisor = Substitute.For<IFramingAdvisor>();
         advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(
-            new FramedDilemma(["Leave", "Stay"], true, false, null, new TokenUsage(40, 30, 70)));
+            new FramedDilemma(
+                ["Leave", "Stay"], RelationshipContext.DeepEntanglement, HarmDirection.Unclear,
+                false, null, new TokenUsage(40, 30, 70)));
 
         var baseFactory = new CoreChoiceAppFactory(Substitute.For<IGeminiClient>());
         var factory = baseFactory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>

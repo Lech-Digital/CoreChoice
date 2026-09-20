@@ -37,12 +37,13 @@ internal static class DecisionSchema
             options = new { type = "ARRAY", items = OptionSchema },
             personalityNote = new { type = "STRING" },
             limitsNote = new { type = "STRING" },
-            interpersonal = new { type = "BOOLEAN" },
+            relationshipContext = new { type = "STRING" },
+            harmDirection = new { type = "STRING" },
         },
         required = new[]
         {
             "recommendation", "confidence", "reasoning", "options",
-            "personalityNote", "limitsNote", "interpersonal",
+            "personalityNote", "limitsNote", "relationshipContext", "harmDirection",
         },
     };
 }

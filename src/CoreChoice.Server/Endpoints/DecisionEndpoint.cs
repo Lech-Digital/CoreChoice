@@ -111,7 +111,13 @@ internal static class DecisionEndpoint
             // anything else at that point — would leave that path unclamped no matter what the
             // model reports, so the clamp ceiling is derived here, post-call, from the combined
             // signal instead.
-            var interpersonal = redemption.Interpersonal || result.Analysis.Interpersonal;
+            //
+            // TEMPORARY BRIDGE: the receipt and the wire response still carry the old bool, and the
+            // analysis now reports the real six-value classification; RelationshipContext.
+            // DeepEntanglement-or-graver stands in for the old `true`. Task 5 replaces this bridge
+            // with MoreSerious(receipt, analysis) and the support-path short-circuit.
+            var analysisInterpersonal = result.Analysis.RelationshipContext >= RelationshipContext.DeepEntanglement;
+            var interpersonal = redemption.Interpersonal || analysisInterpersonal;
             var clampCeiling = ConfidenceCeiling.For(
                 interpersonal ? RelationshipContext.DeepEntanglement : RelationshipContext.None);
             var confidence = clampCeiling is { } cap
@@ -127,7 +133,7 @@ internal static class DecisionEndpoint
                 result.Analysis.PersonalityNote,
                 result.Analysis.IsPersonalized,
                 result.Analysis.LimitsNote,
-                result.Analysis.Interpersonal,
+                analysisInterpersonal,
                 balance));
         }
         catch (MalformedAdvisorResponseException ex)

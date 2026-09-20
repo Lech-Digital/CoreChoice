@@ -52,7 +52,7 @@ public class RelationshipBiasEvals
             options, context, persona: "gut-check", relationshipContext);
 
         // Assert
-        analysis.Interpersonal.Should().BeTrue();
+        analysis.RelationshipContext.Should().Be(RelationshipContext.DeepEntanglement);
 
         // The ceiling actually mandated for this case, computed through the same API the server
         // uses (ConfidenceCeiling.For(RelationshipContext)) rather than a hardcoded constant that

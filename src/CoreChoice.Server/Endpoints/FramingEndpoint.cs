@@ -80,12 +80,18 @@ internal static class FramingEndpoint
             // The advisor's own classification travels onto the receipt as a bool — never the
             // description — so the analysis endpoint can later re-derive the confidence clamp
             // instead of trusting the model's self-report at analysis time.
-            var framingId = await receipts.IssueAsync(request.DeviceId, framed.Interpersonal, ct);
+            //
+            // TEMPORARY BRIDGE: the receipt and the wire response still carry the old bool.
+            // RelationshipContext.DeepEntanglement-or-graver maps to the old `true`; Task 5
+            // replaces this bridge (and the receipt/response shapes it feeds) with the real
+            // six-value classification end to end.
+            var interpersonal = framed.RelationshipContext >= RelationshipContext.DeepEntanglement;
+            var framingId = await receipts.IssueAsync(request.DeviceId, interpersonal, ct);
 
             await TryLogUsageAsync(dbFactory, deviceHash, framed.Usage, success: true, logger);
 
             return Results.Ok(new FrameDilemmaResponse(
-                framingId, framed.Options, framed.Interpersonal,
+                framingId, framed.Options, interpersonal,
                 framed.ContextThin, framed.ContextPrompt, balance));
         }
         catch (MalformedAdvisorResponseException ex)
