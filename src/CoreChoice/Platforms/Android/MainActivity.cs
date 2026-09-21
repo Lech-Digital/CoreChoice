@@ -133,6 +133,70 @@ public class MainActivity : MauiAppCompatActivity
         CoreChoice.Platforms.Android.SystemBarAppearance.Reapply();
     }
 
+    /// <summary>
+    /// Suppresses one specific, confirmed-upstream MAUI 10.0.0 framework bug that otherwise crashes
+    /// this app every time it is destroyed (backing out from the Ask tab's true root, or swiping it
+    /// away from Recents): <c>dotnet/maui#32750</c> ("IServiceProvider is disposed with new Maui
+    /// Project @ Android"), reproducible in a brand-new MAUI 10 project with zero custom code,
+    /// affecting 10.0.0–10.0.10, fix targeted at .NET 10.0 SR2 (unreleased at the time of this fix;
+    /// this project pins <c>Microsoft.Maui.Controls 10.0.0</c>, so upgrading past it is not
+    /// something this change can do). <b>Delete this override once the project moves to a MAUI
+    /// release containing that fix.</b>
+    ///
+    /// <code>
+    /// System.ObjectDisposedException: Cannot access a disposed object. Object name: 'IServiceProvider'.
+    ///    at Microsoft.Maui.Controls.Platform.Compatibility.ShellFragmentContainer.OnDestroy()
+    ///    at Microsoft.Maui.MauiContextExtensions.GetDispatcher()
+    /// </code>
+    ///
+    /// The container backing every <c>MauiContext</c> is disposed before Android finishes tearing
+    /// down each Shell page's own hosting fragment; the last of those fragments then tries to
+    /// resolve <c>IDispatcher</c> from that already-disposed container during its own
+    /// <c>ShellFragmentContainer.OnDestroy()</c> (decompiled from the installed
+    /// <c>Microsoft.Maui.Controls.dll</c> 10.0.0/net10.0-android36.0 — it calls
+    /// <c>MauiContextExtensions.GetDispatcher(_mauiContext).Dispatch(...)</c> unconditionally, with
+    /// no null/disposed check) and throws.
+    ///
+    /// A previous attempt swallowed this via <c>AndroidEnvironment.UnhandledExceptionRaiser</c> in
+    /// <c>MainApplication</c>, filtered on this exact type/ObjectName/stack frame — confirmed on a
+    /// real device (Pixel, Android 17 / API 37) to leave the crash completely unchanged. That event
+    /// fires where the exception first tries to cross from managed code into Java — inside the
+    /// fragment's own <c>OnDestroy()</c>, invoked by Android's Java-side <c>FragmentManager</c>, not
+    /// anywhere our own code calls from. Whatever <c>Handled = true</c> actually suppresses there,
+    /// it evidently is not "stop this from becoming a fatal Java exception": the exception still
+    /// re-emerges as a genuine, propagating Java exception, unwinds back up through
+    /// <c>FragmentManager</c>'s own Java frames, and re-enters managed code exactly where our own
+    /// call originated: <c>base.OnDestroy()</c> below (which is what calls, transitively,
+    /// <c>super.onDestroy()</c> → Java's own fragment teardown). Any Java exception raised during a
+    /// JNI call FROM managed code — which is exactly what <c>base.OnDestroy()</c> is — is converted
+    /// back into a managed exception and rethrown at that call site; standard .NET-for-Android JNI
+    /// exception marshalling, not something specific to this bug. That makes an ordinary managed
+    /// try/catch around <c>base.OnDestroy()</c> the correct interception point: by the time it
+    /// reaches here it is unwinding as a normal CLR exception through a normal CLR call stack, not
+    /// (yet again) something crossing a JNI boundary the way <c>UnhandledExceptionRaiser</c> handles.
+    ///
+    /// Scoped as tightly as the signature allows — exact exception type and exact
+    /// <see cref="ObjectDisposedException.ObjectName"/> — so it cannot mask an unrelated
+    /// <see cref="ObjectDisposedException"/>, in particular <c>PlayBillingService</c>'s own
+    /// deliberate ones (which name themselves "PlayBillingService", never "IServiceProvider"), or
+    /// any other kind of exception, which still terminates the app exactly as before this change.
+    /// Nothing is left running to corrupt by swallowing it: teardown has already begun, the fragment
+    /// being destroyed has already lost its window, and neither it nor its ViewModel do anything
+    /// further once <c>OnDestroy()</c> returns.
+    /// </summary>
+    protected override void OnDestroy()
+    {
+        try
+        {
+            base.OnDestroy();
+        }
+        catch (ObjectDisposedException ex) when (ex.ObjectName == "IServiceProvider")
+        {
+            // Upstream dotnet/maui#32750 — see this method's own doc. Nothing further to do:
+            // teardown was already complete in every way that matters by the time this throws.
+        }
+    }
+
     private sealed class SystemBarsBottomInsetListener : Java.Lang.Object, IOnApplyWindowInsetsListener
     {
         public WindowInsetsCompat OnApplyWindowInsets(global::Android.Views.View? v, WindowInsetsCompat? insets)
