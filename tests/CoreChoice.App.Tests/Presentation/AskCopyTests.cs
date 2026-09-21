@@ -26,6 +26,39 @@ public class AskCopyTests
         AskCopy.AnsweringAsPrefix.Should().NotBeNullOrWhiteSpace();
         AskCopy.ChangeAdvisorAction.Should().NotBeNullOrWhiteSpace();
         AskCopy.SpeakAction.Should().NotBeNullOrWhiteSpace();
+        AskCopy.ReviseAction.Should().NotBeNullOrWhiteSpace();
+        AskCopy.ReviseSheetHeading.Should().NotBeNullOrWhiteSpace();
+        AskCopy.ReviseSheetIntro.Should().NotBeNullOrWhiteSpace();
+        AskCopy.ReviseSubmitAction.Should().NotBeNullOrWhiteSpace();
+        AskCopy.ReviseCancelAction.Should().NotBeNullOrWhiteSpace();
+        AskCopy.RevisedNote.Should().NotBeNullOrWhiteSpace();
+        AskCopy.RevisionAlreadyUsedNote.Should().NotBeNullOrWhiteSpace();
+        AskCopy.RevisionUnavailableNote.Should().NotBeNullOrWhiteSpace();
+        AskCopy.RevisionFailedNote.Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public void RevisionAlreadyUsedNote_ShouldNotReadAsAnError()
+    {
+        // Arrange & Act — a spent free revision is not a failure: the person has their answer, they
+        // have simply used it once already, so the copy must stay plain rather than alarming.
+        var note = AskCopy.RevisionAlreadyUsedNote;
+
+        // Assert
+        note.Should().NotContainEquivalentOf("error");
+        note.Should().NotContainEquivalentOf("failed");
+        note.Should().NotContainEquivalentOf("sorry");
+    }
+
+    [Fact]
+    public void RevisionUnavailableNote_ShouldSayNothingWasSpent()
+    {
+        // Arrange & Act — the whole point of this copy: a 502 must not leave the person worrying
+        // their free revision was silently taken.
+        var note = AskCopy.RevisionUnavailableNote;
+
+        // Assert
+        note.Should().ContainEquivalentOf("nothing was spent");
     }
 
     [Theory]

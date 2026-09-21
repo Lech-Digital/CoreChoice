@@ -49,6 +49,8 @@ public sealed partial class AnalysisViewModel(
     [NotifyPropertyChangedFor(nameof(Verdict))]
     [NotifyPropertyChangedFor(nameof(IsVerdictStrong))]
     [NotifyPropertyChangedFor(nameof(HasAnalysis))]
+    [NotifyPropertyChangedFor(nameof(OpenQuestions))]
+    [NotifyPropertyChangedFor(nameof(CanRevise))]
     private DecisionAnalysis? analysis;
 
     /// <summary>The balance left after paying for the analysis — arrives on the very response
@@ -70,6 +72,50 @@ public sealed partial class AnalysisViewModel(
     /// offer a route to buying more coins instead of a retry button that cannot succeed.</summary>
     [ObservableProperty]
     private bool isOutOfCoins;
+
+    /// <summary>
+    /// The single-use proof this analysis earns for one free revision — see
+    /// <see cref="AnalysedDecision.RevisionToken"/>. Null before an analysis exists, null for a
+    /// refusal (nothing to revise), and null again once a revision has been submitted (no second
+    /// one is offered) — <see cref="CanRevise"/> is what the page should actually check.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRevise))]
+    private Guid? revisionToken;
+
+    /// <summary>Whether "Answer these" should be offered at all. False for a refusal
+    /// (<see cref="RevisionToken"/> is null), false once <see cref="OpenQuestions"/> is empty (a
+    /// refusal carries none, and the server may one day answer with none for an ordinary analysis
+    /// too), and false again after a revision has already been redeemed.</summary>
+    public bool CanRevise => RevisionToken is not null && OpenQuestions.Count > 0;
+
+    /// <summary>The two or three questions this analysis said would change its answer — see
+    /// <see cref="DecisionAnalysis.OpenQuestions"/>. Empty until an analysis exists.</summary>
+    public IReadOnlyList<string> OpenQuestions => Analysis?.OpenQuestions ?? [];
+
+    /// <summary>Set once a revision has actually replaced <see cref="Analysis"/> in place — drives
+    /// the quiet "revised after added context" note <see cref="Controls.AnswerView"/> shows. Never
+    /// reset by anything except a fresh <see cref="AskAsync"/>.</summary>
+    [ObservableProperty]
+    private bool isRevised;
+
+    /// <summary>
+    /// A plain, non-alarming sentence about the free revision itself — never routed through
+    /// <see cref="ErrorMessage"/>, which swaps the whole screen for the error state. A 409 (the
+    /// revision was already used) is not an error to shout about: the person has their answer, they
+    /// have simply used it, so this sits quietly near where "Answer these" was instead. A 502 (the
+    /// advisor unreachable) uses the same property with different wording, and leaves
+    /// <see cref="CanRevise"/> true so the person can just try again.
+    /// </summary>
+    [ObservableProperty]
+    private string? revisionNote;
+
+    /// <summary>The recorded history row's id for the current analysis, captured from
+    /// <see cref="IDecisionHistory.RecordAsync"/>'s return value so a later revision can update the
+    /// same row in place rather than adding a second — see <see cref="IDecisionHistory.ReviseAsync"/>.
+    /// Null when nothing was ever successfully recorded (the write is best-effort; see
+    /// <see cref="AskAsync"/>'s own history try/catch).</summary>
+    private long? _historyId;
 
     /// <summary>The advisor persona's display name, for the header. Set by the page from the
     /// navigation parameters handed forward from the persona picker — this view model has no
@@ -178,6 +224,10 @@ public sealed partial class AnalysisViewModel(
         Analysis = null;
         Support = null;
         AreBothSidesShown = false;
+        RevisionToken = null;
+        RevisionNote = null;
+        IsRevised = false;
+        _historyId = null;
         IsWorking = true;
         try
         {
@@ -229,6 +279,7 @@ public sealed partial class AnalysisViewModel(
             var analysis = result.Analysis!;
             Analysis = analysis;
             Balance = result.Balance;
+            RevisionToken = result.RevisionToken;
 
             // Recorded the instant the answer is known — the moment no later screen can miss it —
             // and deliberately with CancellationToken.None: the person already has both the answer
@@ -238,7 +289,12 @@ public sealed partial class AnalysisViewModel(
             // thrown exception, nothing.
             try
             {
-                await history.RecordAsync(request.Dilemma, request.Persona, request.Weight, analysis, CancellationToken.None);
+                // Captured so a later ReviseAsync can update this exact row in place rather than
+                // adding a second — see IDecisionHistory.ReviseAsync. Left null (the default) if
+                // this write fails, which simply means a later revision's own history update is a
+                // no-op: the answer on screen is still correct either way, only local bookkeeping
+                // of it is not, same trade the catch below already makes.
+                _historyId = await history.RecordAsync(request.Dilemma, request.Persona, request.Weight, analysis, CancellationToken.None);
             }
             catch (Exception)
             {
@@ -317,6 +373,112 @@ public sealed partial class AnalysisViewModel(
     /// retryable failure. Does nothing if nothing has been asked yet.</summary>
     public Task RetryAsync(CancellationToken ct = default) =>
         _lastRequest is null ? Task.CompletedTask : AskAsync(_lastRequest, ct);
+
+    /// <summary>
+    /// Submits the person's answers to <see cref="OpenQuestions"/> against <see cref="RevisionToken"/>,
+    /// redeeming the free revision the original analysis earned. Does nothing if there is nothing to
+    /// revise (no analysis, no token) or if every answer is blank — the plan is "answering a subset
+    /// is the common case, answering none is refused client-side before a request is even made", so
+    /// this mirrors the server's own belt-and-braces check rather than sending a request the server
+    /// would only reject.
+    ///
+    /// <see cref="Analysis"/> is set to null for the call's duration, exactly like
+    /// <see cref="AskAsync"/>'s own opening — the page's three states are mutually exclusive
+    /// (<c>IsWorking</c>/<c>HasAnalysis</c>/<c>HasError</c>, each its own overlapping Grid child), so
+    /// the existing loading treatment can only show cleanly if the answer currently on screen steps
+    /// aside for it. It is restored — the ORIGINAL analysis, unchanged — on every outcome that
+    /// leaves the person back on this screen looking at an answer: a spent token, an unreachable
+    /// advisor, or an unexpected failure. It is deliberately NOT restored when the revision itself
+    /// is refused (a grave reclassification): the person is not coming back to look at the original
+    /// answer, they are on their way to the support screen, the same way <see cref="AskAsync"/>'s
+    /// own support branch never sets <see cref="Analysis"/> at all.
+    /// </summary>
+    public async Task ReviseAsync(IReadOnlyList<QuestionAnswer> answers, CancellationToken ct = default)
+    {
+        if (Analysis is null || RevisionToken is not { } token || _lastRequest is null)
+            return;
+
+        var nonBlank = answers.Where(a => !string.IsNullOrWhiteSpace(a.Answer)).ToList();
+        if (nonBlank.Count == 0)
+            return;
+
+        var original = Analysis;
+        RevisionNote = null;
+        Analysis = null;
+        IsWorking = true;
+        try
+        {
+            var outcome = await client.ReviseAsync(
+                new RevisionRequest(_lastRequest, token, original.Recommendation, nonBlank), ct);
+
+            if (outcome.Failure == RevisionFailure.TokenUnavailable)
+            {
+                // Not an error to shout about: the person has their answer, they have simply used
+                // the one free revision already. The action disappears rather than staying to fail
+                // the same way again.
+                Analysis = original;
+                RevisionToken = null;
+                RevisionNote = AskCopy.RevisionAlreadyUsedNote;
+                return;
+            }
+
+            if (outcome.Failure == RevisionFailure.ModelUnavailable)
+            {
+                // The advisor could not be reached, but the token was deliberately not consumed
+                // server-side (see ReviseEndpoint) — RevisionToken stays exactly as it was, so
+                // CanRevise stays true and the person can simply try again.
+                Analysis = original;
+                RevisionNote = AskCopy.RevisionUnavailableNote;
+                return;
+            }
+
+            var decision = outcome.Decision!;
+
+            if (decision.Support is not null)
+            {
+                // A revision that classifies graver than the original: handled exactly like any
+                // other refusal (see AskAsync's own support branch). Analysis is left null — this
+                // screen renders nothing of the old answer while the page navigates to the support
+                // screen, and the original is not restored: the person is not coming back to it.
+                Support = decision.Support;
+                Balance = decision.Balance;
+                RevisionToken = null;
+                return;
+            }
+
+            Analysis = decision.Analysis;
+            Balance = decision.Balance;
+            RevisionToken = null;
+            IsRevised = true;
+
+            if (_historyId is { } id)
+            {
+                try
+                {
+                    await history.ReviseAsync(id, decision.Analysis!, CancellationToken.None);
+                }
+                catch (Exception)
+                {
+                    // Best-effort, same reasoning as AskAsync's own history write: the revised
+                    // answer the person already has on screen is worth more than a perfect history.
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            Analysis = original;
+            throw;
+        }
+        catch (Exception)
+        {
+            Analysis = original;
+            RevisionNote = AskCopy.RevisionFailedNote;
+        }
+        finally
+        {
+            IsWorking = false;
+        }
+    }
 
     /// <summary>Same "Openness low" style <see cref="ProfileViewModel.BuildSummary"/> uses for the
     /// free result screen — the coarse three-level band, never the raw score.</summary>

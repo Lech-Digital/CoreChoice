@@ -176,4 +176,33 @@ public partial class AnalysisPage : ContentPage, IQueryAttributable
 
     private async void OnChangeQuestionClicked(object? sender, EventArgs e) =>
         await Shell.Current.GoToAsync("..");
+
+    /// <summary>
+    /// "Answer these" — opens the sheet, then submits whatever was typed. Does nothing further if
+    /// the sheet was dismissed without submitting (<see cref="Controls.RevisionSheet.ShowAsync"/>
+    /// returns null); every-answer-blank and "nothing to revise" are both guarded again inside
+    /// <see cref="AnalysisViewModel.ReviseAsync"/> itself, so this is not the only thing standing
+    /// between a careless tap and a wasted round trip.
+    ///
+    /// After the call, checks <see cref="AnalysisViewModel.Support"/> exactly the way
+    /// <see cref="OnAppearing"/> already does for the initial ask: a revision whose added context
+    /// classifies graver than the original is handled as the refusal it is, navigating to the
+    /// support screen rather than leaving this page showing nothing.
+    /// </summary>
+    private async void OnAnswerTheseClicked(object? sender, EventArgs e)
+    {
+        var answers = await Revision.ShowAsync(_viewModel.OpenQuestions);
+        if (answers is null)
+            return;
+
+        await _viewModel.ReviseAsync(answers);
+
+        if (_viewModel.Support is { } support && _viewModel.SupportKind is { } kind)
+        {
+            await Shell.Current.GoToAsync(nameof(SupportPage), new Dictionary<string, object>
+            {
+                ["Support"] = new SupportViewModel(kind, support.Direction, CurrentLanguage.Code()),
+            });
+        }
+    }
 }

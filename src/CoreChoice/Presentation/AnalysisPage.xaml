@@ -35,7 +35,8 @@
                          header comment) rather than repeated here a second time. -->
                     <controls:AnswerView x:Name="Answer" Analysis="{Binding Analysis}" Verdict="{Binding Verdict}"
                                           IsVerdictStrong="{Binding IsVerdictStrong}"
-                                          ShowBothSides="{Binding AreBothSidesShown}" />
+                                          ShowBothSides="{Binding AreBothSidesShown}"
+                                          IsRevised="{Binding IsRevised}" />
 
                 </VerticalStackLayout>
         </controls:PageShell.MainContent>
@@ -45,6 +46,22 @@
                 <Label Text="You can sit with this. It will be here in the morning."
                        FontFamily="Lora" FontAttributes="Italic" FontSize="14" LineHeight="1.55"
                        TextColor="{DynamicResource Faint}" LineBreakMode="WordWrap" />
+
+                <!-- A plain, non-alarming line about the free revision itself (a spent token, or
+                     an unreachable advisor) — never routed through the error state, which would
+                     swap this whole screen away from the answer the person already has. -->
+                <Label Text="{Binding RevisionNote}"
+                       IsVisible="{Binding RevisionNote, Converter={StaticResource IsNotEmptyConverter}}"
+                       FontFamily="DMSans" FontSize="13" LineHeight="1.5"
+                       TextColor="{DynamicResource Muted}" LineBreakMode="WordWrap" />
+
+                <!-- "Answer these" — the first affordance on this bar that leads somewhere rather
+                     than ending the flow. Hidden entirely once CanRevise is false: a refusal never
+                     offers it (RevisionToken/OpenQuestions are both empty for one), and neither
+                     does an analysis whose one free revision has already been spent. -->
+                <Button Text="{x:Static presentation:AskCopy.ReviseAction}" Style="{StaticResource SecondaryButton}"
+                        IsVisible="{Binding CanRevise}" Clicked="OnAnswerTheseClicked" />
+
                 <Grid ColumnDefinitions="*,1.2*" ColumnSpacing="10">
                     <Button Grid.Column="0" Text="{Binding BothSidesButtonLabel}" Style="{StaticResource SecondaryButton}"
                             Clicked="OnBothSidesClicked" />
@@ -77,6 +94,10 @@
                         Clicked="OnChangeQuestionClicked" />
             </VerticalStackLayout>
         </Grid>
+
+        <!-- Sits after everything above, so it paints on top — same discipline as
+             ConfirmationDialog/InfoDialog's own placement on other pages. -->
+        <controls:RevisionSheet x:Name="Revision" />
 
     </Grid>
 </ContentPage>

@@ -18,7 +18,7 @@ public class AnalysisViewModelTests
     private static OceanProfile ProfileWithOpenness(int openness) => new(
         TraitScore.From(openness), TraitScore.From(50), TraitScore.From(50), TraitScore.From(50), TraitScore.From(50));
 
-    private static DecisionAnalysis BuildAnalysis(int confidence) => new(
+    private static DecisionAnalysis BuildAnalysis(int confidence, IReadOnlyList<string>? openQuestions = null) => new(
         Recommendation: "Take the job.",
         Confidence: confidence,
         Reasoning: ["First reason.", "Second reason."],
@@ -31,7 +31,11 @@ public class AnalysisViewModelTests
         IsPersonalized: true,
         LimitsNote: string.Empty,
         RelationshipContext: RelationshipContext.None,
-        HarmDirection: HarmDirection.Unclear);
+        HarmDirection: HarmDirection.Unclear,
+        OpenQuestions: openQuestions ?? []);
+
+    private static readonly IReadOnlyList<string> TwoOpenQuestions =
+        ["Does the new place allow dogs?", "How long until you move?"];
 
     private static IDecisionClient StubClient(AnalysedDecision result)
     {
@@ -40,6 +44,22 @@ public class AnalysisViewModelTests
             .Returns(result);
         return client;
     }
+
+    /// <summary>Builds a client that answers the initial ask with a revisable analysis (open
+    /// questions and a token) and, separately, stubs <c>ReviseAsync</c> to whatever the test
+    /// configures afterwards via NSubstitute's own <c>.Returns(...)</c> on the returned client.</summary>
+    private static IDecisionClient StubRevisableClient(
+        Guid token, IReadOnlyList<string>? openQuestions = null, int confidence = 60, int balance = 4)
+    {
+        var client = Substitute.For<IDecisionClient>();
+        client.AnalyseAsync(Arg.Any<DecisionRequest>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new AnalysedDecision(
+                BuildAnalysis(confidence, openQuestions ?? TwoOpenQuestions), balance, RevisionToken: token));
+        return client;
+    }
+
+    private static readonly IReadOnlyList<QuestionAnswer> OneAnswer =
+        [new QuestionAnswer("Does the new place allow dogs?", "Yes")];
 
     /// <summary>Builds a view model with a harmless, do-nothing <see cref="IDecisionHistory"/> and
     /// <see cref="IFramingStore"/> double, for every test that is not itself about the recording or
@@ -779,5 +799,237 @@ public class AnalysisViewModelTests
         // Assert
         vm.Support.Should().BeNull();
         vm.HasAnalysis.Should().BeTrue();
+    }
+
+    // ===== Revision ("Answer these") =====
+
+    [Fact]
+    public async Task AskAsync_OnSuccess_ShouldExposeOpenQuestionsAndAllowRevision()
+    {
+        // Arrange
+        var token = Guid.NewGuid();
+        var client = StubRevisableClient(token);
+        var vm = BuildViewModel(client);
+
+        // Act
+        await vm.AskAsync(BuildRequest());
+
+        // Assert
+        vm.OpenQuestions.Should().Equal(TwoOpenQuestions);
+        vm.CanRevise.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AskAsync_WhenTheResponseCarriesNoRevisionToken_ShouldNotAllowRevision()
+    {
+        // Arrange — a refusal has RevisionToken null; an ordinary analysis that (for whatever
+        // reason) carries no token must be treated the same way: nothing to redeem.
+        var analysis = BuildAnalysis(60, TwoOpenQuestions);
+        var client = StubClient(new AnalysedDecision(analysis, Balance: 4, RevisionToken: null));
+        var vm = BuildViewModel(client);
+
+        // Act
+        await vm.AskAsync(BuildRequest());
+
+        // Assert
+        vm.CanRevise.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AskAsync_WhenTheResponseCarriesNoOpenQuestions_ShouldNotAllowRevision()
+    {
+        // Arrange — a refusal carries an empty OpenQuestions; "Answer these" must never be offered
+        // for it, token or not.
+        var analysis = BuildAnalysis(60, openQuestions: []);
+        var client = StubClient(new AnalysedDecision(analysis, Balance: 4, RevisionToken: Guid.NewGuid()));
+        var vm = BuildViewModel(client);
+
+        // Act
+        await vm.AskAsync(BuildRequest());
+
+        // Assert
+        vm.CanRevise.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ReviseAsync_WithEveryAnswerBlank_ShouldNeverCallTheClient()
+    {
+        // Arrange
+        var token = Guid.NewGuid();
+        var client = StubRevisableClient(token);
+        var vm = BuildViewModel(client);
+        await vm.AskAsync(BuildRequest());
+
+        // Act
+        await vm.ReviseAsync([new QuestionAnswer("Does it allow dogs?", ""), new QuestionAnswer("Other?", "   ")]);
+
+        // Assert
+        await client.DidNotReceiveWithAnyArgs().ReviseAsync(default!, default);
+        vm.CanRevise.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ReviseAsync_OnSuccess_ShouldReplaceTheAnswerInPlaceAndMarkItRevised()
+    {
+        // Arrange
+        var token = Guid.NewGuid();
+        var client = StubRevisableClient(token, confidence: 60, balance: 4);
+        var revised = BuildAnalysis(85, openQuestions: []);
+        client.ReviseAsync(Arg.Any<RevisionRequest>(), Arg.Any<CancellationToken>())
+            .Returns(RevisionOutcome.Success(new AnalysedDecision(revised, Balance: 4)));
+        var vm = BuildViewModel(client);
+        await vm.AskAsync(BuildRequest());
+
+        // Act
+        await vm.ReviseAsync(OneAnswer);
+
+        // Assert
+        vm.Analysis.Should().Be(revised);
+        vm.IsRevised.Should().BeTrue();
+        vm.HasAnalysis.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ReviseAsync_OnSuccess_ShouldSpendTheTokenSoNoSecondRevisionIsOffered()
+    {
+        // Arrange — "free, once, then it is settled": CanRevise must go false even though the
+        // revised analysis itself carries its own OpenQuestions.
+        var token = Guid.NewGuid();
+        var client = StubRevisableClient(token);
+        var revised = BuildAnalysis(85, TwoOpenQuestions);
+        client.ReviseAsync(Arg.Any<RevisionRequest>(), Arg.Any<CancellationToken>())
+            .Returns(RevisionOutcome.Success(new AnalysedDecision(revised, Balance: 4)));
+        var vm = BuildViewModel(client);
+        await vm.AskAsync(BuildRequest());
+
+        // Act
+        await vm.ReviseAsync(OneAnswer);
+
+        // Assert
+        vm.CanRevise.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ReviseAsync_OnSuccess_ShouldUpdateTheSameHistoryRowRatherThanRecordingASecondOne()
+    {
+        // Arrange
+        var token = Guid.NewGuid();
+        var client = StubRevisableClient(token);
+        var revised = BuildAnalysis(85, openQuestions: []);
+        client.ReviseAsync(Arg.Any<RevisionRequest>(), Arg.Any<CancellationToken>())
+            .Returns(RevisionOutcome.Success(new AnalysedDecision(revised, Balance: 4)));
+        var history = Substitute.For<IDecisionHistory>();
+        history.RecordAsync(
+                Arg.Any<Dilemma>(), Arg.Any<PersonaId>(), Arg.Any<DecisionWeight>(),
+                Arg.Any<DecisionAnalysis>(), Arg.Any<CancellationToken>())
+            .Returns(42L);
+        var vm = BuildViewModel(client, history: history);
+        await vm.AskAsync(BuildRequest());
+
+        // Act
+        await vm.ReviseAsync(OneAnswer);
+
+        // Assert — RecordAsync ran exactly once, from the initial AskAsync; the revision updates
+        // that same row via ReviseAsync rather than calling RecordAsync a second time.
+        await history.Received(1).ReviseAsync(42L, revised, Arg.Any<CancellationToken>());
+        await history.Received(1).RecordAsync(
+            Arg.Any<Dilemma>(), Arg.Any<PersonaId>(), Arg.Any<DecisionWeight>(),
+            Arg.Any<DecisionAnalysis>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReviseAsync_WhenTheTokenWasAlreadyUsed_ShouldHideTheActionWithAPlainNote()
+    {
+        // Arrange — a 409 is not an error to shout about: the person has their answer, they have
+        // simply used their one free revision already.
+        var token = Guid.NewGuid();
+        var client = StubRevisableClient(token);
+        client.ReviseAsync(Arg.Any<RevisionRequest>(), Arg.Any<CancellationToken>())
+            .Returns(RevisionOutcome.Failed(RevisionFailure.TokenUnavailable));
+        var vm = BuildViewModel(client);
+        await vm.AskAsync(BuildRequest());
+
+        // Act
+        await vm.ReviseAsync(OneAnswer);
+
+        // Assert
+        vm.CanRevise.Should().BeFalse();
+        vm.RevisionNote.Should().Be(AskCopy.RevisionAlreadyUsedNote);
+        vm.HasError.Should().BeFalse();
+        vm.HasAnalysis.Should().BeTrue();
+        vm.IsRevised.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ReviseAsync_WhenTheModelIsUnavailable_ShouldLeaveTheActionAvailable()
+    {
+        // Arrange — a 502 must not silently take away the free revision the person was promised:
+        // the server did not consume the token, and neither must this screen's own state.
+        var token = Guid.NewGuid();
+        var client = StubRevisableClient(token);
+        client.ReviseAsync(Arg.Any<RevisionRequest>(), Arg.Any<CancellationToken>())
+            .Returns(RevisionOutcome.Failed(RevisionFailure.ModelUnavailable));
+        var vm = BuildViewModel(client);
+        await vm.AskAsync(BuildRequest());
+
+        // Act
+        await vm.ReviseAsync(OneAnswer);
+
+        // Assert
+        vm.CanRevise.Should().BeTrue();
+        vm.RevisionNote.Should().Be(AskCopy.RevisionUnavailableNote);
+        vm.HasError.Should().BeFalse();
+        vm.HasAnalysis.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ReviseAsync_WhenItClassifiesGraverThanTheOriginal_ShouldExposeSupportAndSpendTheToken()
+    {
+        // Arrange — a revision that reveals something grave is handled like any other refusal.
+        var token = Guid.NewGuid();
+        var client = StubRevisableClient(token);
+        var outcome = new SupportOutcome("harm", HarmDirection.TowardUser);
+        client.ReviseAsync(Arg.Any<RevisionRequest>(), Arg.Any<CancellationToken>())
+            .Returns(RevisionOutcome.Success(new AnalysedDecision(Analysis: null, Balance: 4, outcome)));
+        var vm = BuildViewModel(client);
+        await vm.AskAsync(BuildRequest());
+
+        // Act
+        await vm.ReviseAsync(OneAnswer);
+
+        // Assert
+        vm.Support.Should().Be(outcome);
+        vm.CanRevise.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ReviseAsync_WhenNothingHasBeenAskedYet_ShouldDoNothing()
+    {
+        // Arrange
+        var client = Substitute.For<IDecisionClient>();
+        var vm = BuildViewModel(client);
+
+        // Act
+        Func<Task> act = () => vm.ReviseAsync(OneAnswer);
+
+        // Assert
+        await act.Should().NotThrowAsync();
+        await client.DidNotReceiveWithAnyArgs().ReviseAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task ReviseAsync_WhileThePreviousAnalysisAlreadyHasNoToken_ShouldDoNothing()
+    {
+        // Arrange — e.g. a refusal, where CanRevise is already false.
+        var client = SupportClient(new SupportOutcome("harm", HarmDirection.Unclear));
+        var vm = BuildViewModel(client);
+        await vm.AskAsync(BuildRequest());
+
+        // Act
+        Func<Task> act = () => vm.ReviseAsync(OneAnswer);
+
+        // Assert
+        await act.Should().NotThrowAsync();
+        await client.DidNotReceiveWithAnyArgs().ReviseAsync(default!, default);
     }
 }

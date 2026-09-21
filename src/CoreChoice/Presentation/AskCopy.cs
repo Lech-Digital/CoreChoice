@@ -79,4 +79,42 @@ public static class AskCopy
 
     /// <summary>The link beside <see cref="GenericAnswerNote"/> into the test.</summary>
     public static string GenericAnswerAction => "Take the test";
+
+    // --- Follow-up questions / revision (1.4.0) --------------------------------------------------
+    // The frame around the model's own OpenQuestions — see DecisionAnalysis.OpenQuestions' own
+    // doc. Plain, calm, no jargon: this is a free look, not a negotiation, and the person has
+    // already spent their coin and has an answer either way.
+
+    /// <summary>The action bar's second affordance, beside "That settles it" — leads to the
+    /// revision sheet rather than ending the flow.</summary>
+    public static string ReviseAction => "Answer these";
+
+    /// <summary>Heading over the sheet's own question list.</summary>
+    public static string ReviseSheetHeading => "Answer what you can";
+
+    /// <summary>Explains the sheet is optional per question and free — this is the one free
+    /// revision the coin already paid for, not a second charge.</summary>
+    public static string ReviseSheetIntro =>
+        "Skip anything you're not sure about. This won't cost you another coin.";
+
+    public static string ReviseSubmitAction => "Get the answer again";
+
+    public static string ReviseCancelAction => "Never mind";
+
+    /// <summary>The quiet line <see cref="Controls.AnswerView"/> shows once a revision has actually
+    /// replaced the answer — never alarming, since a changed recommendation from added context is
+    /// the most honest thing this product does, not a correction of a mistake.</summary>
+    public static string RevisedNote => "Revised, now that I know a bit more.";
+
+    /// <summary>Shown, quietly, when the free revision has already been used (a 409) — not an
+    /// error: the person has their answer, they have simply used it once already.</summary>
+    public static string RevisionAlreadyUsedNote => "That free revision has already been used.";
+
+    /// <summary>Shown when the advisor could not be reached (a 502) — the token was not consumed,
+    /// so this says plainly that nothing was spent and the action is still there to try again.</summary>
+    public static string RevisionUnavailableNote =>
+        "The advisor could not be reached. Nothing was spent — try again.";
+
+    /// <summary>The generic fallback for any other failure while revising.</summary>
+    public static string RevisionFailedNote => "Something went wrong. Nothing was spent — try again.";
 }

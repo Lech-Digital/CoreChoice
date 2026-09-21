@@ -33,7 +33,9 @@ public class ApiClientTests
           "kind": "analysis",
           "relationshipContext": "none",
           "support": null,
-          "balance": 4
+          "balance": 4,
+          "openQuestions": ["Does the new place allow dogs?", "How long until you move?"],
+          "revisionToken": "22222222-2222-2222-2222-222222222222"
         }
         """;
 
@@ -77,6 +79,27 @@ public class ApiClientTests
         result.Analysis.PersonalityNote.Should().Be("Your high openness favours the unfamiliar option.");
         result.Analysis.IsPersonalized.Should().BeTrue();
         result.Balance.Should().Be(4);
+        result.Analysis.OpenQuestions.Should().Equal(
+            "Does the new place allow dogs?", "How long until you move?");
+        result.RevisionToken.Should().Be(Guid.Parse("22222222-2222-2222-2222-222222222222"));
+    }
+
+    [Fact]
+    public async Task AnalyseAsync_WhenTheServerOmitsOpenQuestions_ShouldMapToAnEmptyList()
+    {
+        // Arrange — a refusal (and, defensively, any response an older server shape might send)
+        // must never surface as a null list a caller has to null-check.
+        var openQuestionsLine =
+            "\"openQuestions\": [\"Does the new place allow dogs?\", \"How long until you move?\"],";
+        var json = DecisionResponseJson.Replace(openQuestionsLine, "");
+        var handler = new StubHttpMessageHandler(StubHttpMessageHandler.Json(json));
+        var client = Build(handler);
+
+        // Act
+        var result = await client.AnalyseAsync(RequestWith(ScoredProfile));
+
+        // Assert
+        result.Analysis.OpenQuestions.Should().BeEmpty();
     }
 
     [Fact]
@@ -768,5 +791,151 @@ public class ApiClientTests
         // Assert
         result.Support.Should().BeNull();
         result.Analysis.Should().NotBeNull();
+    }
+
+    // ===== ReviseAsync (POST /api/decisions/revise) =====
+    //
+    // A spent token (409) and an unreachable advisor (502, token untouched) are expected results
+    // the caller must tell apart, not exceptions — the same reasoning as RedeemPromoCodeAsync's own
+    // block above, and why this uses SendRawAsync rather than SendAsync's automatic throw-on-failure.
+
+    private static RevisionRequest ReviseRequestWith(Guid token, OceanProfile? profile = null) => new(
+        RequestWith(profile ?? ScoredProfile),
+        token,
+        OriginalRecommendation: "Take the job in Berlin",
+        Answers: [new QuestionAnswer("Does the new place allow dogs?", "Yes")]);
+
+    [Fact]
+    public async Task ReviseAsync_WithASuccessfulResponse_ShouldReturnTheRevisedAnalysis()
+    {
+        // Arrange
+        var handler = new StubHttpMessageHandler(StubHttpMessageHandler.Json(DecisionResponseJson));
+        var client = Build(handler);
+
+        // Act
+        var outcome = await client.ReviseAsync(ReviseRequestWith(Guid.NewGuid()));
+
+        // Assert
+        outcome.Failure.Should().BeNull();
+        outcome.Decision.Should().NotBeNull();
+        outcome.Decision!.Analysis!.Recommendation.Should().Be("Take the job in Berlin");
+    }
+
+    [Fact]
+    public async Task ReviseAsync_ShouldPostTheTokenOptionsAndAnswersToApiDecisionsRevise()
+    {
+        // Arrange
+        var handler = new StubHttpMessageHandler(StubHttpMessageHandler.Json(DecisionResponseJson));
+        var client = Build(handler);
+        var token = Guid.NewGuid();
+
+        // Act
+        await client.ReviseAsync(ReviseRequestWith(token));
+
+        // Assert
+        var request = handler.Requests.Single();
+        request.Method.Should().Be(HttpMethod.Post);
+        request.RequestUri!.AbsolutePath.Should().Be("/api/decisions/revise");
+        using var doc = JsonDocument.Parse(handler.RequestBodies.Single());
+        doc.RootElement.GetProperty("deviceId").GetGuid().Should().Be(DeviceId);
+        doc.RootElement.GetProperty("revisionToken").GetGuid().Should().Be(token);
+        doc.RootElement.GetProperty("originalRecommendation").GetString().Should().Be("Take the job in Berlin");
+        var answers = doc.RootElement.GetProperty("answers");
+        answers.GetArrayLength().Should().Be(1);
+        answers[0].GetProperty("question").GetString().Should().Be("Does the new place allow dogs?");
+        answers[0].GetProperty("answer").GetString().Should().Be("Yes");
+    }
+
+    [Fact]
+    public async Task ReviseAsync_When409_ShouldReturnTokenUnavailableRatherThanThrowing()
+    {
+        // Arrange — the free revision has already been used; not a transport failure.
+        var handler = new StubHttpMessageHandler(
+            StubHttpMessageHandler.Json(
+                """{"error":"This revision has already been used."}""", HttpStatusCode.Conflict));
+        var client = Build(handler);
+
+        // Act
+        var outcome = await client.ReviseAsync(ReviseRequestWith(Guid.NewGuid()));
+
+        // Assert
+        outcome.Decision.Should().BeNull();
+        outcome.Failure.Should().Be(RevisionFailure.TokenUnavailable);
+    }
+
+    [Fact]
+    public async Task ReviseAsync_When502_ShouldReturnModelUnavailableRatherThanThrowing()
+    {
+        // Arrange — the advisor could not be reached; the token was NOT consumed server-side, and
+        // this outcome is what tells the view model to leave the free revision offered.
+        var handler = new StubHttpMessageHandler(
+            StubHttpMessageHandler.Json(
+                """{"error":"The advisor is temporarily unavailable. Please try again."}""",
+                HttpStatusCode.BadGateway));
+        var client = Build(handler);
+
+        // Act
+        var outcome = await client.ReviseAsync(ReviseRequestWith(Guid.NewGuid()));
+
+        // Assert
+        outcome.Decision.Should().BeNull();
+        outcome.Failure.Should().Be(RevisionFailure.ModelUnavailable);
+    }
+
+    [Fact]
+    public async Task ReviseAsync_WhenTheServerRefusesWithSupport_ShouldReturnTheOutcomeInsteadOfAnAnalysis()
+    {
+        // Arrange — the added context classified graver than the original; handled the same way
+        // POST /api/decisions itself is.
+        var json = """
+        {
+          "recommendation": "", "confidence": 0, "reasoning": [], "options": [],
+          "personalityNote": "", "personalized": false, "limitsNote": "",
+          "kind": "support",
+          "relationshipContext": "harm_or_coercion",
+          "support": { "kind": "harm", "direction": "toward_user" },
+          "balance": 4
+        }
+        """;
+        var handler = new StubHttpMessageHandler(StubHttpMessageHandler.Json(json));
+        var client = Build(handler);
+
+        // Act
+        var outcome = await client.ReviseAsync(ReviseRequestWith(Guid.NewGuid()));
+
+        // Assert
+        outcome.Failure.Should().BeNull();
+        outcome.Decision!.Analysis.Should().BeNull();
+        outcome.Decision.Support.Should().Be(new SupportOutcome("harm", HarmDirection.TowardUser));
+    }
+
+    [Fact]
+    public async Task ReviseAsync_When429_ShouldThrowDecisionUnavailable()
+    {
+        // Arrange — a status this endpoint's own contract does not document (the client's own
+        // gating should have prevented a 400; a genuine rate limit still falls through to the
+        // ordinary exception path) must still surface as an exception, not silently as an outcome.
+        var handler = new StubHttpMessageHandler(
+            StubHttpMessageHandler.Json("""{"error":"Too many requests."}""", HttpStatusCode.TooManyRequests));
+        var client = Build(handler);
+
+        // Act
+        Func<Task> act = async () => await client.ReviseAsync(ReviseRequestWith(Guid.NewGuid()));
+
+        // Assert
+        await act.Should().ThrowAsync<DecisionUnavailableException>();
+    }
+
+    [Fact]
+    public async Task ReviseAsync_WhenTheServerIsUnreachable_ShouldThrowDecisionUnavailable()
+    {
+        // Arrange
+        var client = BuildThrowing(new HttpRequestException("no signal"));
+
+        // Act
+        Func<Task> act = async () => await client.ReviseAsync(ReviseRequestWith(Guid.NewGuid()));
+
+        // Assert
+        await act.Should().ThrowAsync<DecisionUnavailableException>();
     }
 }

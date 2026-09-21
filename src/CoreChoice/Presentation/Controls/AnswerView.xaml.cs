@@ -9,8 +9,15 @@ namespace CoreChoice.Presentation.Controls;
 /// </summary>
 public partial class AnswerView : ContentView
 {
-    public static readonly BindableProperty AnalysisProperty =
-        BindableProperty.Create(nameof(Analysis), typeof(DecisionAnalysis), typeof(AnswerView));
+    public static readonly BindableProperty AnalysisProperty = BindableProperty.Create(
+        nameof(Analysis), typeof(DecisionAnalysis), typeof(AnswerView),
+        // Notifies HasWhatWouldChangeThisSection too — that computed property reads Analysis'
+        // own LimitsNote and OpenQuestions, and a whole-object swap (a fresh analysis, or a
+        // revision replacing one in place) is not itself a change to either sub-property, so
+        // nothing would tell a classic binding on HasWhatWouldChangeThisSection to re-evaluate
+        // without this.
+        propertyChanged: (bindable, _, _) =>
+            ((AnswerView)bindable).OnPropertyChanged(nameof(HasWhatWouldChangeThisSection)));
 
     public static readonly BindableProperty VerdictProperty =
         BindableProperty.Create(nameof(Verdict), typeof(string), typeof(AnswerView), string.Empty);
@@ -24,6 +31,13 @@ public partial class AnswerView : ContentView
     /// consumer that ever sets this to false, driven by its own "Both sides" toggle.</summary>
     public static readonly BindableProperty ShowBothSidesProperty =
         BindableProperty.Create(nameof(ShowBothSides), typeof(bool), typeof(AnswerView), true);
+
+    /// <summary>Whether this answer was replaced by a free revision — either just now (live, on
+    /// <see cref="AnalysisPage"/>) or at some point in the past (reopened from
+    /// <see cref="AnswerDetailPage"/>). Drives the quiet <see cref="AskCopy.RevisedNote"/> line;
+    /// see <c>PastDecision.IsRevised</c> for where the flag itself lives.</summary>
+    public static readonly BindableProperty IsRevisedProperty =
+        BindableProperty.Create(nameof(IsRevised), typeof(bool), typeof(AnswerView), false);
 
     public AnswerView() => InitializeComponent();
 
@@ -55,6 +69,22 @@ public partial class AnswerView : ContentView
         get => (bool)GetValue(ShowBothSidesProperty);
         set => SetValue(ShowBothSidesProperty, value);
     }
+
+    public bool IsRevised
+    {
+        get => (bool)GetValue(IsRevisedProperty);
+        set => SetValue(IsRevisedProperty, value);
+    }
+
+    /// <summary>
+    /// Whether the "WHAT WOULD CHANGE THIS ANSWER" card has anything to show. Distinct from the
+    /// old rule (LimitsNote alone, shown only from DeepEntanglement up): OpenQuestions is produced
+    /// for every analysis now, so this card is the union of the two rather than gated on LimitsNote
+    /// alone — otherwise an ordinary, non-interpersonal analysis would carry answerable questions
+    /// with nowhere on screen to show them.
+    /// </summary>
+    public bool HasWhatWouldChangeThisSection =>
+        !string.IsNullOrEmpty(Analysis?.LimitsNote) || (Analysis?.OpenQuestions.Count ?? 0) > 0;
 
     /// <summary>The long-term nudge's own link into the test — the same Profile tab route
     /// <c>DilemmaPage</c>'s post-skip strip reaches. Navigating from a shared control rather than

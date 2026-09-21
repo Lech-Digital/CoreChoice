@@ -74,21 +74,47 @@
             </VerticalStackLayout>
         </Border>
 
-        <!-- LimitsNote is empty unless Interpersonal is true (see DecisionAnalysis's own doc
-             comment); IsNotEmptyConverter is the app's existing mechanism for "shown only when
-             non-empty" (see CoinsPage.xaml / ProfilePage.xaml), used here rather than inventing a
-             second one alongside IsPersonalized's plain-bool check above. Same visual treatment
-             and theme tokens as the PersonalityNote card immediately above it. -->
+        <!-- Shown whenever there is either a LimitsNote (empty unless Interpersonal — see
+             DecisionAnalysis's own doc) or OpenQuestions to show (produced for every analysis —
+             see HasWhatWouldChangeThisSection's own doc for why this is the union of the two
+             rather than gated on LimitsNote alone). IsNotEmptyConverter is the app's existing
+             mechanism for "shown only when non-empty" (see CoinsPage.xaml / ProfilePage.xaml).
+             Same visual treatment and theme tokens as the PersonalityNote card above. -->
         <Border Style="{StaticResource AccentCardBorder}" Padding="18,18,18,20" Margin="0,0,0,22"
-                IsVisible="{Binding Analysis.LimitsNote, Converter={StaticResource IsNotEmptyConverter}}">
-            <VerticalStackLayout Spacing="11">
+                IsVisible="{Binding HasWhatWouldChangeThisSection}">
+            <VerticalStackLayout Spacing="14">
                 <Label Text="WHAT WOULD CHANGE THIS ANSWER" Style="{StaticResource MicroLabel}"
                        TextColor="{DynamicResource Accent}" FontSize="11" />
                 <Label Text="{Binding Analysis.LimitsNote}"
+                       IsVisible="{Binding Analysis.LimitsNote, Converter={StaticResource IsNotEmptyConverter}}"
                        FontFamily="Lora" FontSize="16" LineHeight="1.6"
                        TextColor="{DynamicResource InkSoft}" LineBreakMode="WordWrap" />
+
+                <!-- The two or three questions themselves — an empty OpenQuestions (a refusal,
+                     which never reaches this control, or an older server response) renders
+                     nothing here, so no separate IsVisible is needed for this list on its own. -->
+                <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding Analysis.OpenQuestions}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <Grid ColumnDefinitions="16,9,*">
+                                <Ellipse Grid.Column="0" WidthRequest="5" HeightRequest="5"
+                                         Fill="{DynamicResource Accent}" VerticalOptions="Start" Margin="0,8,0,0" />
+                                <Label Grid.Column="2" Text="{Binding .}"
+                                       FontFamily="Lora" FontSize="15" LineHeight="1.5"
+                                       TextColor="{DynamicResource InkSoft}" LineBreakMode="WordWrap" />
+                            </Grid>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
             </VerticalStackLayout>
         </Border>
+
+        <!-- The quiet note once this answer has actually been revised — either just now (live) or
+             at some point before (reopened from history). Never alarming: a recommendation that
+             moved because the person supplied a fact is the most honest thing this product does. -->
+        <Label Text="{x:Static presentation:AskCopy.RevisedNote}" IsVisible="{Binding IsRevised}"
+               FontFamily="DMSans" FontAttributes="Italic" FontSize="12.5"
+               TextColor="{DynamicResource Faint}" Margin="0,0,0,4" LineBreakMode="WordWrap" />
 
         <VerticalStackLayout Spacing="15" BindableLayout.ItemsSource="{Binding Analysis.Reasoning}">
             <BindableLayout.ItemTemplate>

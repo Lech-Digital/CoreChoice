@@ -154,7 +154,6 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
         DecisionRequest request, Guid? framingId = null, bool followUpAnswered = false, CancellationToken ct = default)
     {
         var deviceId = await deviceIdentity.GetOrCreateAsync(ct);
-        var profile = request.Profile;
 
         var body = new
         {
@@ -166,16 +165,7 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
             // The server decides whether an analysis is personalized, not the client: sending a
             // null profile is what makes the answer unpersonalized, regardless of whether the
             // person has ever taken the test.
-            profile = profile.IsPresent
-                ? new
-                {
-                    openness = profile.Openness.Value,
-                    conscientiousness = profile.Conscientiousness.Value,
-                    extraversion = profile.Extraversion.Value,
-                    agreeableness = profile.Agreeableness.Value,
-                    neuroticism = profile.Neuroticism.Value,
-                }
-                : null,
+            profile = BuildProfileDto(request.Profile),
             // The receipt from a successful framing (null for a manual ask, which has none): the
             // server charged one coin when it drafted the options, and redeems that same coin here
             // rather than charging a second one for the analysis it already paid for. Sending null
@@ -189,16 +179,90 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
         };
 
         var response = await SendAsync(HttpMethod.Post, "api/decisions", body, ct);
+        return await MapDecisionResponseAsync(response, ct);
+    }
+
+    /// <summary>
+    /// Calls <c>POST /api/decisions/revise</c>, which redeems <see cref="AnalysedDecision.RevisionToken"/>
+    /// for one free revision. Uses <see cref="SendRawAsync"/>, not <see cref="SendAsync"/> — like
+    /// <see cref="RedeemPromoCodeAsync"/>, a spent token (409) and an unreachable advisor (502, the
+    /// token left untouched) are expected results the caller must tell apart, not exceptions. Any
+    /// other status this endpoint can return (a 400 the client's own gating should have prevented, a
+    /// genuinely unreachable server) still falls through to <see cref="ThrowForFailureAsync"/>.
+    /// </summary>
+    public async Task<RevisionOutcome> ReviseAsync(RevisionRequest request, CancellationToken ct = default)
+    {
+        var deviceId = await deviceIdentity.GetOrCreateAsync(ct);
+        var dilemma = request.Request.Dilemma;
+
+        var body = new
+        {
+            deviceId,
+            revisionToken = request.RevisionToken,
+            options = dilemma.Options,
+            context = dilemma.Context,
+            persona = request.Request.Persona.Value,
+            weight = request.Request.Weight.Value,
+            profile = BuildProfileDto(request.Request.Profile),
+            originalRecommendation = request.OriginalRecommendation,
+            answers = request.Answers.Select(a => new { question = a.Question, answer = a.Answer }),
+        };
+
+        var response = await SendRawAsync(HttpMethod.Post, "api/decisions/revise", body, ct);
+
+        switch ((int)response.StatusCode)
+        {
+            case 200:
+                return RevisionOutcome.Success(await MapDecisionResponseAsync(response, ct));
+
+            case 409:
+                return RevisionOutcome.Failed(RevisionFailure.TokenUnavailable);
+
+            case 502:
+                return RevisionOutcome.Failed(RevisionFailure.ModelUnavailable);
+
+            default:
+                await ThrowForFailureAsync(response, ct);
+                // ThrowForFailureAsync always throws for a status code that reaches its default
+                // branch (EnsureSuccessStatusCode); this is unreachable but keeps the compiler happy.
+                throw new MalformedAdvisorResponseException(
+                    $"unexpected status {(int)response.StatusCode} from revision");
+        }
+    }
+
+    /// <summary>The wire shape a personalized request's profile takes — null makes the analysis
+    /// unpersonalized regardless of whether the person has ever taken the test. Shared by
+    /// <see cref="AnalyseAsync"/> and <see cref="ReviseAsync"/> so the two never drift apart.</summary>
+    private static object? BuildProfileDto(OceanProfile profile) =>
+        profile.IsPresent
+            ? new
+            {
+                openness = profile.Openness.Value,
+                conscientiousness = profile.Conscientiousness.Value,
+                extraversion = profile.Extraversion.Value,
+                agreeableness = profile.Agreeableness.Value,
+                neuroticism = profile.Neuroticism.Value,
+            }
+            : null;
+
+    /// <summary>
+    /// Parses a 200 from either <see cref="AnalyseAsync"/> or <see cref="ReviseAsync"/> — both
+    /// answer with the same <see cref="DecisionResponseDto"/> shape, discriminated by
+    /// <c>Kind</c> exactly the same way.
+    ///
+    /// A refusal at analysis (or revision) time. Every analysis field on the wire is empty by
+    /// construction (see DecisionResponse.Refusal on the server) — routed here, before any of it is
+    /// read, rather than built into a DecisionAnalysis with nothing in it.
+    ///
+    /// The kind alone decides this, for the same reason FrameAsync's branch does, and it matters
+    /// more here: falling through with an unreadable "support" object would build an all-empty
+    /// DecisionAnalysis, and that one DOES get written to the device's permanent decision history.
+    /// See SupportOutcome for the defaults both parsers fall back to.
+    /// </summary>
+    private static async Task<AnalysedDecision> MapDecisionResponseAsync(HttpResponseMessage response, CancellationToken ct)
+    {
         var dto = await ReadAsync<DecisionResponseDto>(response, ct);
 
-        // A refusal at analysis time. Every analysis field on the wire is empty by construction
-        // (see DecisionResponse.Refusal on the server) — routed here, before any of it is read,
-        // rather than built into a DecisionAnalysis with nothing in it.
-        //
-        // The kind alone decides this, for the same reason FrameAsync's branch does, and it
-        // matters more here: falling through with an unreadable "support" object would build an
-        // all-empty DecisionAnalysis, and that one DOES get written to the device's permanent
-        // decision history. See SupportOutcome for the defaults both parsers fall back to.
         if (dto.Kind == "support")
         {
             return new AnalysedDecision(
@@ -224,9 +288,10 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
             dto.Personalized,
             dto.LimitsNote,
             RelationshipContexts.Parse(dto.RelationshipContext),
-            HarmDirection.Unclear);
+            HarmDirection.Unclear,
+            dto.OpenQuestions ?? []);
 
-        return new AnalysedDecision(analysis, dto.Balance);
+        return new AnalysedDecision(analysis, dto.Balance, RevisionToken: dto.RevisionToken);
     }
 
     private async Task<HttpResponseMessage> SendAsync(
@@ -413,9 +478,12 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
         string Option, IReadOnlyList<string> Strengths, IReadOnlyList<string> Risks);
 
     /// <summary>
-    /// The analysis half of POST /api/decisions. <c>Kind</c> and <c>Support</c> are on the wire
-    /// already and read back here so nothing silently drops them; routing a "support" response to
-    /// the support screen is Task 7's work, not this method's.
+    /// The analysis half of POST /api/decisions (and the same shape POST /api/decisions/revise
+    /// answers with). <c>Kind</c> and <c>Support</c> are on the wire already and read back here so
+    /// nothing silently drops them; routing a "support" response to the support screen is
+    /// <see cref="MapDecisionResponseAsync"/>'s job. <c>OpenQuestions</c> and <c>RevisionToken</c>
+    /// carry the free-revision offer this analysis earns — see <see cref="DecisionAnalysis.OpenQuestions"/>
+    /// and <see cref="AnalysedDecision.RevisionToken"/>.
     /// </summary>
     private sealed record DecisionResponseDto(
         string Recommendation,
@@ -428,7 +496,9 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
         string? RelationshipContext,
         string? Kind,
         SupportPayloadDto? Support,
-        int Balance);
+        int Balance,
+        IReadOnlyList<string>? OpenQuestions,
+        Guid? RevisionToken);
 
     private sealed record SupportPayloadDto(string Kind, string? Direction);
 }

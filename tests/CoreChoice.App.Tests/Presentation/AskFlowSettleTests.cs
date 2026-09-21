@@ -37,7 +37,8 @@ public class AskFlowSettleTests
         IsPersonalized: true,
         LimitsNote: string.Empty,
         RelationshipContext: RelationshipContext.None,
-        HarmDirection: HarmDirection.Unclear);
+        HarmDirection: HarmDirection.Unclear,
+        OpenQuestions: []);
 
     private static IDecisionClient SucceedingClient(Guid framingId) =>
         StubClient(new AnalysedDecision(BuildAnalysis(), Balance: 4), framingId);

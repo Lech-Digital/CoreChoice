@@ -1001,7 +1001,7 @@ public class DilemmaViewModelTests
         Weight: DecisionWeight.From(weight),
         Analysis: new DecisionAnalysis("Rec", 60, ["Because"],
             [new OptionAssessment(optionA, [], []), new OptionAssessment(optionB, [], [])],
-            string.Empty, false, LimitsNote: string.Empty, RelationshipContext: RelationshipContext.None, HarmDirection: HarmDirection.Unclear),
+            string.Empty, false, LimitsNote: string.Empty, RelationshipContext: RelationshipContext.None, HarmDirection: HarmDirection.Unclear, OpenQuestions: []),
         AskedAt: DateTimeOffset.UtcNow);
 
     [Fact]
