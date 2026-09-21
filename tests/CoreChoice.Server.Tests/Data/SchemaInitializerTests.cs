@@ -157,6 +157,90 @@ public class SchemaInitializerTests
         (await ColumnsAsync(factory, "FramingReceipts")).Should().ContainSingle(c => c == "RelationshipContext");
     }
 
+    [Fact]
+    public async Task InitializeAsync_OnADatabaseThatPredatesPurchaseRedemptions_ShouldCreateTheTable()
+    {
+        // Arrange — the live database does not yet have PurchaseRedemptions because it predates
+        // this task. EnsureCreated will not create it (EnsureCreated does nothing to a database
+        // that already exists), so only the explicit CREATE TABLE IF NOT EXISTS statement can. Drop
+        // the table that was created by EnsureCreated on a fresh database to simulate the live
+        // volume's state just before this deployment.
+        var factory = InMemoryDb.Create();
+        await SchemaInitializer.InitializeAsync(factory);
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            await db.Database.ExecuteSqlRawAsync("""DROP TABLE "PurchaseRedemptions";""");
+        }
+
+        // Act
+        await SchemaInitializer.InitializeAsync(factory);
+
+        // Assert
+        var columns = await ColumnsAsync(factory, "PurchaseRedemptions");
+        columns.Should().Contain("PurchaseToken", "EnsureCreated never creates a table in a " +
+            "database that already exists, so only the explicit statement can");
+        columns.Should().Contain("DeviceId");
+        columns.Should().Contain("ProductId");
+        columns.Should().Contain("OrderId");
+        columns.Should().Contain("CoinsGranted");
+        columns.Should().Contain("RedeemedAt");
+    }
+
+    [Fact]
+    public async Task InitializeAsync_OnATableCreatedByTheRawStatement_ShouldRejectASecondRowWithTheSamePurchaseToken()
+    {
+        // Arrange — the purchase token is the primary key and IS the once-only redemption
+        // guarantee. A second insert for the same token must fail at the database. Simulate the
+        // live database state just before this deployment, then run initialization to create the
+        // table via raw SQL, and attempt to violate the constraint.
+        var factory = InMemoryDb.Create();
+        await SchemaInitializer.InitializeAsync(factory);
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            await db.Database.ExecuteSqlRawAsync("""DROP TABLE "PurchaseRedemptions";""");
+        }
+
+        await SchemaInitializer.InitializeAsync(factory);
+
+        // Insert the first row via the EF model
+        var token = "test_token_12345";
+        var deviceId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            db.PurchaseRedemptions.Add(new PurchaseRedemption
+            {
+                PurchaseToken = token,
+                DeviceId = deviceId,
+                ProductId = "test_product",
+                OrderId = "test_order",
+                CoinsGranted = 100,
+                RedeemedAt = now,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        // Act — attempt to insert a second row with the same token but different device
+        var act = async () =>
+        {
+            await using var db = await factory.CreateDbContextAsync();
+            var differentDevice = Guid.NewGuid();
+            db.PurchaseRedemptions.Add(new PurchaseRedemption
+            {
+                PurchaseToken = token,
+                DeviceId = differentDevice,
+                ProductId = "test_product",
+                OrderId = "test_order",
+                CoinsGranted = 100,
+                RedeemedAt = now,
+            });
+            await db.SaveChangesAsync();
+        };
+
+        // Assert
+        await act.Should().ThrowAsync<DbUpdateException>();
+    }
+
     private static async Task<IReadOnlyList<string>> ColumnsAsync(
         IDbContextFactory<ServerDbContext> factory, string table)
     {
