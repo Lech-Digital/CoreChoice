@@ -33,6 +33,16 @@ internal sealed class CoreChoiceAppFactory(IGeminiClient gemini, params IInterce
     {
         builder.UseEnvironment(Environments.Development);
 
+        // UseSetting, not ConfigureAppConfiguration: Program.cs reads Play configuration from
+        // builder.Configuration, and selects the purchase validator, before app.Build() runs — see
+        // CompositionRootTests.Boot_WithACorruptPlayServiceAccountKey for the same reasoning.
+        // PlayValidatorSelection no longer looks at the environment name at all (that was the
+        // bug), so every test host needs this positive opt-in now that no test configures a real
+        // key: without it, every endpoint test here would fail server startup, not just the ones
+        // that actually exercise billing. Tests that want the real Google validator still override
+        // it below via PlayValidator.
+        builder.UseSetting("Play:AllowDevValidator", "true");
+
         builder.ConfigureLogging(logging => logging.AddProvider(Logs));
 
         builder.ConfigureServices(services =>

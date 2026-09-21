@@ -55,9 +55,10 @@ else
 builder.Services.AddSingleton<IClientIpHasher>(new ClientIpHasher(ipSalt));
 
 // ---- Play validation ------------------------------------------------------------------------
-// Production refuses to start without a readable service-account key: see PlayValidatorSelection.
+// Refuses to start without a readable service-account key unless Play__AllowDevValidator is set —
+// in any environment, not just Production: see PlayValidatorSelection.
 var playOptions = builder.Configuration.GetSection(PlayOptions.SectionName).Get<PlayOptions>() ?? new PlayOptions();
-var playValidatorChoice = PlayValidatorSelection.Select(builder.Environment.IsProduction(), playOptions);
+var playValidatorChoice = PlayValidatorSelection.Select(playOptions);
 if (playValidatorChoice == PlayValidatorChoice.GooglePlay)
 {
     builder.Services.AddSingleton<IPlayPurchaseLookup, AndroidPublisherLookup>();

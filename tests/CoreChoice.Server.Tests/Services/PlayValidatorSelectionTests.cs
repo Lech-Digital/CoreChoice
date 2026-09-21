@@ -6,61 +6,99 @@ namespace CoreChoice.Server.Tests.Services;
 public sealed class PlayValidatorSelectionTests
 {
     [Fact]
-    public void Select_InProductionWithNoKeyConfigured_ShouldThrowRatherThanRunUnvalidated()
+    public void Select_WithNoKeyConfiguredAndNoOptIn_ShouldThrowRatherThanRunUnvalidated()
     {
-        // Arrange
-        var options = new PlayOptions { ServiceAccountJsonPath = null };
+        // Arrange — the whole point of the rule: an unconfigured server must not boot with a dev
+        // validator that accepts any token. This is the fix itself: "not Production" used to be
+        // enough to fall back to the dev validator (ASPNETCORE_ENVIRONMENT=Staging, or any typo
+        // that is not literally "Production", would have reached it silently). Select no longer
+        // even takes an environment name — only this flag decides, in every environment alike.
+        var options = new PlayOptions { ServiceAccountJsonPath = null, AllowDevValidator = false };
 
         // Act
-        var act = () => PlayValidatorSelection.Select(isProduction: true, options);
+        var act = () => PlayValidatorSelection.Select(options);
 
-        // Assert — the whole point of the rule: a misconfigured production server must not boot.
+        // Assert
         act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*Play__ServiceAccountJsonPath*");
+            .WithMessage("*Play__ServiceAccountJsonPath*")
+            .WithMessage("*Play__AllowDevValidator*");
     }
 
     [Fact]
-    public void Select_InProductionWithAKeyPathThatDoesNotExist_ShouldThrow()
+    public void Select_WithAKeyPathThatDoesNotExistAndNoOptIn_ShouldThrow()
     {
         // Arrange — a path that is set but unreadable is the likelier production failure: a
-        // missing volume mount, not a missing setting.
-        var options = new PlayOptions { ServiceAccountJsonPath = "/nonexistent/play.json" };
+        // missing volume mount, not a missing setting. IsConfigured is false either way (see
+        // PlayOptions), so this takes the same "unconfigured, no opt-in" path as no path at all.
+        var options = new PlayOptions
+        {
+            ServiceAccountJsonPath = "/nonexistent/play.json",
+            AllowDevValidator = false,
+        };
 
         // Act
-        var act = () => PlayValidatorSelection.Select(isProduction: true, options);
+        var act = () => PlayValidatorSelection.Select(options);
 
         // Assert
         act.Should().Throw<InvalidOperationException>();
     }
 
     [Fact]
-    public void Select_OutsideProductionWithNoKey_ShouldChooseTheDevelopmentValidator()
+    public void Select_WithNoKeyConfiguredButTheOptInFlagSet_ShouldChooseTheDevelopmentValidator()
     {
         // Arrange
-        var options = new PlayOptions { ServiceAccountJsonPath = null };
+        var options = new PlayOptions { ServiceAccountJsonPath = null, AllowDevValidator = true };
 
         // Act
-        var choice = PlayValidatorSelection.Select(isProduction: false, options);
+        var choice = PlayValidatorSelection.Select(options);
 
         // Assert
         choice.Should().Be(PlayValidatorChoice.Development);
     }
 
     [Fact]
-    public void Select_WithAReadableKeyFile_ShouldChooseGooglePlayEvenOutsideProduction()
+    public void Select_WithAReadableKeyFile_ShouldChooseGooglePlayEvenWithoutTheOptInFlag()
     {
         // Arrange
         var path = Path.Combine(Path.GetTempPath(), $"play-{Guid.NewGuid():N}.json");
         File.WriteAllText(path, "{}");
         try
         {
-            var options = new PlayOptions { ServiceAccountJsonPath = path };
+            var options = new PlayOptions { ServiceAccountJsonPath = path, AllowDevValidator = false };
 
             // Act
-            var choice = PlayValidatorSelection.Select(isProduction: false, options);
+            var choice = PlayValidatorSelection.Select(options);
 
             // Assert
             choice.Should().Be(PlayValidatorChoice.GooglePlay);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Select_WithAReadableKeyButABlankPackageName_ShouldThrow()
+    {
+        // Arrange — IsConfigured now requires both settings, not just the key path; a blank
+        // package name must not boot cleanly and then ask Google about the wrong app.
+        var path = Path.Combine(Path.GetTempPath(), $"play-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, "{}");
+        try
+        {
+            var options = new PlayOptions
+            {
+                ServiceAccountJsonPath = path,
+                PackageName = "   ",
+                AllowDevValidator = false,
+            };
+
+            // Act
+            var act = () => PlayValidatorSelection.Select(options);
+
+            // Assert
+            act.Should().Throw<InvalidOperationException>();
         }
         finally
         {
