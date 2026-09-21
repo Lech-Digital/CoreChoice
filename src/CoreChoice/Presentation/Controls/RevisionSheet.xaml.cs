@@ -23,6 +23,14 @@ public partial class RevisionSheet : ContentView
     /// <see cref="AnalysisViewModel.ReviseAsync"/>, is what filters blanks and refuses an all-blank
     /// submission) if "Get the answer again" was tapped, or <c>null</c> if the sheet was dismissed
     /// (the cancel button or the scrim) without submitting.
+    ///
+    /// "Never mind" must not lose the questions — <see cref="OnCancelClicked"/>/<see
+    /// cref="OnScrimTapped"/> only resolve the pending task with <c>null</c>; they never touch
+    /// <see cref="Entries"/> or <c>AnalysisViewModel.RevisionToken</c>/<c>OpenQuestions</c>, so
+    /// "Answer these" stays offered afterwards and reopens the same sheet. <see cref="Entries"/> is
+    /// therefore only rebuilt here when <paramref name="questions"/> is actually a different set
+    /// from what it already holds — reopening after a dismissal reuses the same entries, so
+    /// whatever was already typed is still there rather than wiped back to blank.
     /// </summary>
     public Task<IReadOnlyList<QuestionAnswer>?> ShowAsync(IReadOnlyList<string> questions)
     {
@@ -31,9 +39,12 @@ public partial class RevisionSheet : ContentView
         // ConfirmationDialog.ShowAsync/InfoDialog.ShowAsync.
         _pending?.TrySetResult(null);
 
-        Entries.Clear();
-        foreach (var question in questions)
-            Entries.Add(new Presentation.RevisionAnswerEntry(question));
+        if (!Entries.Select(entry => entry.Question).SequenceEqual(questions))
+        {
+            Entries.Clear();
+            foreach (var question in questions)
+                Entries.Add(new Presentation.RevisionAnswerEntry(question));
+        }
 
         var tcs = new TaskCompletionSource<IReadOnlyList<QuestionAnswer>?>();
         _pending = tcs;
