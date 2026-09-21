@@ -179,20 +179,6 @@ public sealed partial class AnalysisViewModel(
     /// <summary>Whether the verdict badge should carry accent emphasis.</summary>
     public bool IsVerdictStrong => Analysis is not null && VerdictLabel.IsStrong(Analysis.Confidence);
 
-    /// <summary>Whether the "Both sides" detail — each option's strengths and risks — is
-    /// currently expanded on the answer screen. Local, page-only state: never reset by anything
-    /// except a fresh <see cref="AskAsync"/>.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(BothSidesButtonLabel))]
-    private bool areBothSidesShown;
-
-    /// <summary>The toggle button's own label, so tapping it visibly changes something even
-    /// though the content it reveals is appended far below the fold — without this the button
-    /// read as though it did nothing at all, the reported defect.</summary>
-    public string BothSidesButtonLabel => AreBothSidesShown ? "Hide both sides" : "Both sides";
-
-    public void ToggleBothSides() => AreBothSidesShown = !AreBothSidesShown;
-
     /// <summary>
     /// "That settles it" — the flow is genuinely over. Requests the same <see cref="DraftReset"/>
     /// signal a refusal already uses, so the compose screen this analysis came from (a different
@@ -223,7 +209,6 @@ public sealed partial class AnalysisViewModel(
         IsOutOfCoins = false;
         Analysis = null;
         Support = null;
-        AreBothSidesShown = false;
         RevisionToken = null;
         RevisionNote = null;
         IsRevised = false;

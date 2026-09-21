@@ -14,7 +14,7 @@
         <presentation:LoadingView IsVisible="{Binding IsWorking}" />
 
         <!-- Artboard 7 · The answer -->
-        <controls:PageShell x:Name="AnswerShell" IsVisible="{Binding HasAnalysis}">
+        <controls:PageShell IsVisible="{Binding HasAnalysis}">
         <controls:PageShell.MainContent>
                 <VerticalStackLayout Spacing="0">
 
@@ -33,9 +33,11 @@
                          reasoning and both options' strengths/risks — lives in AnswerView, shared
                          with AnswerDetailPage's past-decision screen (see AnswerView.xaml's own
                          header comment) rather than repeated here a second time. -->
+                    <!-- ShowBothSides="False": "Both sides" lives in Controls.BothSidesDialog, a
+                         modal, now — see that control's own header comment. Never inline here. -->
                     <controls:AnswerView x:Name="Answer" Analysis="{Binding Analysis}" Verdict="{Binding Verdict}"
                                           IsVerdictStrong="{Binding IsVerdictStrong}"
-                                          ShowBothSides="{Binding AreBothSidesShown}"
+                                          ShowBothSides="False"
                                           IsRevised="{Binding IsRevised}" />
 
                 </VerticalStackLayout>
@@ -63,7 +65,7 @@
                         IsVisible="{Binding CanRevise}" Clicked="OnAnswerTheseClicked" />
 
                 <Grid ColumnDefinitions="*,1.2*" ColumnSpacing="10">
-                    <Button Grid.Column="0" Text="{Binding BothSidesButtonLabel}" Style="{StaticResource SecondaryButton}"
+                    <Button Grid.Column="0" Text="Both sides" Style="{StaticResource SecondaryButton}"
                             Clicked="OnBothSidesClicked" />
                     <Button Grid.Column="1" Text="That settles it" Style="{StaticResource PrimaryButton}"
                             Clicked="OnSettledClicked" />
@@ -95,9 +97,10 @@
             </VerticalStackLayout>
         </Grid>
 
-        <!-- Sits after everything above, so it paints on top — same discipline as
+        <!-- Both sit after everything above, so they paint on top — same discipline as
              ConfirmationDialog/InfoDialog's own placement on other pages. -->
         <controls:RevisionSheet x:Name="Revision" />
+        <controls:BothSidesDialog x:Name="BothSides" />
 
     </Grid>
 </ContentPage>

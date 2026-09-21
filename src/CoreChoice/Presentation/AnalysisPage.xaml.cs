@@ -92,56 +92,14 @@ public partial class AnalysisPage : ContentPage, IQueryAttributable
         await _viewModel.RetryAsync();
 
     /// <summary>
-    /// "Both sides" toggles <see cref="AnalysisViewModel.AreBothSidesShown"/> (which also swaps
-    /// this button's own label — see <see cref="AnalysisViewModel.BothSidesButtonLabel"/>) and,
-    /// on expansion, scrolls the revealed section into view: it is appended far below the fold, so
-    /// without this a tap here had no visible effect from where the person was actually looking —
-    /// the reported defect. Collapsing needs no scroll of its own; the toggle label is signal
-    /// enough there.
+    /// "Both sides" opens <see cref="Controls.BothSidesDialog"/> over this screen, handing it the
+    /// current analysis' own options. Replaces the old inline expand-and-scroll (toggling
+    /// <c>AnalysisViewModel.AreBothSidesShown</c>, then scrolling the revealed section into view —
+    /// both now removed) per the owner's own direction, having seen that inline version: a modal
+    /// needs no label to swap and no fold to scroll past in the first place.
     /// </summary>
-    private void OnBothSidesClicked(object? sender, EventArgs e)
-    {
-        _viewModel.ToggleBothSides();
-
-        if (_viewModel.AreBothSidesShown)
-            ScrollBothSidesIntoView();
-    }
-
-    /// <summary>
-    /// On the very first expansion, waits for the just-revealed section's own
-    /// <see cref="VisualElement.SizeChanged"/> rather than scrolling immediately or after a fixed
-    /// delay: flipping <c>IsVisible</c> to true for the first time does not give the section its
-    /// real height until the platform's next layout pass, so scrolling right away would act on
-    /// stale (zero-height, <see cref="VisualElement.Height"/> still -1) bounds, and a fixed delay
-    /// would either race a slow device or waste time on a fast one.
-    ///
-    /// Every expansion after the first skips that wait and scrolls immediately instead — the
-    /// device-reported defect this replaces: hiding the section again (collapsing) does not zero
-    /// out its already-known height, it simply excludes an unchanged-size element from the layout
-    /// pass, so re-showing it later does not change its size at all and <c>SizeChanged</c> never
-    /// fires a second time. The old code waited for that event unconditionally, so only the very
-    /// first "Both sides" ever actually scrolled — every reopen after the first looked like the tap
-    /// had done nothing. Once <see cref="VisualElement.Height"/> is known to be real (greater than
-    /// zero), there is nothing left to wait for.
-    /// </summary>
-    private void ScrollBothSidesIntoView()
-    {
-        var section = Answer.BothSidesSection;
-
-        if (section.Height > 0)
-        {
-            _ = AnswerShell.Scroller.ScrollToAsync(section, ScrollToPosition.MakeVisible, true);
-            return;
-        }
-
-        void OnSectionSized(object? sender, EventArgs e)
-        {
-            section.SizeChanged -= OnSectionSized;
-            _ = AnswerShell.Scroller.ScrollToAsync(section, ScrollToPosition.MakeVisible, true);
-        }
-
-        section.SizeChanged += OnSectionSized;
-    }
+    private async void OnBothSidesClicked(object? sender, EventArgs e) =>
+        await BothSides.ShowAsync(_viewModel.Analysis?.Options ?? []);
 
     /// <summary>
     /// "That settles it" — the flow is complete. <see cref="AnalysisViewModel.Settle"/> resets the

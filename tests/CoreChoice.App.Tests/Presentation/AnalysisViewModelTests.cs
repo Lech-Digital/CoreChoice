@@ -703,48 +703,9 @@ public class AnalysisViewModelTests
         vm.IsWorking.Should().BeFalse();
     }
 
-    // ===== Both sides toggle =====
-
-    [Fact]
-    public void ToggleBothSides_ShouldFlipTheVisibilityFlag()
-    {
-        // Arrange
-        var vm = BuildViewModel(Substitute.For<IDecisionClient>());
-        vm.AreBothSidesShown.Should().BeFalse();
-
-        // Act
-        vm.ToggleBothSides();
-
-        // Assert
-        vm.AreBothSidesShown.Should().BeTrue();
-
-        // Act — tapping again collapses it.
-        vm.ToggleBothSides();
-
-        // Assert
-        vm.AreBothSidesShown.Should().BeFalse();
-    }
-
-    [Fact]
-    public void BothSidesButtonLabel_ShouldReflectWhetherItIsExpanded()
-    {
-        // Arrange — the label must change on toggle, since the content it reveals is appended far
-        // below the fold and gives no other signal that the tap did anything at all.
-        var vm = BuildViewModel(Substitute.For<IDecisionClient>());
-        vm.BothSidesButtonLabel.Should().Be("Both sides");
-
-        // Act
-        vm.ToggleBothSides();
-
-        // Assert
-        vm.BothSidesButtonLabel.Should().Be("Hide both sides");
-
-        // Act
-        vm.ToggleBothSides();
-
-        // Assert
-        vm.BothSidesButtonLabel.Should().Be("Both sides");
-    }
+    // "Both sides" is a modal now (Controls.BothSidesDialog), opened and dismissed entirely in
+    // AnalysisPage's code-behind — there is no expand/collapse state left on this view model to
+    // test. See AnalysisPage.xaml.cs's OnBothSidesClicked.
 
     // ===== Settling ("That settles it") =====
 

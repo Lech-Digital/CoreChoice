@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:domain="clr-namespace:CoreChoice.Domain;assembly=CoreChoice.Core"
+             x:Class="CoreChoice.Presentation.Controls.OptionAssessmentList"
+             x:Name="Root">
+
+    <!--
+      Every option's own strengths and risks, whether the analysis weighed two options or three —
+      extracted out of AnswerView.xaml so the exact same rendering can sit inline (AnswerDetailPage,
+      via AnswerView's own ShowBothSides="True") or inside Controls.BothSidesDialog's scrollable
+      modal body (AnalysisPage, since "Both sides" moved off the answer screen and into a modal —
+      see that dialog's own header comment). One template, two hosts, rather than a second copy of
+      this BindableLayout that would inevitably drift from the first.
+    -->
+    <VerticalStackLayout Spacing="14" BindingContext="{x:Reference Root}"
+                          BindableLayout.ItemsSource="{Binding Options}">
+        <BindableLayout.ItemTemplate>
+            <DataTemplate x:DataType="domain:OptionAssessment">
+                <Border Style="{StaticResource CardBorder}" Padding="16">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="{Binding Option, StringFormat='{0} — strengths and risks'}"
+                               Style="{StaticResource MicroLabel}"
+                               TextColor="{DynamicResource Faint}" FontSize="11" LineBreakMode="TailTruncation" />
+                        <VerticalStackLayout Spacing="4" BindableLayout.ItemsSource="{Binding Strengths}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Label Text="{Binding ., StringFormat='+ {0}'}" FontFamily="DMSans" FontSize="13.5"
+                                           TextColor="{DynamicResource InkSoft}" LineBreakMode="WordWrap" />
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Spacing="4" BindableLayout.ItemsSource="{Binding Risks}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Label Text="{Binding ., StringFormat='− {0}'}" FontFamily="DMSans" FontSize="13.5"
+                                           TextColor="{DynamicResource Faint}" LineBreakMode="WordWrap" />
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+            </DataTemplate>
+        </BindableLayout.ItemTemplate>
+    </VerticalStackLayout>
+</ContentView>

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:CoreChoice.Presentation.Controls"
+             x:Class="CoreChoice.Presentation.Controls.BothSidesDialog"
+             x:Name="Root"
+             IsVisible="False">
+
+    <!--
+      "Both sides" as a modal, the owner's own direction having seen the old inline expand-and-
+      scroll: tapping the answer screen's "Both sides" button used to flip AnalysisViewModel's
+      AreBothSidesShown and scroll the revealed section into view (AnalysisPage.OnBothSidesClicked,
+      now removed) — a toggle appended far below the fold that needed its own label swap
+      ("Both sides" / "Hide both sides", also now removed) just to prove the tap had done anything.
+      A themed sibling of ConfirmationDialog/InfoDialog rather than a third reuse of either: this is
+      InfoDialog's shape (one button, purely informational) but with structured content — two or
+      three OptionAssessmentList cards, not one Label — so it is its own control rather than a new
+      overload bolted onto InfoDialog's string-only API. Same scrim/card/DynamicResource discipline
+      throughout.
+
+      Sizing follows InfoDialog's own fix exactly (see its header comment): content long enough to
+      run past a small screen's height (two or three options, each with several strengths and
+      risks, easily outgrows a short phone) sits in its own ScrollView, capped by
+      MaximumHeightRequest, so the title and button stay put and only the body scrolls — the Border
+      itself never grows taller than the screen. 360 here is only the pre-layout fallback;
+      BothSidesDialog.xaml.cs re-sizes MaximumHeightRequest against this overlay's own real height
+      the moment it is shown, reusing InfoDialogSizing.ComputeMessageScrollCap rather than a second
+      copy of that arithmetic — the same class already unit-tested against both a tall screen and a
+      short one.
+    -->
+    <Grid>
+
+        <!-- Scrim: tapping it dismisses, same as the button — there is only one outcome to report
+             back, same reasoning as InfoDialog's own scrim. -->
+        <BoxView Color="{DynamicResource Scrim}">
+            <BoxView.GestureRecognizers>
+                <TapGestureRecognizer Tapped="OnScrimTapped" />
+            </BoxView.GestureRecognizers>
+        </BoxView>
+
+        <Border BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Line}"
+                StrokeThickness="1" StrokeShape="RoundRectangle 16"
+                Padding="24,26,24,24" Margin="28,48"
+                HorizontalOptions="Fill" VerticalOptions="Center"
+                MaximumWidthRequest="420">
+            <VerticalStackLayout Spacing="18">
+
+                <Label Text="Both sides"
+                       FontFamily="LoraSemiBold" FontSize="21" LineHeight="1.25"
+                       TextColor="{DynamicResource Ink}" LineBreakMode="WordWrap" />
+
+                <!-- Always, not Default — same reasoning as InfoDialog's own MessageScroll: a
+                     permanently visible track makes it obvious there is something to scroll to
+                     whenever the content genuinely does exceed the computed cap. -->
+                <ScrollView x:Name="OptionsScroll" MaximumHeightRequest="360" VerticalScrollBarVisibility="Always">
+                    <controls:OptionAssessmentList x:Name="OptionsList" />
+                </ScrollView>
+
+                <Button x:Name="CloseButton" Text="Close" Style="{StaticResource PrimaryButton}"
+                        MinimumHeightRequest="44" Clicked="OnCloseClicked" />
+
+            </VerticalStackLayout>
+        </Border>
+
+    </Grid>
+</ContentView>
