@@ -1,4 +1,5 @@
 using CoreChoice.Services;
+using Microsoft.Maui.ApplicationModel;
 
 namespace CoreChoice.Presentation;
 
@@ -19,6 +20,10 @@ public partial class SettingsPage : ContentPage
         _viewModel = viewModel;
         _onboardingPageFactory = onboardingPageFactory;
         BindingContext = viewModel;
+
+        // Read from the csproj-generated manifest, not a literal here, so this can't drift from
+        // ApplicationDisplayVersion — see SettingsCopy.AboutVersionLabel's own doc.
+        VersionLabel.Text = SettingsCopy.AboutVersionLabel(AppInfo.Current.VersionString);
     }
 
     protected override async void OnAppearing()

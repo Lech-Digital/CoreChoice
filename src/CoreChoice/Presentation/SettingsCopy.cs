@@ -1,23 +1,33 @@
 namespace CoreChoice.Presentation;
 
 /// <summary>
-/// The words for Settings' About section — moved here from onboarding screen 4 (see spec §7):
-/// a limitation someone reads when they go looking for it, not one announced before they have
-/// asked anything. MAUI-free by design, like <see cref="OnboardingCopy"/> and
-/// <see cref="SupportCopy"/> — linked by source into <c>CoreChoice.App.Tests</c>, where the exact
-/// wording is asserted.
+/// The words for Settings' About section — a real About (what CoreChoice is, who makes it, the
+/// version), not the "what it can and cannot know" caveat that used to occupy this space. That
+/// caveat was deliberately moved here from onboarding screen 4 when onboarding went from four
+/// screens to three (see spec §7); the owner has since asked twice for this space to stop being
+/// an entire section about the app's limits. It still gets one honest sentence, folded into the
+/// real answer to "what is this" rather than announced on its own. MAUI-free by design, like
+/// <see cref="OnboardingCopy"/> and <see cref="SupportCopy"/> — linked by source into
+/// <c>CoreChoice.App.Tests</c>, where the exact wording is asserted.
 /// </summary>
 public static class SettingsCopy
 {
-    public static string AboutHeadline => "What it can and cannot know";
+    public static string AboutHeadline => "What CoreChoice is";
 
     /// <summary>
-    /// Says what the app does and does not know without promising what it will refuse to say —
-    /// it still gives a straight answer, and it names what would change that answer, rather than
-    /// drawing a hard line it cannot actually enforce.
+    /// What the app does, who makes it, and — in one sentence, not a section — what it does not
+    /// know. Says what would need to be true (someone else's side) rather than drawing a hard
+    /// line it cannot actually enforce.
     /// </summary>
-    public static string AboutLimits =>
-        "CoreChoice only knows what you tell it. When a decision involves someone else, it has heard "
-        + "one side — yours — and it will say so rather than pretend otherwise. It will still give you a "
-        + "straight answer; it will also tell you what would change it.";
+    public static string AboutBody =>
+        "CoreChoice helps you decide between two options — not by predicting which is right, but by "
+        + "weighing what actually matters to you against how you tend to choose. It's built by "
+        + "adziusmaster, one person, not a company. It only knows what you tell it, so when someone "
+        + "else is involved, it has still only heard one side — yours.";
+
+    /// <summary>Formats the version line from whatever the build actually produced — never a
+    /// literal here, so this can't drift from the csproj's <c>ApplicationDisplayVersion</c>. The
+    /// caller (<see cref="SettingsPage"/>'s code-behind, the one MAUI-aware place this copy
+    /// reaches) supplies that value from <c>AppInfo.Current.VersionString</c>.</summary>
+    public static string AboutVersionLabel(string version) => $"Version {version}";
 }
