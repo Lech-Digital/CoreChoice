@@ -149,10 +149,22 @@ public partial class AnalysisPage : ContentPage, IQueryAttributable
     /// just-answered options), then this lands on the Answers list — where the kept answer now
     /// appears — rather than back on the Ask tab: this button reads as "I'm done", and returning
     /// to a screen whose primary button is "Get the answer" one tap after saying so undercuts that.
+    ///
+    /// <see cref="AnalysisViewModel.Settle"/> only resets the draft's own in-memory state — it has
+    /// no way to touch Shell's navigation, and must not (see <see cref="DraftReset"/>'s own doc for
+    /// why it stays MAUI-free). This page is always pushed onto the Ask tab's own stack, on top of
+    /// <see cref="DilemmaPage"/> (see <c>AppShell</c>'s class doc), so without popping it back off
+    /// too, that stack still held this settled answer on top of the now-fresh Describe screen
+    /// underneath it — the device-reported defect: selecting Ask afterwards showed the settled
+    /// answer again, with no way to ask anything new. Landing on the Ask tab's own root first — the
+    /// same reset-to-root navigation this page's own <see cref="OnAppearing"/> refusal branch and
+    /// <c>SupportPage.OnBackTapped</c> already use to the same end — pops this page off that stack
+    /// before switching to Answers, so the Ask tab is genuinely fresh the next time it is selected.
     /// </summary>
     private async void OnSettledClicked(object? sender, EventArgs e)
     {
         _viewModel.Settle();
+        await Shell.Current.GoToAsync($"//{nameof(DilemmaPage)}");
         await Shell.Current.GoToAsync($"//{nameof(AnswersPage)}");
     }
 
