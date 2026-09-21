@@ -312,8 +312,9 @@ public sealed partial class CoinsViewModel(IBillingService billing, ICoinLedgerC
     /// server's tokens are for logs and support tickets, not screens: shown as-is, a person whose
     /// purchase is merely pending (a slow card, a family-approval purchase — both normal Play
     /// states) would see the literal word "purchase-pending". An unrecognised reason — including
-    /// null, the "something went wrong before the server could even answer" case — falls back to
-    /// the same generic text <see cref="BuyAsync"/> already uses for that case.
+    /// null, the "something went wrong before the server could even answer" case — falls back to a
+    /// shorter, generic sentence; <see cref="BuyAsync"/>'s own catch block uses a longer one with a
+    /// refund clause for its case, since it has no server reason to work from at all.
     /// </summary>
     private static string DescribePurchaseRefusal(string? reason) => reason switch
     {
@@ -321,11 +322,13 @@ public sealed partial class CoinsViewModel(IBillingService billing, ICoinLedgerC
             "We could not verify that purchase. If you were charged, it will be refunded automatically.",
         "purchase-cancelled" => "That purchase was cancelled, so nothing was charged.",
         "purchase-pending" =>
-            "Your payment has not finished yet — this is normal for some payment methods, such as a " +
-            "slow card or one waiting on family approval. Nothing more is needed from you right now.",
+            "Your payment has not gone through yet. Some payment methods take a while, and some need " +
+            "one last step from you to finish — check your payment app if you're not sure. The " +
+            "analyses will be added as soon as it completes.",
         "purchase-already-consumed" => "That purchase has already been claimed and cannot be redeemed again.",
         "already-redeemed" => "That purchase has already been redeemed on a different device.",
-        "unknown-product" => "That item is not recognised. Try again after updating the app.",
+        "unknown-product" =>
+            "That item isn't available from us yet. Please try again later.",
         _ => "That could not be completed.",
     };
 

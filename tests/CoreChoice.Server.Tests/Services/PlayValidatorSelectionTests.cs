@@ -6,6 +6,17 @@ namespace CoreChoice.Server.Tests.Services;
 public sealed class PlayValidatorSelectionTests
 {
     [Fact]
+    public void PlayOptions_ByDefault_ShouldNotAllowTheDevValidator()
+    {
+        // This default IS the safety property every test below exercises: every one of them sets
+        // AllowDevValidator explicitly, so if the default in PlayOptions itself ever flipped to
+        // true, all five would keep passing while a server with no explicit config would silently
+        // accept forged purchase tokens in every environment, production included. Pin it here so
+        // that change cannot slip through unnoticed.
+        new PlayOptions().AllowDevValidator.Should().BeFalse();
+    }
+
+    [Fact]
     public void Select_WithNoKeyConfiguredAndNoOptIn_ShouldThrowRatherThanRunUnvalidated()
     {
         // Arrange — the whole point of the rule: an unconfigured server must not boot with a dev

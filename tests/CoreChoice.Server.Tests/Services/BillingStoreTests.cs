@@ -197,6 +197,27 @@ public sealed class BillingStoreTests
     }
 
     [Fact]
+    public async Task RedeemAsync_WhenGrantAsyncThrowsAndTheCompensatingDeleteAlsoFails_ShouldSurfaceTheOriginalGrantException()
+    {
+        // Arrange — the realistic reason GrantAsync throws at all is "the database is unavailable",
+        // exactly the condition under which the compensating delete below is also likely to fail.
+        // The delete's own exception must not replace the grant's and propagate instead.
+        await using var db = await TestDb.CreateAsync(new ThrowOnPurchaseRedemptionDeleteInterceptor());
+        var throwingCoins = Substitute.For<ICoinStore>();
+        var grantException = new InvalidOperationException("db unavailable");
+        throwingCoins.GrantAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns<Task<int>>(_ => throw grantException);
+        var failingStore = new SqliteBillingStore(db.Factory, throwingCoins, ValidatorReturning(PurchaseVerdict.Valid));
+        var device = Guid.NewGuid();
+
+        // Act
+        Func<Task> act = async () => await failingStore.RedeemAsync(device, TenPack, Token);
+
+        // Assert — the original grant exception surfaces, not the delete's.
+        (await act.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(grantException);
+    }
+
+    [Fact]
     public async Task RedeemAsync_WhenTheCallerDisconnectsAfterTheMarkerRowCommits_ShouldStillGrantTheCoins()
     {
         // Same shape as PromoStoreTests' equivalent regression. The PurchaseRedemption marker row

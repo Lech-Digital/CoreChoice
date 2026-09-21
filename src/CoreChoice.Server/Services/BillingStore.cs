@@ -105,15 +105,36 @@ internal sealed class SqliteBillingStore(
             // partial grant this delete could double up on retry. Against the old read-modify-write
             // implementation an exception raised after a successful SaveChangesAsync commit would
             // make this delete unsafe — do not restore this pattern without that guarantee.
-            await using var cleanup = await factory.CreateDbContextAsync(CancellationToken.None);
-            cleanup.PurchaseRedemptions.Remove(new PurchaseRedemption { PurchaseToken = purchaseToken });
-            await cleanup.SaveChangesAsync(CancellationToken.None);
-
+            //
+            // The realistic reason GrantAsync throws at all is "the database is unavailable" —
+            // exactly the condition under which the delete below is also likely to fail. So: log
+            // first, before attempting the delete, so the diagnostic record (order id, device id)
+            // exists no matter what happens next; guard the delete in its own try/catch so its
+            // failure cannot replace the grant's exception or stop it propagating; and rethrow the
+            // original exception either way, never the delete's.
             logger?.LogError(ex,
                 "Coin grant failed for order {OrderId}, device {DeviceId}, product {ProductId} after " +
-                "the purchase redemption marker row had already committed. Deleted the marker row so " +
+                "the purchase redemption marker row had already committed. Deleting the marker row so " +
                 "a retry redeems for real instead of replaying a grant that never happened.",
                 validation.OrderId, deviceId, productId);
+
+            try
+            {
+                await using var cleanup = await factory.CreateDbContextAsync(CancellationToken.None);
+                cleanup.PurchaseRedemptions.Remove(new PurchaseRedemption { PurchaseToken = purchaseToken });
+                await cleanup.SaveChangesAsync(CancellationToken.None);
+            }
+            catch (Exception cleanupEx)
+            {
+                // The marker row survives. This purchase is now stranded — every retry will find
+                // the row and replay "granted: true" against coins that were never added — and
+                // needs manual attention. This is logged separately, never in place of the original
+                // grant failure above.
+                logger?.LogError(cleanupEx,
+                    "Could not delete the purchase redemption marker row for token {PurchaseToken} " +
+                    "after the coin grant for it failed. This purchase is now stranded and needs " +
+                    "manual attention.", purchaseToken);
+            }
 
             throw;
         }
