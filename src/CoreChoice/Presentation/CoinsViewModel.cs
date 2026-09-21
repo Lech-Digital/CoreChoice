@@ -33,8 +33,9 @@ namespace CoreChoice.Presentation;
 public sealed partial class CoinsViewModel(IBillingService billing, ICoinLedgerClient ledger) : ObservableObject
 {
     /// <summary>
-    /// Flip to true once <c>POST /api/billing/redeem</c> exists on the server. Kept as the single
-    /// gate on <see cref="CanBuy"/> so enabling purchasing later needs no other change here.
+    /// Purchasing is live: <c>POST /api/billing/redeem</c> exists on the server and validates every
+    /// purchase against the Google Play Developer API before granting. Kept as the single gate on
+    /// <see cref="CanBuy"/> so disabling purchasing again, if ever needed, is one line here.
     /// </summary>
     private const bool PurchasingEnabled = true;
 
@@ -92,10 +93,10 @@ public sealed partial class CoinsViewModel(IBillingService billing, ICoinLedgerC
     public bool ShowsPlaceholderPrices => !PricesAreFromStore;
 
     /// <summary>
-    /// Whether the buy buttons should be enabled at all. False whenever the device itself cannot
-    /// bill (<see cref="IBillingService.IsSupported"/>), and — for now, unconditionally — while
-    /// <see cref="PurchasingEnabled"/> stays false, because there is nowhere yet to redeem a
-    /// purchase. The app is fully usable on the free analyses in the meantime.
+    /// Whether the buy buttons should be enabled at all. Purchasing is live and every purchase is
+    /// validated server-side against the Google Play Developer API before analyses are granted, so
+    /// this defers to <see cref="IBillingService.IsSupported"/>: false only when the device itself
+    /// cannot bill, in which case the app is still fully usable on the free analyses.
     /// </summary>
     public bool CanBuy => billing.IsSupported && PurchasingEnabled;
 
