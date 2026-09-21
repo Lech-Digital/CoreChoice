@@ -149,3 +149,21 @@ internal sealed class PromptTemplate
     public bool IsActive { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
+
+/// <summary>
+/// Records that a Play purchase token has been redeemed. A purchase token is globally unique, so
+/// using it as the primary key makes once-only redemption a database guarantee rather than a
+/// check-then-act race two concurrent requests could both pass. <see cref="DeviceId"/> is stored
+/// because the two replay cases are not the same event: the same device retrying a dropped
+/// response must be answered with success, while a different device presenting the same token
+/// must be refused.
+/// </summary>
+internal sealed class PurchaseRedemption
+{
+    public string PurchaseToken { get; set; } = string.Empty;
+    public Guid DeviceId { get; set; }
+    public string ProductId { get; set; } = string.Empty;
+    public string OrderId { get; set; } = string.Empty;
+    public int CoinsGranted { get; set; }
+    public DateTimeOffset RedeemedAt { get; set; }
+}

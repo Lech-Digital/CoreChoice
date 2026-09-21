@@ -90,6 +90,22 @@ internal static class SchemaInitializer
         // SqliteFramingReceiptStore.TryRedeemAsync, which is the only place that distinction is made.
         await AddColumnIfMissingAsync(db, "FramingReceipts", "RelationshipContext", "TEXT NOT NULL DEFAULT ''", ct);
 
+        // Purchase redemptions, added after the first deploy. Same reasoning as the promo and framing
+        // tables above: EnsureCreated does nothing for a database that already exists. Without this the
+        // live server starts cleanly and then throws "no such table: PurchaseRedemptions" on the first
+        // real purchase — which lands between someone's payment and their analyses.
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TABLE IF NOT EXISTS "PurchaseRedemptions" (
+                "PurchaseToken" TEXT    NOT NULL CONSTRAINT "PK_PurchaseRedemptions" PRIMARY KEY,
+                "DeviceId"      TEXT    NOT NULL,
+                "ProductId"     TEXT    NOT NULL,
+                "OrderId"       TEXT    NOT NULL,
+                "CoinsGranted"  INTEGER NOT NULL,
+                "RedeemedAt"    INTEGER NOT NULL
+            );
+            """, ct);
+
         // Content the application cannot run without. Idempotent: does nothing when rows exist.
         await ContentSeed.SeedAsync(factory, ct);
     }

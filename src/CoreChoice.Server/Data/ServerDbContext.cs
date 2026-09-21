@@ -12,6 +12,7 @@ internal sealed class ServerDbContext(DbContextOptions<ServerDbContext> options)
     public DbSet<PromptTemplate> PromptTemplates => Set<PromptTemplate>();
     public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
     public DbSet<PromoRedemption> PromoRedemptions => Set<PromoRedemption>();
+    public DbSet<PurchaseRedemption> PurchaseRedemptions => Set<PurchaseRedemption>();
     public DbSet<FramingReceipt> FramingReceipts => Set<FramingReceipt>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -81,6 +82,15 @@ internal sealed class ServerDbContext(DbContextOptions<ServerDbContext> options)
             // which is what makes two concurrent redeems of the same code by the same device grant
             // exactly once rather than racing past a prior read.
             e.HasKey(x => new { x.Code, x.DeviceId });
+            e.Property(x => x.RedeemedAt).HasConversion(Ticks.To, Ticks.From);
+        });
+
+        b.Entity<PurchaseRedemption>(e =>
+        {
+            // The token IS the once-only rule. A second insert for the same token fails at the
+            // database, which is what makes two concurrent redeems grant exactly once rather than
+            // racing past a prior read.
+            e.HasKey(x => x.PurchaseToken);
             e.Property(x => x.RedeemedAt).HasConversion(Ticks.To, Ticks.From);
         });
 
