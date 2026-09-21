@@ -71,7 +71,26 @@ onto the question you just finished.
 
 ## Before uploading
 
-- **Internal testing first.** Purchasing cannot be exercised from a sideloaded build — Google
-  refuses any build it did not distribute. It has never been tested against real Play billing.
-- Confirm your testers are **licence testers**, or their test purchases charge real money.
-- The three products must be Active in Play Console.
+Same approach as PurePrep: **closed testing for distribution, redeem codes for analyses.** Testers
+do not buy — they redeem a code, so nobody is charged and the purchase path is not on their
+critical path.
+
+Mint codes with `./deploy/promo.sh`:
+
+```sh
+./deploy/promo.sh create --analyses 50 --days 30   # random 5-char code
+./deploy/promo.sh list                              # codes + redemption counts
+./deploy/promo.sh revoke CODE                       # kill one
+```
+
+One redemption per device, many devices per code, so a single code can seed every tester. Verified
+working on a real device tonight: `Added 50 analyses. Balance is now 50.`
+
+**Purchasing itself is still unverified end-to-end**, and cannot be verified any other way than
+from a Play track — Google refuses billing for any build it did not distribute, so a sideloaded
+APK always fails with "This version of the application is not configured for billing through
+Google Play". The server side IS deployed and proven (a forged token is correctly refused by the
+real Play Developer API), but the client → Play → server round trip has never run. PurePrep has
+the same item still open.
+
+The three products must be Active in Play Console.
