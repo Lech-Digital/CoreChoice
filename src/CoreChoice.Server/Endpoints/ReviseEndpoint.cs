@@ -97,6 +97,9 @@ internal static class ReviseEndpoint
             // path leaves the receipt unspent on a refusal, the token here is left unconsumed. The
             // person was promised a free revision, not a free look at whether asking would be
             // refused.
+            //
+            // The balance is read-only here, purely to fill DecisionResponse's shape — a revision
+            // never spends or refunds a coin, so this is never a charge.
             var refusalBalance = await coins.GetBalanceAsync(request.DeviceId, ct);
             return Results.Ok(DecisionResponse.Refusal(effective, result.Analysis.HarmDirection, refusalBalance));
         }
@@ -107,6 +110,8 @@ internal static class ReviseEndpoint
             return Results.Json(new { error = "This revision has already been used." },
                 statusCode: StatusCodes.Status409Conflict);
 
+        // Read-only, same as the refusal branch above: carried for DecisionResponse shape-
+        // compatibility with the client's existing parsing, never a charge — a revision is free.
         var balance = await coins.GetBalanceAsync(request.DeviceId, ct);
 
         var clampCeiling = ConfidenceCeiling.For(effective);

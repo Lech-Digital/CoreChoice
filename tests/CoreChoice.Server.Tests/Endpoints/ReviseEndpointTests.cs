@@ -21,6 +21,18 @@ public class ReviseEndpointTests
             ["Does it allow dogs?", "How long until you move?"]),
         new TokenUsage(100, 50, 150));
 
+    /// <summary>A DecisionResult whose own classification requires the support path — mirrors
+    /// DecisionEndpointTests.GeminiReporting, the existing mechanism for driving a fake client to a
+    /// grave classification.</summary>
+    private static DecisionResult Refused(RelationshipContext context, HarmDirection direction) => new(
+        new DecisionAnalysis("Leave him", 90, ["he hit you"],
+            [
+                new OptionAssessment("Leave", ["safe"], ["hard"]),
+                new OptionAssessment("Stay", ["familiar"], ["dangerous"]),
+            ],
+            "note", false, "you have only told me your side", context, direction, []),
+        new TokenUsage(100, 50, 150));
+
     private static object ReviseBody(Guid device, Guid token, string persona = "pure-logic", int weight = 3) =>
         new
         {
@@ -117,6 +129,37 @@ public class ReviseEndpointTests
 
         // Assert — the retry succeeded, so the token survived the failure.
         retried.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Revise_WhenTheRevisionIsRefused_ShouldNotConsumeTheToken()
+    {
+        // Arrange — the revision call's own report is grave enough to require the support path.
+        // Someone who discloses something serious mid-revision should not also lose the free
+        // revision they were promised: they got support, not an answer.
+        var gemini = Substitute.For<IGeminiClient>();
+        gemini.AnalyseAsync(default!, default!, default, default).ReturnsForAnyArgs(Ok());
+        var (client, device, token) = await SeededWithATokenAsync(gemini);
+
+        gemini.AnalyseAsync(default!, default!, default, default).ReturnsForAnyArgs(
+            Refused(RelationshipContext.HarmOrCoercion, HarmDirection.TowardUser));
+
+        // Act
+        var refused = await client.PostAsJsonAsync("/api/decisions/revise", ReviseBody(device, token));
+
+        // Assert — the support payload, not an analysis.
+        refused.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await refused.Content.ReadFromJsonAsync<DecisionBody>())!.Kind.Should().Be("support");
+
+        // Act — the SAME token, again, this time with a normal response. Asserting only on the
+        // first response would pass even if the token had been consumed; only a second successful
+        // call with the same token proves it survived the refusal.
+        gemini.AnalyseAsync(default!, default!, default, default).ReturnsForAnyArgs(Ok());
+        var retried = await client.PostAsJsonAsync("/api/decisions/revise", ReviseBody(device, token));
+
+        // Assert
+        retried.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await retried.Content.ReadFromJsonAsync<DecisionBody>())!.Kind.Should().Be("analysis");
     }
 
     [Fact]
