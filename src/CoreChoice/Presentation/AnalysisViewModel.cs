@@ -137,9 +137,28 @@ public sealed partial class AnalysisViewModel(
     /// currently expanded on the answer screen. Local, page-only state: never reset by anything
     /// except a fresh <see cref="AskAsync"/>.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BothSidesButtonLabel))]
     private bool areBothSidesShown;
 
+    /// <summary>The toggle button's own label, so tapping it visibly changes something even
+    /// though the content it reveals is appended far below the fold — without this the button
+    /// read as though it did nothing at all, the reported defect.</summary>
+    public string BothSidesButtonLabel => AreBothSidesShown ? "Hide both sides" : "Both sides";
+
     public void ToggleBothSides() => AreBothSidesShown = !AreBothSidesShown;
+
+    /// <summary>
+    /// "That settles it" — the flow is genuinely over. Requests the same <see cref="DraftReset"/>
+    /// signal a refusal already uses, so the compose screen this analysis came from (a different
+    /// view model — see <see cref="DraftReset"/>'s own doc for why this is the only channel between
+    /// them) drops back to a fresh Describe screen: empty, Stage reset, no lingering FramingId.
+    /// Without this, the Ask tab kept showing the same Confirm/options screen the person had just
+    /// finished, one tap away from spending another coin right after they said they were done —
+    /// the reported defect. The framing this analysis redeemed was already marked so in
+    /// <see cref="AskAsync"/>'s success branch, so it also stops surfacing as resumable; an
+    /// abandoned framing (never asked) is untouched by either and still resumes normally.
+    /// </summary>
+    public void Settle() => draftReset.Request();
 
     /// <summary>
     /// Sends one request and resolves into exactly one of: a rendered analysis, or a message that

@@ -19,7 +19,7 @@
 
         <ContentView x:Name="HeaderHost" Grid.Row="0" />
 
-        <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
+        <ScrollView x:Name="ContentScrollView" Grid.Row="1" VerticalScrollBarVisibility="Never">
             <ContentView x:Name="MainHost" />
         </ScrollView>
 

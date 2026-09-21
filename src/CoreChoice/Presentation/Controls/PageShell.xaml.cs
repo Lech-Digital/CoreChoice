@@ -64,6 +64,11 @@ public partial class PageShell : ContentView
         set => SetValue(TopPaddingProperty, value);
     }
 
+    /// <summary>The scrollable middle row itself — exposed so a host page can scroll one of its
+    /// own MainContent's descendants into view (see <c>AnalysisPage</c>'s "Both sides" toggle),
+    /// rather than this control needing to know about that need itself.</summary>
+    public ScrollView Scroller => ContentScrollView;
+
     private static void OnHeaderChanged(BindableObject bindable, object oldValue, object newValue) =>
         ((PageShell)bindable).HeaderHost.Content = (View?)newValue;
 

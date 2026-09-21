@@ -27,6 +27,11 @@ public partial class AnswerView : ContentView
 
     public AnswerView() => InitializeComponent();
 
+    /// <summary>The "strengths and risks" section itself, so a host page can scroll it into view
+    /// the moment it expands (see <c>AnalysisPage</c>'s "Both sides" toggle) — appended far below
+    /// the fold, a toggle with no visible on-screen effect read as though it did nothing.</summary>
+    public VisualElement BothSidesSection => BothSidesRegion;
+
     public DecisionAnalysis? Analysis
     {
         get => (DecisionAnalysis?)GetValue(AnalysisProperty);

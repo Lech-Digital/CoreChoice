@@ -91,15 +91,55 @@ public partial class AnalysisPage : ContentPage, IQueryAttributable
     private async void OnRetryClicked(object? sender, EventArgs e) =>
         await _viewModel.RetryAsync();
 
-    private void OnBothSidesClicked(object? sender, EventArgs e) =>
+    /// <summary>
+    /// "Both sides" toggles <see cref="AnalysisViewModel.AreBothSidesShown"/> (which also swaps
+    /// this button's own label — see <see cref="AnalysisViewModel.BothSidesButtonLabel"/>) and,
+    /// on expansion, scrolls the revealed section into view: it is appended far below the fold, so
+    /// without this a tap here had no visible effect from where the person was actually looking —
+    /// the reported defect. Collapsing needs no scroll of its own; the toggle label is signal
+    /// enough there.
+    /// </summary>
+    private void OnBothSidesClicked(object? sender, EventArgs e)
+    {
         _viewModel.ToggleBothSides();
 
+        if (_viewModel.AreBothSidesShown)
+            ScrollBothSidesIntoView();
+    }
+
     /// <summary>
-    /// "That settles it" — the flow is complete. Returns to the Ask tab (the primary tab) to
-    /// start a fresh question, now that the bottom tab bar makes that the obvious "home".
+    /// Waits for the just-revealed section's own <see cref="VisualElement.SizeChanged"/> rather
+    /// than scrolling immediately or after a fixed delay: flipping <c>IsVisible</c> to true does
+    /// not give the section its real height until the platform's next layout pass, so scrolling
+    /// right away would act on stale (zero-height) bounds, and a fixed delay would either race a
+    /// slow device or waste time on a fast one. Unsubscribes after the first firing — this only
+    /// ever needs to catch the one layout pass the expansion itself causes.
     /// </summary>
-    private async void OnSettledClicked(object? sender, EventArgs e) =>
-        await Shell.Current.GoToAsync($"//{nameof(DilemmaPage)}");
+    private void ScrollBothSidesIntoView()
+    {
+        var section = Answer.BothSidesSection;
+
+        void OnSectionSized(object? sender, EventArgs e)
+        {
+            section.SizeChanged -= OnSectionSized;
+            _ = AnswerShell.Scroller.ScrollToAsync(section, ScrollToPosition.MakeVisible, true);
+        }
+
+        section.SizeChanged += OnSectionSized;
+    }
+
+    /// <summary>
+    /// "That settles it" — the flow is complete. <see cref="AnalysisViewModel.Settle"/> resets the
+    /// Ask tab's own draft first (so it shows a fresh Describe screen next time, not the
+    /// just-answered options), then this lands on the Answers list — where the kept answer now
+    /// appears — rather than back on the Ask tab: this button reads as "I'm done", and returning
+    /// to a screen whose primary button is "Get the answer" one tap after saying so undercuts that.
+    /// </summary>
+    private async void OnSettledClicked(object? sender, EventArgs e)
+    {
+        _viewModel.Settle();
+        await Shell.Current.GoToAsync($"//{nameof(AnswersPage)}");
+    }
 
     /// <summary>"Get more coins" — switches to the Coins tab (<see cref="CoinsPage"/>).
     /// Buying itself is disabled there for now (see <see cref="CoinsViewModel"/>'s own doc), but

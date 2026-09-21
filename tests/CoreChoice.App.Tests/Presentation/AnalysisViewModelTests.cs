@@ -683,6 +683,83 @@ public class AnalysisViewModelTests
         vm.IsWorking.Should().BeFalse();
     }
 
+    // ===== Both sides toggle =====
+
+    [Fact]
+    public void ToggleBothSides_ShouldFlipTheVisibilityFlag()
+    {
+        // Arrange
+        var vm = BuildViewModel(Substitute.For<IDecisionClient>());
+        vm.AreBothSidesShown.Should().BeFalse();
+
+        // Act
+        vm.ToggleBothSides();
+
+        // Assert
+        vm.AreBothSidesShown.Should().BeTrue();
+
+        // Act — tapping again collapses it.
+        vm.ToggleBothSides();
+
+        // Assert
+        vm.AreBothSidesShown.Should().BeFalse();
+    }
+
+    [Fact]
+    public void BothSidesButtonLabel_ShouldReflectWhetherItIsExpanded()
+    {
+        // Arrange — the label must change on toggle, since the content it reveals is appended far
+        // below the fold and gives no other signal that the tap did anything at all.
+        var vm = BuildViewModel(Substitute.For<IDecisionClient>());
+        vm.BothSidesButtonLabel.Should().Be("Both sides");
+
+        // Act
+        vm.ToggleBothSides();
+
+        // Assert
+        vm.BothSidesButtonLabel.Should().Be("Hide both sides");
+
+        // Act
+        vm.ToggleBothSides();
+
+        // Assert
+        vm.BothSidesButtonLabel.Should().Be("Both sides");
+    }
+
+    // ===== Settling ("That settles it") =====
+
+    [Fact]
+    public void Settle_ShouldRequestADraftReset()
+    {
+        // Arrange — AnalysisViewModel has no reference to DilemmaViewModel (see DraftReset's own
+        // doc for why), so this signal is the only way "That settles it" can reach the Ask tab's
+        // draft at all. See AskFlowSettleTests for what a listening DilemmaViewModel does with it.
+        var draftReset = new DraftReset();
+        var requested = false;
+        draftReset.Requested += () => requested = true;
+        var vm = BuildViewModel(Substitute.For<IDecisionClient>(), draftReset: draftReset);
+
+        // Act
+        vm.Settle();
+
+        // Assert
+        requested.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Settle_WithNothingListening_ShouldNotThrow()
+    {
+        // Arrange — settling before any compose screen exists (unlikely, but DraftReset itself
+        // promises this) must not be an error.
+        var vm = BuildViewModel(Substitute.For<IDecisionClient>());
+
+        // Act
+        Action act = vm.Settle;
+
+        // Assert
+        act.Should().NotThrow();
+    }
+
     [Fact]
     public async Task AskAsync_WhenARetryFollowsASupportResponse_ShouldClearTheStaleOutcome()
     {

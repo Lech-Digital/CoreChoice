@@ -108,7 +108,7 @@
              three: a BindableLayout over Analysis.Options replaces what used to be two Borders
              hardcoded to Analysis.OptionA/OptionB — properties DecisionAnalysis never actually
              had, so a third option's card used to have nowhere to render at all. -->
-        <VerticalStackLayout Spacing="14" Margin="0,22,0,0" IsVisible="{Binding ShowBothSides}"
+        <VerticalStackLayout x:Name="BothSidesRegion" Spacing="14" Margin="0,22,0,0" IsVisible="{Binding ShowBothSides}"
                               BindableLayout.ItemsSource="{Binding Analysis.Options}">
             <BindableLayout.ItemTemplate>
                 <DataTemplate x:DataType="domain:OptionAssessment">
