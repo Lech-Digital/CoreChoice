@@ -19,14 +19,10 @@ namespace CoreChoice.Presentation;
 /// own "these are placeholder prices" notice — a stale price shown as though it were real is the
 /// one thing that turns a pricing bug into a complaint.</para>
 ///
-/// <para><b>Buying is disabled for now.</b> There is no backend endpoint yet to redeem a Play
-/// purchase (<see cref="ICoinLedgerClient.RedeemPurchaseAsync"/> calls
-/// <c>POST /api/billing/redeem</c>, which does not exist on the server — Play validation is its
-/// own round of work, after internal testing). <see cref="CanBuy"/> is gated by the
-/// <see cref="PurchasingEnabled"/> constant below, hardcoded false, so the page's buy buttons stay
-/// disabled regardless of whether the device itself supports billing. <see cref="BuyAsync"/> is
-/// still fully implemented and tested below, so switching billing on later is exactly one line:
-/// flip that constant once the endpoint ships.</para>
+/// <para>Purchasing is live: <c>POST /api/billing/redeem</c> validates each purchase against the
+/// Google Play Developer API before granting. <see cref="CanBuy"/> still defers to
+/// <see cref="IBillingService.IsSupported"/>, so a build or device without billing hides buying
+/// entirely.</para>
 ///
 /// <para><b>The purchase order is not negotiable</b> (see <see cref="BuyAsync"/>): the ticket
 /// <see cref="IBillingService.BuyAsync"/> returns is redeemed with the backend FIRST, and only
@@ -40,7 +36,7 @@ public sealed partial class CoinsViewModel(IBillingService billing, ICoinLedgerC
     /// Flip to true once <c>POST /api/billing/redeem</c> exists on the server. Kept as the single
     /// gate on <see cref="CanBuy"/> so enabling purchasing later needs no other change here.
     /// </summary>
-    private const bool PurchasingEnabled = false;
+    private const bool PurchasingEnabled = true;
 
     // The three product ids created in the Play Console. Sourced from AnalysisPackCatalog — the
     // single place this app lists them — rather than repeated here, so this list and
@@ -236,7 +232,19 @@ public sealed partial class CoinsViewModel(IBillingService billing, ICoinLedgerC
         // repurchase with ITEM_ALREADY_OWNED. CancellationToken.None on purpose, same rule this
         // codebase already applies to rollbacks: the action that finishes a transaction is never
         // cancellable by whatever is racing against it.
-        await billing.ConsumeAsync(ticket.PurchaseToken, CancellationToken.None);
+        // The server consumes the purchase as part of redeeming it, so this is a redundant retry
+        // kept for the case where an older server has not deployed that yet. On an already-consumed
+        // token Play answers with a non-OK BillingResult, which this discards — but a disposed
+        // client or a dead connection throws, and that must not become a visible failure for a
+        // purchase whose coins are already granted and whose balance is already updated.
+        try
+        {
+            await billing.ConsumeAsync(ticket.PurchaseToken, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            // Nothing to tell them: they paid, and they have what they paid for.
+        }
     }
 
     /// <summary>

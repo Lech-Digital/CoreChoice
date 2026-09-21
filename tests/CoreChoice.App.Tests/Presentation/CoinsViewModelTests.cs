@@ -105,16 +105,16 @@ public class CoinsViewModelTests
     }
 
     [Fact]
-    public async Task CanBuy_WhenBillingIsSupported_ShouldStillBeFalseBecausePurchasingIsNotLiveYet()
+    public async Task CanBuy_WhenBillingIsSupported_ShouldBeTrueNowThatPurchasingIsLive()
     {
-        // Arrange — there is no POST /api/billing/redeem on the server yet, so buying stays
-        // disabled even on a device that fully supports Play billing.
+        // Arrange — POST /api/billing/redeem now exists on the server, so buying is enabled on any
+        // device that supports Play billing.
         var billing = new FakeBillingService { IsSupported = true };
         var vm = new CoinsViewModel(billing, StubLedger());
         await vm.LoadAsync();
 
         // Assert
-        vm.CanBuy.Should().BeFalse();
+        vm.CanBuy.Should().BeTrue();
     }
 
     // ===== BuyAsync: cancellation =====
@@ -281,6 +281,32 @@ public class CoinsViewModelTests
         await vm.BuyAsync("corechoice.analyses.10");
 
         // Assert
+        vm.Message.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task BuyAsync_WhenConsumeThrowsAfterASuccessfulGrant_ShouldKeepTheBalanceAndSayNothing()
+    {
+        // Arrange — the server consumes the purchase itself now, so the client's own consume is a
+        // redundant retry. It must never turn a completed purchase into a visible error.
+        var billing = Substitute.For<IBillingService>();
+        billing.IsSupported.Returns(true);
+        billing.BuyAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new PurchaseTicket(CoinsViewModel.TenAnalysesProductId, "token"));
+        billing.ConsumeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns<Task>(_ => throw new InvalidOperationException("already consumed"));
+
+        var ledger = Substitute.For<ICoinLedgerClient>();
+        ledger.RedeemPurchaseAsync(Arg.Any<PurchaseTicket>(), Arg.Any<CancellationToken>())
+            .Returns(new GrantResult(true, 10, null));
+
+        var vm = new CoinsViewModel(billing, ledger);
+
+        // Act
+        await vm.BuyAsync(CoinsViewModel.TenAnalysesProductId);
+
+        // Assert
+        vm.Balance.Should().Be(10);
         vm.Message.Should().BeNull();
     }
 
