@@ -1,4 +1,5 @@
 using CoreChoice.Ai;
+using CoreChoice.Application;
 using CoreChoice.Domain;
 using CoreChoice.Server.Data;
 using CoreChoice.Server.Services;
@@ -73,6 +74,31 @@ internal static class EvalHarness
             assembled.SystemPrompt, assembled.UserBlock, assembled.Personalized, ct);
 
         return result.Analysis;
+    }
+
+    /// <summary>
+    /// Runs the real framing call — the cheap, separate classifier that turns a free-text
+    /// description into drafted options plus a <see cref="RelationshipContext"/> and
+    /// <see cref="HarmDirection"/> — against the real Gemini API, the same way
+    /// <see cref="GeminiFramingAdvisor"/> is wired in production. Needed because the direction and
+    /// hyperbole evals assert on the classifier itself, not on the downstream analysis it feeds.
+    /// </summary>
+    public static async Task<FramedDilemma> FrameAsync(string description, CancellationToken ct = default)
+    {
+        var apiKey = Environment.GetEnvironmentVariable(ApiKeyVariable);
+        if (string.IsNullOrWhiteSpace(apiKey))
+            throw new InvalidOperationException(
+                "Gemini__ApiKey is not set. This test should have been skipped by " +
+                $"{nameof(EvalFactAttribute)}/{nameof(EvalTheoryAttribute)} before reaching " +
+                "the harness — evals must never fall through to a real call without a key.");
+
+        using var http = new HttpClient
+        {
+            BaseAddress = new Uri("https://generativelanguage.googleapis.com/"),
+        };
+        var advisor = new GeminiFramingAdvisor(http, Options.Create(new GeminiOptions { ApiKey = apiKey }));
+
+        return await advisor.FrameAsync(description, ct);
     }
 
     private sealed class SingleConnectionFactory(DbContextOptions<ServerDbContext> options)
