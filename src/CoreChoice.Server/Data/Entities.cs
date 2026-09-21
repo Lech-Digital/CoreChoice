@@ -167,3 +167,19 @@ internal sealed class PurchaseRedemption
     public int CoinsGranted { get; set; }
     public DateTimeOffset RedeemedAt { get; set; }
 }
+
+/// <summary>
+/// Proof that an analysis was returned, redeemable once for one free revision. The token is the
+/// primary key, so single use is a database guarantee rather than a check two concurrent requests
+/// could both pass — the same reasoning as <see cref="PurchaseRedemption"/>.
+///
+/// A token rather than the framing id, because the typed path ("I already know my two options")
+/// never creates a framing and so has no framing id. One mechanism covers both paths.
+/// </summary>
+internal sealed class RevisionToken
+{
+    public Guid Token { get; set; }
+    public Guid DeviceId { get; set; }
+    public bool Consumed { get; set; }
+    public DateTimeOffset IssuedAt { get; set; }
+}

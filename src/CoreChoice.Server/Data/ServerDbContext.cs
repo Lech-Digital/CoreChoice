@@ -14,6 +14,7 @@ internal sealed class ServerDbContext(DbContextOptions<ServerDbContext> options)
     public DbSet<PromoRedemption> PromoRedemptions => Set<PromoRedemption>();
     public DbSet<PurchaseRedemption> PurchaseRedemptions => Set<PurchaseRedemption>();
     public DbSet<FramingReceipt> FramingReceipts => Set<FramingReceipt>();
+    public DbSet<RevisionToken> RevisionTokens => Set<RevisionToken>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -99,6 +100,12 @@ internal sealed class ServerDbContext(DbContextOptions<ServerDbContext> options)
             e.HasKey(x => x.Id);
             e.Property(x => x.IssuedAt).HasConversion(Ticks.To, Ticks.From);
             e.HasIndex(x => x.DeviceHash);
+        });
+
+        b.Entity<RevisionToken>(e =>
+        {
+            e.HasKey(x => x.Token);
+            e.Property(x => x.IssuedAt).HasConversion(Ticks.To, Ticks.From);
         });
     }
 

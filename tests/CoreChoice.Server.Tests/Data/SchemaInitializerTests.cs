@@ -241,6 +241,80 @@ public class SchemaInitializerTests
         await act.Should().ThrowAsync<DbUpdateException>();
     }
 
+    [Fact]
+    public async Task InitializeAsync_OnADatabaseThatPredatesRevisionTokens_ShouldCreateTheTable()
+    {
+        // Arrange — the live database does not yet have RevisionTokens because it predates this
+        // task. EnsureCreated will not create it (EnsureCreated does nothing to a database that
+        // already exists), so only the explicit CREATE TABLE IF NOT EXISTS statement can. Drop the
+        // table that was created by EnsureCreated on a fresh database to simulate the live volume's
+        // state just before this deployment.
+        var factory = InMemoryDb.Create();
+        await SchemaInitializer.InitializeAsync(factory);
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            await db.Database.ExecuteSqlRawAsync("""DROP TABLE "RevisionTokens";""");
+        }
+
+        // Act
+        await SchemaInitializer.InitializeAsync(factory);
+
+        // Assert
+        var columns = await ColumnsAsync(factory, "RevisionTokens");
+        columns.Should().Contain("Token", "EnsureCreated never creates a table in a database " +
+            "that already exists, so only the explicit statement can");
+        columns.Should().Contain("DeviceId");
+        columns.Should().Contain("Consumed");
+        columns.Should().Contain("IssuedAt");
+    }
+
+    [Fact]
+    public async Task InitializeAsync_OnATableCreatedByTheRawStatement_ShouldRejectASecondRowWithTheSameToken()
+    {
+        // Arrange — the token is the primary key and IS the once-only revision guarantee. A second
+        // insert for the same token must fail at the database. Simulate the live database state
+        // just before this deployment, then run initialization to create the table via raw SQL, and
+        // attempt to violate the constraint.
+        var factory = InMemoryDb.Create();
+        await SchemaInitializer.InitializeAsync(factory);
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            await db.Database.ExecuteSqlRawAsync("""DROP TABLE "RevisionTokens";""");
+        }
+
+        await SchemaInitializer.InitializeAsync(factory);
+
+        var token = Guid.NewGuid();
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            db.RevisionTokens.Add(new RevisionToken
+            {
+                Token = token,
+                DeviceId = Guid.NewGuid(),
+                Consumed = false,
+                IssuedAt = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        // Act
+        var act = async () =>
+        {
+            await using var db = await factory.CreateDbContextAsync();
+            db.RevisionTokens.Add(new RevisionToken
+            {
+                Token = token,
+                DeviceId = Guid.NewGuid(),
+                Consumed = false,
+                IssuedAt = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        };
+
+        // Assert
+        await act.Should().ThrowAsync<DbUpdateException>();
+    }
+
     private static async Task<IReadOnlyList<string>> ColumnsAsync(
         IDbContextFactory<ServerDbContext> factory, string table)
     {

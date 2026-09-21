@@ -106,6 +106,20 @@ internal static class SchemaInitializer
             );
             """, ct);
 
+        // Revision tokens, added after the first deploy. Same reasoning as the promo, framing and
+        // purchase tables above: EnsureCreated does nothing for a database that already exists, so a
+        // live server upgraded without this statement would start cleanly and then throw "no such
+        // table: RevisionTokens" the first time anyone asked for their free revision.
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TABLE IF NOT EXISTS "RevisionTokens" (
+                "Token"    TEXT    NOT NULL CONSTRAINT "PK_RevisionTokens" PRIMARY KEY,
+                "DeviceId" TEXT    NOT NULL,
+                "Consumed" INTEGER NOT NULL,
+                "IssuedAt" INTEGER NOT NULL
+            );
+            """, ct);
+
         // Content the application cannot run without. Idempotent: does nothing when rows exist.
         await ContentSeed.SeedAsync(factory, ct);
     }
