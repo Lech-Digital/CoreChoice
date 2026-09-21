@@ -44,9 +44,16 @@ services:
       # Free grants per hashed origin per week. Two per new device, so this is roughly
       # "people on one connection, doubled". Raise it while testers share an office network.
       Coins__MaxGrantsPerOrigin: ${MAX_GRANTS_PER_ORIGIN:-20}
+      # Google Play purchase validation. Production REFUSES TO START without a readable key:
+      # without it the server cannot tell a real purchase from a forged token, and
+      # POST /api/billing/redeem mints analyses. See docs/play-validation-setup.md.
+      Play__PackageName: ${PLAY_PACKAGE_NAME:-com.adziusmaster.corechoice}
+      Play__ServiceAccountJsonPath: ${PLAY_KEY_PATH:-/secrets/play-service-account.json}
     volumes:
       # The coin ledger persists across redeploys.
       - corechoice-data:/data
+      # Read-only, and mounted from outside the build context so the key is never in an image layer.
+      - /opt/corechoice/secrets/play-service-account.json:/secrets/play-service-account.json:ro
     networks:
       - coldstart_default
     expose:

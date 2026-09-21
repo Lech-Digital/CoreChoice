@@ -37,6 +37,8 @@ DEV_SECRET=
 IP_HASH_SALT=$SALT
 FIRST_CONTACT_GRANT=5
 PROFILE_COMPLETION_GRANT=5
+PLAY_PACKAGE_NAME=com.adziusmaster.corechoice
+PLAY_KEY_PATH=/secrets/play-service-account.json
 EOF
 chmod 600 /opt/corechoice/.env' < ~/keys/corechoice-gemini.key
 ```
@@ -48,6 +50,36 @@ on the server, and never leaves it.
 ssh coldstart-prod 'cd /opt/corechoice && \
   docker compose --env-file .env -f deploy/docker-compose.prod.yml up -d --build'
 ```
+
+## Google Play purchase validation
+
+The server validates every purchase with Google before granting analyses, and **refuses to start in
+Production** without a readable service-account key. Full provisioning steps, including the Play
+Console permissions, are in `docs/play-validation-setup.md`.
+
+Install the key (never in the repo, never in an image layer):
+
+```sh
+ssh coldstart-prod 'umask 077 && mkdir -p /opt/corechoice/secrets'
+scp ~/keys/corechoice-play.json coldstart-prod:/opt/corechoice/secrets/play-service-account.json
+ssh coldstart-prod 'chmod 600 /opt/corechoice/secrets/play-service-account.json'
+```
+
+Confirm Google will answer for this app *before* deploying — a deploy made while permissions are
+still propagating means buy buttons that charge people and grant nothing:
+
+```sh
+./deploy/verify-play-access.py
+```
+
+Wait for `READY`. Then redeploy, and confirm the new table exists:
+
+```sh
+ssh coldstart-prod 'docker exec corechoice-api sqlite3 /data/corechoice.server.db \
+  "PRAGMA table_info(PurchaseRedemptions);"'
+```
+
+If the container will not start, the startup error names the missing setting explicitly.
 
 ## Caddy
 
