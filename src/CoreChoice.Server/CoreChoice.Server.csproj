@@ -21,5 +21,7 @@
          against the real model; it is a test project like CoreChoice.Server.Tests, just one that
          is never part of the normal `dotnet test` run (see tests/CoreChoice.Evals/README.md). -->
     <InternalsVisibleTo Include="CoreChoice.Evals" />
+    <!-- NSubstitute uses dynamic proxies for mocking internal interfaces. -->
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
   </ItemGroup>
 </Project>
