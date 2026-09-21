@@ -525,9 +525,12 @@ public class DilemmaViewModelTests
     }
 
     [Fact]
-    public async Task BuildRequestAsync_WhenNoPersonaIsChosen_ShouldReturnNull()
+    public async Task BuildRequestAsync_WhenNoPersonaIsChosen_ShouldFallBackToTheSuggestedPersona()
     {
-        // Arrange
+        // Arrange — the device-reported defect: "Get the answer" used to require a trip through
+        // PersonaPage before this could return anything at all, even though the footer was already
+        // naming a suggested advisor ("Answering as The Pragmatist") without one. Default weight 3
+        // suggests the-pragmatist — see PersonaSuggestion.PersonaId.
         var vm = BuildVm();
         vm.Options[0] = "Quit my job";
         vm.Options[1] = "Keep my job";
@@ -535,8 +538,44 @@ public class DilemmaViewModelTests
         // Act
         var request = await vm.BuildRequestAsync();
 
+        // Assert — a request is built straight away, using the same suggestion the footer shows.
+        request.Should().NotBeNull();
+        request!.Persona.Value.Should().Be("the-pragmatist");
+    }
+
+    [Fact]
+    public async Task BuildRequestAsync_WhenNoPersonaIsChosen_ShouldFollowTheSuggestionForTheCurrentWeight()
+    {
+        // Arrange — the fallback must track the live weight, not just the default, exactly like
+        // FooterDisplayName already does.
+        var vm = BuildVm();
+        vm.Options[0] = "Quit my job";
+        vm.Options[1] = "Keep my job";
+        vm.Weight = 5;
+
+        // Act
+        var request = await vm.BuildRequestAsync();
+
         // Assert
-        request.Should().BeNull();
+        request!.Persona.Value.Should().Be("the-long-view");
+    }
+
+    [Fact]
+    public async Task BuildRequestAsync_WhenAPersonaWasExplicitlyChosen_ShouldUseItRatherThanTheSuggestion()
+    {
+        // Arrange — an explicit choice from PersonaPage (reached via "Change") must still win over
+        // the suggestion for the current weight, which would otherwise be pure-logic.
+        var vm = BuildVm();
+        vm.Options[0] = "Quit my job";
+        vm.Options[1] = "Keep my job";
+        vm.Weight = 4;
+        vm.Persona = SamplePersona;
+
+        // Act
+        var request = await vm.BuildRequestAsync();
+
+        // Assert
+        request!.Persona.Value.Should().Be("the-pragmatist");
     }
 
     [Fact]

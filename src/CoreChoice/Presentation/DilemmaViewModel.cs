@@ -283,6 +283,35 @@ public sealed partial class DilemmaViewModel : ObservableObject
     /// </summary>
     public string FooterDisplayName => Persona?.DisplayName ?? SuggestedDisplayName;
 
+    /// <summary>
+    /// The persona a submit should actually use: the explicit choice if one was made on
+    /// <see cref="PersonaPage"/>, otherwise the same suggestion the footer already names — so
+    /// "Get the answer" can go straight to the analysis without ever forcing a trip through the
+    /// picker first (see <see cref="DilemmaPage.OnThinkItThroughClicked"/>'s own doc for the
+    /// device-reported defect this replaces: the picker used to be the only way to turn a
+    /// suggestion into something <see cref="BuildRequestAsync"/> could actually send, even though
+    /// the footer had already been naming that same suggestion as "Answering as ..." the whole
+    /// time). Computed fresh rather than cached: it must reflect the live weight and profile at
+    /// the moment of submission, exactly like <see cref="SuggestedDisplayName"/> does.
+    /// </summary>
+    private PersonaSummary EffectivePersona(OceanProfile profile) => Persona ?? SuggestedPersonaSummary(Weight, profile);
+
+    /// <summary>The full <see cref="PersonaSummary"/> — not just the display name
+    /// <see cref="RefreshSuggestedDisplayName"/> exposes — for the persona
+    /// <see cref="PersonaSuggestion.PersonaId"/> currently suggests. <see cref="PersonaSummary.Description"/>
+    /// is left blank when only the local, offline fallback name is available (no catalog reached
+    /// yet): nothing downstream of <see cref="BuildRequestAsync"/> ever reads it — only
+    /// <see cref="PersonaSummary.Id"/> (sent) and <see cref="PersonaSummary.DisplayName"/> (already
+    /// carried separately via <see cref="FooterDisplayName"/>) matter once a request is built.</summary>
+    private PersonaSummary SuggestedPersonaSummary(int weight, OceanProfile profile)
+    {
+        var suggestedId = PersonaSuggestion.PersonaId(weight, profile);
+        var displayName = _catalogDisplayNames is not null && _catalogDisplayNames.TryGetValue(suggestedId, out var catalogName)
+            ? catalogName
+            : PersonaDisplayNames.DisplayName(suggestedId);
+        return new PersonaSummary(suggestedId, displayName, string.Empty);
+    }
+
     /// <summary>Short, plain-language stand-in for the numeric weight, shown next to the slider.
     /// See <see cref="DecisionWeightLabel"/> for why this is not <see cref="DecisionWeight.Description"/>.</summary>
     public string WeightLabel => DecisionWeightLabel.For(Weight);
@@ -640,14 +669,7 @@ public sealed partial class DilemmaViewModel : ObservableObject
     internal static string FormatSavedAt(DateTimeOffset savedAt, TimeZoneInfo timeZone) =>
         TimeZoneInfo.ConvertTime(savedAt, timeZone).ToString("MMM d 'at' h:mm tt", System.Globalization.CultureInfo.InvariantCulture);
 
-    private void RefreshSuggestedDisplayName()
-    {
-        var suggestedId = PersonaSuggestion.PersonaId(Weight, _profile);
-        SuggestedDisplayName = _catalogDisplayNames is not null
-            && _catalogDisplayNames.TryGetValue(suggestedId, out var catalogName)
-                ? catalogName
-                : PersonaDisplayNames.DisplayName(suggestedId);
-    }
+    private void RefreshSuggestedDisplayName() => SuggestedDisplayName = SuggestedPersonaSummary(Weight, _profile).DisplayName;
 
     /// <summary>
     /// "Ask this again" — puts a past decision's options, context and weight back into this
@@ -696,10 +718,14 @@ public sealed partial class DilemmaViewModel : ObservableObject
 
     /// <summary>
     /// Builds the request the advisor will see, or <c>null</c> when the screen is not ready to
-    /// submit — either the options are not both valid (<see cref="CanSubmit"/>) or no persona has
-    /// been chosen yet. The profile is read fresh from storage rather than cached on this view
-    /// model, so a request built right after finishing the test picks up the just-saved profile
-    /// without this screen needing to know that happened.
+    /// submit — the options are not both valid (<see cref="CanSubmit"/>), or the suggested
+    /// persona's id (<see cref="PersonaSuggestion.PersonaId"/>) is somehow not one
+    /// <see cref="PersonaId.TryFrom"/> recognises, which would mean the two have drifted apart.
+    /// No persona having been explicitly chosen is deliberately NOT one of the null cases: see
+    /// <see cref="EffectivePersona"/> for why this always has one to send. The profile is read
+    /// fresh from storage rather than cached on this view model, so a request built right after
+    /// finishing the test picks up the just-saved profile without this screen needing to know that
+    /// happened.
     ///
     /// <see cref="FramingId"/> deliberately does not ride inside the returned
     /// <see cref="DecisionRequest"/> — it stays on this view model for the caller to carry
@@ -709,16 +735,17 @@ public sealed partial class DilemmaViewModel : ObservableObject
     /// </summary>
     public async Task<DecisionRequest?> BuildRequestAsync(CancellationToken ct = default)
     {
-        if (!CanSubmit || Persona is not { } persona)
-            return null;
-
-        if (!PersonaId.TryFrom(persona.Id, out var personaId))
+        if (!CanSubmit)
             return null;
 
         var context = CombineContext(Description, FollowUpAnswered ? ContextAnswer : string.Empty);
         var dilemma = Dilemma.Create(Options.ToList(), context);
         var profile = await _repository.LoadProfileAsync(ct);
         var clampedWeight = Math.Clamp(Weight, DecisionWeight.Min, DecisionWeight.Max);
+
+        var persona = EffectivePersona(profile);
+        if (!PersonaId.TryFrom(persona.Id, out var personaId))
+            return null;
 
         return new DecisionRequest(dilemma, profile, personaId, DecisionWeight.From(clampedWeight));
     }

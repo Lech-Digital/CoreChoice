@@ -6,12 +6,14 @@ namespace CoreChoice.Presentation;
 /// <see cref="DilemmaViewModel.IsConfirmStage"/> pick which half of <c>DilemmaPage.xaml</c> is
 /// visible; this file only wires the taps each half needs.
 ///
-/// The persona is chosen on a separate screen (<see cref="PersonaPage"/>) reached from the
-/// Confirm-stage footer, but that footer already names a suggested advisor before that screen is
-/// ever visited: <see cref="DilemmaViewModel.SuggestedDisplayName"/> is correct offline from
-/// construction, and <see cref="DilemmaViewModel.InitializeAsync"/> — called below, from
-/// <see cref="OnAppearing"/> — only ever refines it further. A dead network leaves the footer
-/// exactly as good as it was, never worse, so this page still renders correctly with no signal.
+/// An advisor is chosen on a separate screen (<see cref="PersonaPage"/>) only when the Confirm
+/// stage's "Change" row is tapped (<see cref="OnChoosePersonaTapped"/>) — the footer already names
+/// a suggested advisor before that screen is ever visited (<see cref="DilemmaViewModel.SuggestedDisplayName"/>
+/// is correct offline from construction, and <see cref="DilemmaViewModel.InitializeAsync"/> —
+/// called below, from <see cref="OnAppearing"/> — only ever refines it further; a dead network
+/// leaves the footer exactly as good as it was, never worse), and "Get the answer"
+/// (<see cref="OnThinkItThroughClicked"/>) proceeds straight from that suggestion without forcing
+/// a trip through the picker first — see that method's own doc.
 /// </summary>
 public partial class DilemmaPage : ContentPage, IQueryAttributable
 {
@@ -122,16 +124,24 @@ public partial class DilemmaPage : ContentPage, IQueryAttributable
     private async void OnChoosePersonaTapped(object? sender, EventArgs e) =>
         await Shell.Current.GoToAsync($"{nameof(PersonaPage)}?weight={_viewModel.Weight}");
 
+    /// <summary>
+    /// "Get the answer" — always goes straight to <see cref="AnalysisPage"/> with whichever
+    /// persona is currently in effect, explicitly chosen or not: <see cref="PersonaPage"/> is
+    /// reachable only through the "Change" row above this button now (see
+    /// <see cref="OnChoosePersonaTapped"/>). This button used to open the picker itself whenever
+    /// no persona had been explicitly chosen — the device-reported defect: the footer already read
+    /// "Answering as The Pragmatist" before the picker was ever opened, so a screen that already
+    /// names its answerer sending the person to choose one again, only to be returned right back
+    /// here having done so, read as a loop with no obvious "proceed" (the picker's own rows and its
+    /// "Ask ..." button all just changed the selection and came back here). Removing the branch
+    /// here — <see cref="DilemmaViewModel.BuildRequestAsync"/> now resolves the same suggested
+    /// persona the footer already shows whenever nothing was explicitly picked, via
+    /// <see cref="DilemmaViewModel.EffectivePersona"/> — collapses that loop into one tap.
+    /// </summary>
     private async void OnThinkItThroughClicked(object? sender, EventArgs e)
     {
         if (!_viewModel.CanSubmit)
             return;
-
-        if (_viewModel.Persona is null)
-        {
-            await Shell.Current.GoToAsync($"{nameof(PersonaPage)}?weight={_viewModel.Weight}");
-            return;
-        }
 
         var request = await _viewModel.BuildRequestAsync();
         if (request is null)
