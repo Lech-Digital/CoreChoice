@@ -14,9 +14,15 @@ carries it, and its own doc comment records the intent:
 > rather than as a disclaimer … a future second-person feature would use these questions as its
 > prompt, and boilerplate would be a dead end where open questions are a seam.
 
-Today those questions are rhetorical: the person reads them and nothing happens. They are also
-absent from most answers — `LimitsNote` is empty unless the situation is at least
-`DeepEntanglement`, so someone deciding about a job or a dog gets nothing.
+Today those questions are rhetorical: the person reads them and nothing happens.
+
+**Corrected 2026-09-21 after device testing.** An earlier draft of this spec claimed `LimitsNote`
+is empty unless the situation is at least `DeepEntanglement`, taken from its own doc comment. That
+is wrong in practice: an ordinary "adopt a dog now or wait until I move" question returned a
+populated "WHAT WOULD CHANGE THIS ANSWER" on a real device. Before implementing, establish which is
+true — the comment or the behaviour — because it decides whether §1 is a prompt change at all or
+only a schema change. If the questions already arrive for every analysis, this feature is
+materially smaller than this spec assumes, and the evals caveat below may not apply.
 
 This makes them answerable. The person tells the app the two or three things it said it did not
 know, and gets the answer again with that context folded in.
