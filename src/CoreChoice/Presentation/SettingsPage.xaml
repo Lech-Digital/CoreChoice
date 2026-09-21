@@ -242,9 +242,11 @@
                      to everyone before they have asked anything. Plain text, nothing conditional, so
                      PageShell's ScrollView (which does not re-measure a descendant's height change on
                      Android) is never at risk here. -->
+                <!-- No MicroLabel sub-header here, unlike Appearance's MODE/PALETTE above: those
+                     label distinct sub-groups within one section, but this section has only the
+                     one caveat below, so a MicroLabel would just repeat "About" a second time in a
+                     second style — the reported defect. -->
                 <Label Text="About" Style="{StaticResource SectionHeading}" Margin="0,34,0,18" />
-
-                <Label Text="ABOUT" Style="{StaticResource MicroLabel}" FontSize="12" Margin="0,0,0,12" />
 
                 <Label Text="{x:Static presentation:SettingsCopy.AboutHeadline}"
                        FontFamily="LoraMedium" FontSize="17" LineHeight="1.3" CharacterSpacing="-0.1"
