@@ -181,8 +181,14 @@
                     <Label.FormattedText>
                         <FormattedString>
                             <Span Text="Kept on this phone. " />
+                            <!-- Accent colour + underline: the only visual cue in this line that
+                                 it is tappable (an inline Span has no way to grow its own hit
+                                 target — everything past this comment is cosmetic, not a bigger
+                                 hitbox), so it needs to read as a link rather than plain body
+                                 text at a glance. -->
                             <Span Text="Retake it whenever you like."
-                                  FontFamily="DMSansMedium" TextColor="{DynamicResource Muted}">
+                                  FontFamily="DMSansMedium" TextColor="{DynamicResource Accent}"
+                                  TextDecorations="Underline">
                                 <Span.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnRetakeClicked" />
                                 </Span.GestureRecognizers>
