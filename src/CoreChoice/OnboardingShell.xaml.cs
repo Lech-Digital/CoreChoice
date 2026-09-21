@@ -22,6 +22,8 @@ public partial class OnboardingShell : Shell
 
         Items.Add(new ShellContent { Content = page });
 
+        // Both outcomes swap the root over to AppShell identically — see App.OnOnboardingCompleted
+        // — so the outcome OnboardingPage.Completed now carries is dropped here on purpose.
         page.Completed += (_, _) => Completed?.Invoke(this, EventArgs.Empty);
     }
 

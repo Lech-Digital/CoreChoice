@@ -51,10 +51,12 @@ public partial class OnboardingPage : ContentPage
     }
 
     /// <summary>Raised once, the moment onboarding ends — by skipping from any screen or
-    /// finishing from the last one. Both paths already mark <c>IOnboardingStore.HasSeenOnboarding</c>
-    /// via <see cref="OnboardingViewModel.Skip"/>/<see cref="OnboardingViewModel.Finish"/> before
-    /// this fires, so a handler reacting to it never needs to touch the store itself.</summary>
-    public event EventHandler? Completed;
+    /// finishing from the last one, told apart by the <see cref="OnboardingOutcome"/> carried
+    /// alongside. Both paths already mark <c>IOnboardingStore.HasSeenOnboarding</c> via
+    /// <see cref="OnboardingViewModel.Skip"/>/<see cref="OnboardingViewModel.Finish"/> before this
+    /// fires, so a handler reacting to it never needs to touch the store itself — only decide,
+    /// via <see cref="OnboardingCompletionRouting"/>, what if anything follows.</summary>
+    public event EventHandler<OnboardingOutcome>? Completed;
 
     protected override void OnAppearing()
     {
@@ -200,7 +202,7 @@ public partial class OnboardingPage : ContentPage
         if (_viewModel.IsLastScreen)
         {
             _viewModel.Finish();
-            Completed?.Invoke(this, EventArgs.Empty);
+            Completed?.Invoke(this, OnboardingOutcome.Finished);
         }
         else
         {
@@ -211,7 +213,7 @@ public partial class OnboardingPage : ContentPage
     private void OnSkipTapped(object? sender, EventArgs e)
     {
         _viewModel.Skip();
-        Completed?.Invoke(this, EventArgs.Empty);
+        Completed?.Invoke(this, OnboardingOutcome.Skipped);
     }
 
     /// <summary>

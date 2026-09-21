@@ -33,9 +33,14 @@ public partial class SettingsPage : ContentPage
     /// <c>AppShell</c> rather than a root-page swap back to <c>OnboardingShell</c> — a root swap
     /// could strand someone outside the tab bar if anything went wrong getting back to
     /// <c>AppShell</c>. Popping the modal on <see cref="OnboardingPage.Completed"/> always returns
-    /// here, to the tab this was opened from, and never touches
+    /// here first, to the tab this was opened from, and never touches
     /// <c>IOnboardingStore.HasSeenOnboarding</c> itself — <see cref="OnboardingViewModel.Skip"/>/
-    /// <see cref="OnboardingViewModel.Finish"/> already did, and this page has no reason to.
+    /// <see cref="OnboardingViewModel.Finish"/> already did, and this page has no reason to. From
+    /// here, <see cref="OnboardingCompletionRouting.ShouldOpenTest"/> decides whether that is the
+    /// end of it (skipped) or the person should be handed straight on to <c>TestIntroPage</c>
+    /// (finished) — the row that opened this only ever promised "Take the test" / "Resume" /
+    /// "Retake the test", and popping back to Settings without ever opening the test was the
+    /// reported defect.
     /// </summary>
     private async void OnOnboardingEntryTapped(object? sender, EventArgs e)
     {
@@ -44,12 +49,15 @@ public partial class SettingsPage : ContentPage
         await Navigation.PushModalAsync(page);
     }
 
-    private async void OnOnboardingPageCompleted(object? sender, EventArgs e)
+    private async void OnOnboardingPageCompleted(object? sender, OnboardingOutcome outcome)
     {
         if (sender is OnboardingPage page)
             page.Completed -= OnOnboardingPageCompleted;
 
         await Navigation.PopModalAsync();
+
+        if (OnboardingCompletionRouting.ShouldOpenTest(outcome))
+            await Shell.Current.GoToAsync($"//{nameof(TestIntroPage)}");
     }
 
     private void OnDarkTapped(object? sender, EventArgs e) => _viewModel.Select(ThemeMode.Dark);

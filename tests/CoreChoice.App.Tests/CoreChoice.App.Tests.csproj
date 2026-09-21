@@ -90,6 +90,10 @@
     <Compile Include="..\..\src\CoreChoice\Presentation\OnboardingCopy.cs" Link="Presentation\OnboardingCopy.cs" />
     <Compile Include="..\..\src\CoreChoice\Services\IOnboardingStore.cs" Link="Linked\IOnboardingStore.cs" />
     <Compile Include="..\..\src\CoreChoice\Presentation\OnboardingViewModel.cs" Link="Linked\OnboardingViewModel.cs" />
+    <!-- Device UX fix round: the pure routing decision behind SettingsPage's re-entry into
+         onboarding ("Retake the test" never opening the test), MAUI-free by design like
+         BackNavigation.cs above. -->
+    <Compile Include="..\..\src\CoreChoice\Presentation\OnboardingCompletionRouting.cs" Link="Linked\OnboardingCompletionRouting.cs" />
     <!-- Framing batch 1: the Ask flow's describe-then-confirm copy, MAUI-free by design like
          OnboardingCopy.cs and WaitingLineComposer.cs above. -->
     <Compile Include="..\..\src\CoreChoice\Presentation\AskCopy.cs" Link="Presentation\AskCopy.cs" />
