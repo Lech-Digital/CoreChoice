@@ -41,9 +41,22 @@ public partial class SettingsPage : ContentPage
     /// (finished) — the row that opened this only ever promised "Take the test" / "Resume" /
     /// "Retake the test", and popping back to Settings without ever opening the test was the
     /// reported defect.
+    ///
+    /// <see cref="_wasRetakeEntry"/> is captured here, before the modal opens, from
+    /// <see cref="SettingsViewModel.HasCompletedProfile"/> — the same condition that put "Retake
+    /// the test" on the row in the first place. When that hand-off happens, it rides along as the
+    /// "Retake" navigation parameter, so <c>TestIntroPage</c> knows this visit means "start over",
+    /// not "show me what I already have" — see <c>TestIntroViewModel.RetakeRequested</c>'s own doc.
+    /// Without it, a completed profile made <c>TestIntroPage</c> show — or auto-navigate to —
+    /// <c>ProfilePage</c> instead of ever reopening the test, which was the second half of the
+    /// reported defect: the retake mechanism this row promises was unreachable from here.
     /// </summary>
+    private bool _wasRetakeEntry;
+
     private async void OnOnboardingEntryTapped(object? sender, EventArgs e)
     {
+        _wasRetakeEntry = _viewModel.HasCompletedProfile;
+
         var page = _onboardingPageFactory();
         page.Completed += OnOnboardingPageCompleted;
         await Navigation.PushModalAsync(page);
@@ -56,8 +69,20 @@ public partial class SettingsPage : ContentPage
 
         await Navigation.PopModalAsync();
 
-        if (OnboardingCompletionRouting.ShouldOpenTest(outcome))
+        if (!OnboardingCompletionRouting.ShouldOpenTest(outcome))
+            return;
+
+        if (_wasRetakeEntry)
+        {
+            await Shell.Current.GoToAsync($"//{nameof(TestIntroPage)}", new Dictionary<string, object>
+            {
+                ["Retake"] = true,
+            });
+        }
+        else
+        {
             await Shell.Current.GoToAsync($"//{nameof(TestIntroPage)}");
+        }
     }
 
     private void OnDarkTapped(object? sender, EventArgs e) => _viewModel.Select(ThemeMode.Dark);

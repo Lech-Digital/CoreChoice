@@ -8,6 +8,7 @@
              Style="{StaticResource PageStyle}"
              Shell.NavBarIsVisible="False">
 
+    <Grid>
     <controls:PageShell>
         <controls:PageShell.MainContent>
             <VerticalStackLayout Spacing="0">
@@ -100,4 +101,10 @@
         </VerticalStackLayout>
         </controls:PageShell.Footer>
     </controls:PageShell>
+
+    <!-- Retake confirmation: the same themed overlay ProfilePage.xaml uses, not
+         DisplayAlertAsync (Android's stock Material dialog). Only ever shown when this visit
+         carries retake intent — see TestIntroPage.xaml.cs's class doc. -->
+    <controls:ConfirmationDialog x:Name="RetakeConfirmation" />
+    </Grid>
 </ContentPage>

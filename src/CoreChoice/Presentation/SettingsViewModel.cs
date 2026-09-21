@@ -58,6 +58,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private string onboardingEntryLabel = OnboardingCopy.StartTestAction;
 
+    /// <summary>True exactly when <see cref="OnboardingEntryLabel"/> reads "Retake the test" —
+    /// a profile has already been scored. <see cref="SettingsPage.OnOnboardingEntryTapped"/> reads
+    /// this before opening onboarding, to know whether finishing it should carry retake intent
+    /// through to <c>TestIntroPage</c> (see <see cref="OnboardingCompletionRouting"/>'s own doc for
+    /// the rest of that hand-off).</summary>
+    [ObservableProperty]
+    private bool hasCompletedProfile;
+
     /// <summary>Reads whatever <paramref name="themeStore"/> already holds, so the screen opens
     /// with the correct row and mode already marked — never a blank or default-looking picker for
     /// someone who chose something else last time.</summary>
@@ -96,5 +104,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         var answers = await _repository.LoadAnswersAsync(ct);
         var profile = await _repository.LoadProfileAsync(ct);
         OnboardingEntryLabel = TestProgressLabel.For(answers.Responses.Count, IpipItemBank.ItemCount, profile.IsPresent);
+        HasCompletedProfile = profile.IsPresent;
     }
 }

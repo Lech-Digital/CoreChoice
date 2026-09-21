@@ -162,4 +162,42 @@ public class SettingsViewModelTests
         // Assert
         vm.OnboardingEntryLabel.Should().Be("Retake the test");
     }
+
+    // ===== HasCompletedProfile — whether re-entering onboarding carries retake intent =====
+
+    [Fact]
+    public async Task LoadAsync_WhenAProfileAlreadyExists_ShouldReportHasCompletedProfile()
+    {
+        // Arrange — SettingsPage.OnOnboardingEntryTapped reads this, before onboarding opens, to
+        // decide whether finishing it should hand TestIntroPage retake intent.
+        var repository = new FakeProfileRepository();
+        repository.SeedAnswers(IpipItemBank.Items.Select(i => new KeyValuePair<int, int>(i.Number, 3)));
+        await repository.SaveProfileAsync(new OceanProfile(
+            TraitScore.From(50), TraitScore.From(50), TraitScore.From(50),
+            TraitScore.From(50), TraitScore.From(50)));
+        var vm = BuildVm(repository: repository);
+
+        // Act
+        await vm.LoadAsync();
+
+        // Assert
+        vm.HasCompletedProfile.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(12)]
+    public async Task LoadAsync_WithNoProfileScoredYet_ShouldReportHasCompletedProfileFalse(int answeredCount)
+    {
+        // Arrange
+        var repository = new FakeProfileRepository();
+        repository.SeedAnswers(Enumerable.Range(1, answeredCount).Select(n => new KeyValuePair<int, int>(n, 3)));
+        var vm = BuildVm(repository: repository);
+
+        // Act
+        await vm.LoadAsync();
+
+        // Assert
+        vm.HasCompletedProfile.Should().BeFalse();
+    }
 }

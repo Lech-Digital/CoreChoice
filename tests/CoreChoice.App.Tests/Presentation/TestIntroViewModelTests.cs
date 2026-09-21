@@ -87,4 +87,82 @@ public class TestIntroViewModelTests
         // Assert
         vm.ShouldShowProfile.Should().BeFalse();
     }
+
+    // ===== RetakeRequested — the "retake" intent carried from Settings =====
+
+    [Fact]
+    public async Task ShouldShowProfile_WhenRetakeIsRequestedWithACompletedProfile_ShouldBeFalse()
+    {
+        // Arrange — a finished test with a profile already scored, exactly the state that would
+        // otherwise make ShouldShowProfile true and send this visit straight to ProfilePage.
+        var repository = new FakeProfileRepository();
+        repository.SeedAnswers(IpipItemBank.Items.Select(i => new KeyValuePair<int, int>(i.Number, 3)));
+        await repository.SaveProfileAsync(new OceanProfile(
+            TraitScore.From(50), TraitScore.From(50), TraitScore.From(50),
+            TraitScore.From(50), TraitScore.From(50)));
+        var vm = new TestIntroViewModel(repository);
+        await vm.LoadAsync();
+
+        // Act — the person explicitly asked to retake (Settings → onboarding → finish).
+        vm.RetakeRequested = true;
+
+        // Assert — retake intent must win over an otherwise-complete profile, so neither the
+        // button label nor TestIntroPage.OnAppearing's auto-navigation shows the profile instead.
+        vm.ShouldShowProfile.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ShouldShowProfile_WhenNotRequestingARetakeWithACompletedProfile_ShouldStillBeTrue()
+    {
+        // Arrange — the normal (non-retake) case must be completely unaffected: someone who lands
+        // here with a finished profile and no retake intent still sees it, exactly as before.
+        var repository = new FakeProfileRepository();
+        repository.SeedAnswers(IpipItemBank.Items.Select(i => new KeyValuePair<int, int>(i.Number, 3)));
+        await repository.SaveProfileAsync(new OceanProfile(
+            TraitScore.From(50), TraitScore.From(50), TraitScore.From(50),
+            TraitScore.From(50), TraitScore.From(50)));
+        var vm = new TestIntroViewModel(repository);
+
+        // Act
+        await vm.LoadAsync();
+
+        // Assert
+        vm.RetakeRequested.Should().BeFalse();
+        vm.ShouldShowProfile.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task RetakeAsync_ShouldClearTheStoredAnswers()
+    {
+        // Arrange
+        var repository = new FakeProfileRepository();
+        repository.SeedAnswers(IpipItemBank.Items.Select(i => new KeyValuePair<int, int>(i.Number, 3)));
+        var vm = new TestIntroViewModel(repository);
+
+        // Act
+        await vm.RetakeAsync();
+
+        // Assert
+        (await repository.LoadAnswersAsync()).Responses.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task RetakeAsync_ShouldLeaveTheExistingProfileInPlace()
+    {
+        // Arrange — same guarantee as ProfileViewModel.RetakeAsync: clearing answers must never
+        // clear the scored profile, so an abandoned retake is not left with nothing.
+        var repository = new FakeProfileRepository();
+        var existing = new OceanProfile(
+            TraitScore.From(70), TraitScore.From(60), TraitScore.From(50),
+            TraitScore.From(40), TraitScore.From(30));
+        await repository.SaveProfileAsync(existing);
+        repository.SeedAnswers(IpipItemBank.Items.Select(i => new KeyValuePair<int, int>(i.Number, 3)));
+        var vm = new TestIntroViewModel(repository);
+
+        // Act
+        await vm.RetakeAsync();
+
+        // Assert
+        (await repository.LoadProfileAsync()).Should().Be(existing);
+    }
 }

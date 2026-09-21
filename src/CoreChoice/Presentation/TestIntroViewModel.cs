@@ -18,6 +18,16 @@ public sealed partial class TestIntroViewModel(IProfileRepository repository) : 
     [ObservableProperty]
     private bool hasExistingProfile;
 
+    /// <summary>Set by <see cref="TestIntroPage.ApplyQueryAttributes"/> when this visit was
+    /// reached from Settings' "Retake the test" row — the person has already said, explicitly,
+    /// that they want to start over. It overrides <see cref="ShouldShowProfile"/> for exactly this
+    /// visit (see that property's own doc): showing the finished profile instead, or auto-navigating
+    /// to it, would defeat the very thing they asked for. It is not sticky — a later, ordinary visit
+    /// to this screen with no such intent goes back to the normal rules.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShouldShowProfile))]
+    private bool retakeRequested;
+
     public int TotalCount => IpipItemBank.ItemCount;
 
     /// <summary>True when some but not all items are answered — distinct from a fresh install
@@ -28,8 +38,10 @@ public sealed partial class TestIntroViewModel(IProfileRepository repository) : 
     /// the one condition under which it is safe to land on <c>ProfilePage</c> instead of this
     /// screen, since <c>ProfileViewModel.LoadAsync</c>'s precondition (all fifty items answered)
     /// is then guaranteed. Shared by the "Begin" / "View your profile" button and the Profile
-    /// tab's own auto-navigation so the two never disagree about when it is safe to skip ahead.</summary>
-    public bool ShouldShowProfile => AnsweredCount >= TotalCount && HasExistingProfile;
+    /// tab's own auto-navigation so the two never disagree about when it is safe to skip ahead.
+    /// Always false while <see cref="RetakeRequested"/> is true, so an explicit "retake" intent
+    /// always wins over an otherwise-complete profile.</summary>
+    public bool ShouldShowProfile => !RetakeRequested && AnsweredCount >= TotalCount && HasExistingProfile;
 
     public async Task LoadAsync(CancellationToken ct = default)
     {
@@ -39,4 +51,10 @@ public sealed partial class TestIntroViewModel(IProfileRepository repository) : 
         var profile = await repository.LoadProfileAsync(ct);
         HasExistingProfile = profile.IsPresent;
     }
+
+    /// <summary>Clears the fifty stored answers so the test can be retaken — the same
+    /// <see cref="IProfileRepository.ClearAnswersAsync"/> call <see cref="ProfileViewModel.RetakeAsync"/>
+    /// makes, not a second clearing path. Called only after <see cref="TestIntroPage"/>'s themed
+    /// confirmation dialog has already been accepted.</summary>
+    public Task RetakeAsync(CancellationToken ct = default) => repository.ClearAnswersAsync(ct);
 }
