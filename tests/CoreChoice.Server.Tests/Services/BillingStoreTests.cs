@@ -144,6 +144,59 @@ public sealed class BillingStoreTests
     }
 
     [Fact]
+    public async Task RedeemAsync_WhenTheMarkerRowInsertFailsForAReasonOtherThanADuplicateToken_ShouldReportValidationUnavailable()
+    {
+        // Arrange — the `catch (DbUpdateException)` branch re-reads for a competing row to tell a
+        // lost duplicate-token race apart from some other insert failure (a disk error, a
+        // constraint this table doesn't expect). No competing row exists here, so the branch must
+        // fall through to logging the failure and reporting ValidationUnavailable — not silently
+        // treat every insert failure as though someone else had won the race.
+        await using var db = await TestDb.CreateAsync(new ThrowOnPurchaseRedemptionInsertInterceptor());
+        var validator = ValidatorReturning(PurchaseVerdict.Valid);
+        var store = StoreOver(db, validator);
+        var device = Guid.NewGuid();
+
+        // Act
+        var result = await store.RedeemAsync(device, TenPack, Token);
+
+        // Assert
+        result.Outcome.Should().Be(BillingOutcome.ValidationUnavailable);
+        result.Balance.Should().Be(0);
+        await validator.DidNotReceive()
+            .ConsumeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RedeemAsync_WhenGrantAsyncThrows_ShouldSurfaceTheExceptionAndLetARetrySucceed()
+    {
+        // Arrange — GrantAsync throwing after the marker row committed. The exception must not be
+        // swallowed into a refusal outcome, and the marker row it leaves behind must not strand the
+        // purchase: a retry against a healthy store, same token, must actually redeem and grant —
+        // not replay "granted: true" against coins that were never delivered.
+        await using var db = await TestDb.CreateAsync();
+        var throwingCoins = Substitute.For<ICoinStore>();
+        throwingCoins.GrantAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns<Task<int>>(_ => throw new InvalidOperationException("db unavailable"));
+        var failingStore = new SqliteBillingStore(db.Factory, throwingCoins, ValidatorReturning(PurchaseVerdict.Valid));
+        var device = Guid.NewGuid();
+
+        // Act
+        Func<Task> act = async () => await failingStore.RedeemAsync(device, TenPack, Token);
+
+        // Assert — the exception surfaces rather than being swallowed into some refusal outcome.
+        await act.Should().ThrowAsync<InvalidOperationException>();
+
+        // Act — a retry, same device and token, against a store whose coin store actually works.
+        var retryResult = await StoreOver(db, ValidatorReturning(PurchaseVerdict.Valid))
+            .RedeemAsync(device, TenPack, Token);
+
+        // Assert — the marker row was cleaned up, so the retry genuinely redeemed and granted.
+        retryResult.Outcome.Should().Be(BillingOutcome.Granted);
+        retryResult.CoinsGranted.Should().Be(10);
+        (await new SqliteCoinStore(db.Factory).GetBalanceAsync(device)).Should().Be(10);
+    }
+
+    [Fact]
     public async Task RedeemAsync_WhenTheCallerDisconnectsAfterTheMarkerRowCommits_ShouldStillGrantTheCoins()
     {
         // Same shape as PromoStoreTests' equivalent regression. The PurchaseRedemption marker row
@@ -202,7 +255,7 @@ public sealed class BillingStoreTests
         var dbPath = Path.Combine(Path.GetTempPath(), $"corechoice-billing-{Guid.NewGuid():N}.db");
         try
         {
-            var connectionString = $"Data Source={dbPath};Default Timeout=10";
+            var connectionString = $"Data Source={dbPath};Default Timeout=10;Pooling=False";
             var plainFactory = new OptionsFactory(
                 new DbContextOptionsBuilder<ServerDbContext>().UseSqlite(connectionString).Options);
             await SchemaInitializer.InitializeAsync(plainFactory);
@@ -238,7 +291,6 @@ public sealed class BillingStoreTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
             TryDelete(dbPath);
             TryDelete(dbPath + "-wal");
             TryDelete(dbPath + "-shm");
@@ -254,7 +306,7 @@ public sealed class BillingStoreTests
         var dbPath = Path.Combine(Path.GetTempPath(), $"corechoice-billing-{Guid.NewGuid():N}.db");
         try
         {
-            var connectionString = $"Data Source={dbPath};Default Timeout=10";
+            var connectionString = $"Data Source={dbPath};Default Timeout=10;Pooling=False";
             var plainFactory = new OptionsFactory(
                 new DbContextOptionsBuilder<ServerDbContext>().UseSqlite(connectionString).Options);
             await SchemaInitializer.InitializeAsync(plainFactory);
@@ -287,7 +339,6 @@ public sealed class BillingStoreTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
             TryDelete(dbPath);
             TryDelete(dbPath + "-wal");
             TryDelete(dbPath + "-shm");

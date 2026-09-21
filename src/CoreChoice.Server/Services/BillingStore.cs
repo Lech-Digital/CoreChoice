@@ -89,7 +89,34 @@ internal sealed class SqliteBillingStore(
         // the token would be recorded as redeemed while the coins never arrived, and every retry
         // would find the row and return success forever — the record and the grant would have
         // diverged. CancellationToken.None, matching DeviceSeed, ProfileGrant and PromoRedemption.
-        var balance = await coins.GrantAsync(deviceId, pack.Analyses, CancellationToken.None);
+        int balance;
+        try
+        {
+            balance = await coins.GrantAsync(deviceId, pack.Analyses, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            // A throw here is the same stranding risk as a cancellation, but worse: unlike a
+            // cancelled grant (guaranteed to still land, see the comment above), a thrown grant
+            // definitely did not deliver the coins, and every retry would take ReplayAsync above
+            // and report "granted: true" against a balance that never included them — permanently.
+            // Deleting the marker row is only safe because GrantAsync is now a single atomic UPSERT
+            // (see CoinStore.GrantAsync): a throw from it means nothing committed, so there is no
+            // partial grant this delete could double up on retry. Against the old read-modify-write
+            // implementation an exception raised after a successful SaveChangesAsync commit would
+            // make this delete unsafe — do not restore this pattern without that guarantee.
+            await using var cleanup = await factory.CreateDbContextAsync(CancellationToken.None);
+            cleanup.PurchaseRedemptions.Remove(new PurchaseRedemption { PurchaseToken = purchaseToken });
+            await cleanup.SaveChangesAsync(CancellationToken.None);
+
+            logger?.LogError(ex,
+                "Coin grant failed for order {OrderId}, device {DeviceId}, product {ProductId} after " +
+                "the purchase redemption marker row had already committed. Deleted the marker row so " +
+                "a retry redeems for real instead of replaying a grant that never happened.",
+                validation.OrderId, deviceId, productId);
+
+            throw;
+        }
 
         // Consuming acknowledges the purchase and stops Google's three-day auto-refund clock. Done
         // here rather than on the client so that an app killed between the grant and the consume
