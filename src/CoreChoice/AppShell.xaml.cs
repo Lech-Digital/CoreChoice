@@ -84,6 +84,11 @@ public partial class AppShell : Shell
     /// default handling (which this defers to below) already gets right. The actual decision is
     /// <see cref="BackNavigation.Decide"/>, a MAUI-free pure function so it can be unit tested;
     /// this override is only the thin adapter reading Shell's and DilemmaPage's live state.
+    ///
+    /// On this device (Android 17 / API 37) this override is never actually invoked at all — see
+    /// <see cref="HandleBackRequest"/>'s own doc for why, and for the code path that now actually
+    /// runs. Left intact rather than removed: it costs nothing, and it is exactly what still runs
+    /// on any older OS build where Android still calls the legacy back-button dispatch.
     /// </summary>
     protected override bool OnBackButtonPressed()
     {
@@ -103,5 +108,52 @@ public partial class AppShell : Shell
         }
 
         return base.OnBackButtonPressed();
+    }
+
+    /// <summary>
+    /// Same decision as <see cref="OnBackButtonPressed"/>, driven instead from
+    /// <c>MainActivity</c>'s own <c>AndroidX.Activity.OnBackPressedCallback</c> — see that
+    /// callback's own doc for the full story; in short, targeting API 36+ makes Android treat
+    /// predictive back as permanently on regardless of the <c>enableOnBackInvokedCallback</c>
+    /// manifest flag (confirmed by direct device testing: adb-driven hardware Back from the Ask
+    /// tab's Confirm/options sub-stage exited the app outright on a Pixel running Android 17 / API
+    /// 37, with that flag left <c>false</c> exactly as this project's manifest already sets it —
+    /// <see cref="OnBackButtonPressed"/> above was simply never reached), so the legacy
+    /// <c>Activity.OnBackPressed()</c> chain <see cref="OnBackButtonPressed"/> lives in is never
+    /// called by the platform any more, and hardware back fell straight through to Android's own
+    /// default action — finishing the activity — without ever reaching <see cref="BackNavigation.Decide"/>.
+    /// Registering our own callback with the <c>OnBackPressedDispatcher</c> (the officially
+    /// supported, version-agnostic replacement Google ships specifically to keep working whether
+    /// or not predictive back is active) is what makes back work again.
+    ///
+    /// Has no <c>base.OnBackButtonPressed()</c> to defer to (an <c>OnBackPressedCallback</c> is not
+    /// a <see cref="Shell"/> override), so unlike <see cref="OnBackButtonPressed"/> this method
+    /// pops with this Shell's own <c>Navigation</c> directly —
+    /// the same navigation stack <c>base.OnBackButtonPressed()</c> would otherwise have popped —
+    /// and returns one plain answer: was the press consumed here (something popped, the
+    /// Confirm/options sub-stage was backed out of, or we switched to the primary tab), or should
+    /// the platform's own default action — exiting the app — run instead.
+    /// </summary>
+    public bool HandleBackRequest()
+    {
+        var canPop = Navigation.NavigationStack.Count > 0;
+        var isOnPrimaryTab = CurrentItem?.CurrentItem?.CurrentItem?.Route == nameof(DilemmaPage);
+
+        var action = BackNavigation.Decide(canPop, isOnPrimaryTab, isOnPrimaryTab && _dilemmaPage.IsConfirmStage);
+
+        switch (action)
+        {
+            case BackNavigationAction.PopStack:
+                _ = Navigation.PopAsync();
+                return true;
+            case BackNavigationAction.GoToPrimaryTab:
+                _ = GoToAsync($"//{nameof(DilemmaPage)}");
+                return true;
+            case BackNavigationAction.ReturnToDescribeStage:
+                _dilemmaPage.ReturnToDescribeStage();
+                return true;
+            default:
+                return false;
+        }
     }
 }

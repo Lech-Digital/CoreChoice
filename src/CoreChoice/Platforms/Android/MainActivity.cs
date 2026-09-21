@@ -1,6 +1,7 @@
 using Android.App;
 using Android.Content.PM;
 using Android.OS;
+using AndroidX.Activity;
 using AndroidX.Core.View;
 
 namespace CoreChoice;
@@ -53,6 +54,60 @@ public class MainActivity : MauiAppCompatActivity
         // measured nudge rather than a style fix, and why that is unrelated to the inset padding
         // above (it corrects where the label sits *inside* the bar, not the bar's height).
         CoreChoice.Platforms.Android.TabBarLabelCentering.Apply(content);
+
+        // See HardwareBackCallback's own doc: on this OS (Android 17 / API 37, confirmed by direct
+        // device testing) hardware Back no longer reaches AppShell.OnBackButtonPressed at all, so
+        // it has to be intercepted here instead.
+        OnBackPressedDispatcher.AddCallback(this, new HardwareBackCallback(this));
+    }
+
+    /// <summary>
+    /// Targeting API 36+ makes Android treat predictive back as permanently enabled regardless of
+    /// the <c>enableOnBackInvokedCallback</c> manifest flag (see that flag's own comment in
+    /// <c>AndroidManifest.xml</c> — it already anticipated this "eventually"; direct device testing
+    /// on this Pixel's Android 17 / API 37 confirms it has now arrived), which routes every back
+    /// press through <c>OnBackPressedDispatcher</c> instead of the legacy
+    /// <c>Activity.OnBackPressed()</c> override chain <see cref="CoreChoice.AppShell.OnBackButtonPressed"/>
+    /// lives in — that override is simply never called any more, and an unhandled back press falls
+    /// straight through to Android's own default action, finishing the activity. Registering this
+    /// callback (the officially supported, version-agnostic API — see
+    /// <c>developer.android.com/guide/navigation/custom-back/predictive-back-gesture</c>) is what
+    /// makes hardware Back reach <see cref="CoreChoice.AppShell.HandleBackRequest"/> — and so
+    /// <c>BackNavigation.Decide</c> — again, on this OS and any future one.
+    ///
+    /// Delegates to whichever page is this window's current root: normally <c>AppShell</c>, but
+    /// first launch briefly roots on <c>OnboardingShell</c> instead (see <c>App.CreateWindow</c>),
+    /// which has no back handling of its own to offer — Android's default action is exactly right
+    /// there (there is nowhere else for onboarding's own Back to go), so this callback steps aside
+    /// for anything that is not an <c>AppShell</c>.
+    ///
+    /// The "not handled" branch calls <see cref="Activity.Finish"/> directly rather than disabling
+    /// this callback and re-invoking <c>OnBackPressedDispatcher.OnBackPressed()</c> to fall through
+    /// to whatever the platform would otherwise have done — that redispatch pattern is the
+    /// documented one, but direct device testing showed it doing nothing at all here (device logs
+    /// confirmed the OS handed the press to this exact callback via <c>IOnBackInvokedCallback</c>,
+    /// yet the app never exited): something else already registered on the same dispatcher
+    /// (plausibly MAUI Shell's own per-fragment callback — see <c>MainApplication</c>'s doc on the
+    /// teardown crash for the sibling finding that Shell registers one of these at all) is
+    /// consuming the redispatched press as a silent no-op instead of letting it fall all the way
+    /// through to the activity's own default action. Finishing directly sidesteps that dispatcher
+    /// chain entirely and is exactly what "exit the app" already meant before this fix — the
+    /// pre-fix default action this callback exists to restore for the cases <c>BackNavigation.Decide</c>
+    /// still says should exit.
+    /// </summary>
+    private sealed class HardwareBackCallback(MainActivity activity) : OnBackPressedCallback(enabled: true)
+    {
+        public override void HandleOnBackPressed()
+        {
+            var root = Microsoft.Maui.Controls.Application.Current?.Windows.Count > 0
+                ? Microsoft.Maui.Controls.Application.Current.Windows[0].Page
+                : null;
+
+            if (root is AppShell shell && shell.HandleBackRequest())
+                return;
+
+            activity.Finish();
+        }
     }
 
     /// <summary>

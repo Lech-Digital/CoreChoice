@@ -15,6 +15,31 @@ public partial class InfoDialog : ContentView
     public InfoDialog()
     {
         InitializeComponent();
+        SizeChanged += OnSizeChanged;
+    }
+
+    /// <summary>
+    /// Keeps the scrollable message area sized against the actual screen rather than a fixed guess.
+    /// This overlay fills its whole host page (see the class doc: it is a sibling painted over
+    /// <see cref="PageShell"/> inside that page's own root <c>Grid</c>), so once MAUI lays it out,
+    /// its own <see cref="VisualElement.Height"/> already <em>is</em> the real available height —
+    /// including on a screen much shorter than the Pixel this control was designed against. The
+    /// XAML's own <c>MaximumHeightRequest="360"</c> is only the pre-layout fallback (before the
+    /// first <c>SizeChanged</c> fires, <c>Height</c> is still -1); the reported defect
+    /// was exactly that fixed 360 left the fifth of five paragraphs cut off one line short of the
+    /// "Got it" button on a phone at ordinary height, while leaving most of a taller screen (a
+    /// Pixel's) sitting unused below the card. Capping at half of whatever height is actually
+    /// available comfortably fits every paragraph shown so far without scrolling on any phone
+    /// taller than roughly 600dp, while a genuinely short screen still gets a real, bounded
+    /// ScrollView — confirmed scroll-through-to-the-end working correctly even before this change —
+    /// rather than one that could grow tall enough to push the button off screen.
+    /// </summary>
+    private void OnSizeChanged(object? sender, EventArgs e)
+    {
+        if (Height <= 0)
+            return;
+
+        MessageScroll.MaximumHeightRequest = Math.Max(160, Height * 0.5);
     }
 
     /// <summary>Shows the dialog and waits until it is dismissed — the button or the scrim both

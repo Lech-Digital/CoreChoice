@@ -12,3 +12,4 @@ obj/
 deploy/.env
 **/.env
 !**/.env.example
+dist/

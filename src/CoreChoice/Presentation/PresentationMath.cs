@@ -50,11 +50,13 @@ public static class PresentationMath
         && int.TryParse(parameterText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var expected)
         && r == expected;
 
-    /// <summary>"{current} of {itemCount}" header text for the test screen. The current item is the
-    /// one after the last answered one, capped at <paramref name="itemCount"/> so the header cannot
-    /// read past the end once every item has an answer.</summary>
-    public static string FormatTestPosition(int answeredCount, int itemCount) =>
-        $"{Math.Min(answeredCount + 1, itemCount)} of {itemCount}";
+    /// <summary>"{current} of {itemCount}" header text for the test screen. <paramref name="positionBasis"/>
+    /// is the count of items "before" the current one (see <c>TestViewModel.DisplayPosition</c>'s
+    /// own doc for what that basis is in production); the current item is one past it, capped at
+    /// <paramref name="itemCount"/> so the header cannot read past the end once every item has an
+    /// answer.</summary>
+    public static string FormatTestPosition(int positionBasis, int itemCount) =>
+        $"{Math.Min(positionBasis + 1, itemCount)} of {itemCount}";
 
     /// <summary>True for a non-null, non-empty string. Backs the coin-grant banner's visibility on
     /// the profile screen.</summary>

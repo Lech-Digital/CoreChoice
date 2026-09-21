@@ -29,23 +29,27 @@ public partial class TestPage : ContentPage
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(TestViewModel.AnsweredCount))
+        if (e.PropertyName == nameof(TestViewModel.DisplayPosition))
             UpdateProgress();
     }
 
     /// <summary>
-    /// Sizes the two-column progress track by star-weighting its columns with the answered and
-    /// remaining counts, so the accent segment always covers exactly AnsweredCount/TotalCount of
-    /// the full width regardless of device size — the XAML equivalent of the artboard's
-    /// percentage width, without hard-coding a pixel value that would only be right at 390px.
+    /// Sizes the two-column progress track by star-weighting its columns with
+    /// <see cref="TestViewModel.DisplayPosition"/> and the remaining count, so the accent segment
+    /// always covers exactly DisplayPosition/TotalCount of the full width regardless of device size
+    /// — the XAML equivalent of the artboard's percentage width, without hard-coding a pixel value
+    /// that would only be right at 390px. Driven by DisplayPosition rather than AnsweredCount for
+    /// the same reason the header counter is — see DisplayPosition's own doc: this hairline used to
+    /// visibly disagree with the header once BackAsync could show an earlier page, since AnsweredCount
+    /// does not move just because an earlier page came back on screen.
     /// </summary>
     private void UpdateProgress()
     {
-        var answered = _viewModel.AnsweredCount;
+        var position = _viewModel.DisplayPosition;
         var total = _viewModel.TotalCount;
 
-        FillColumn.Width = new GridLength(answered, GridUnitType.Star);
-        RestColumn.Width = new GridLength(Math.Max(total - answered, 0.0001), GridUnitType.Star);
+        FillColumn.Width = new GridLength(position, GridUnitType.Star);
+        RestColumn.Width = new GridLength(Math.Max(total - position, 0.0001), GridUnitType.Star);
     }
 
     private async void OnLikertClicked(object? sender, EventArgs e)

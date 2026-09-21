@@ -243,6 +243,91 @@ public class TestViewModelTests
     }
 
     [Fact]
+    public async Task DisplayPosition_OnTheFrontierPage_ShouldMatchAnsweredCount()
+    {
+        // Arrange — complete two pages; the frontier (page three, items 7-9) is now showing.
+        var vm = new TestViewModel(new FakeProfileRepository());
+        await vm.LoadAsync();
+        foreach (var item in vm.CurrentPage.ToList()) await vm.AnswerAsync(item.Number, 3); // page 1: 1-3
+        await vm.AdvanceAsync();
+        foreach (var item in vm.CurrentPage.ToList()) await vm.AnswerAsync(item.Number, 3); // page 2: 4-6
+        await vm.AdvanceAsync();
+
+        // Assert — the two remain interchangeable for forward-only use, the case every earlier
+        // round's testing already covered.
+        vm.DisplayPosition.Should().Be(6);
+        vm.AnsweredCount.Should().Be(6);
+    }
+
+    [Fact]
+    public async Task DisplayPosition_AfterGoingBackToAnEarlierPage_ShouldReportThatPageNotTheFrontier()
+    {
+        // Arrange — complete two pages (now on the page-three frontier, DisplayPosition 6), then
+        // go back to page one. This is the reported defect: the header read "7 of 50" while items
+        // 1-3 were what was actually on screen.
+        var vm = new TestViewModel(new FakeProfileRepository());
+        await vm.LoadAsync();
+        foreach (var item in vm.CurrentPage.ToList()) await vm.AnswerAsync(item.Number, 3); // page 1: 1-3
+        await vm.AdvanceAsync();
+        foreach (var item in vm.CurrentPage.ToList()) await vm.AnswerAsync(item.Number, 3); // page 2: 4-6
+        await vm.AdvanceAsync();
+
+        // Act
+        await vm.BackAsync(); // page 2 (4-6)
+        await vm.BackAsync(); // page 1 (1-3)
+
+        // Assert — DisplayPosition follows the page on screen; AnsweredCount does not move at all
+        // (nothing was un-answered), which is exactly why the header cannot keep using it.
+        vm.CurrentPage.Select(i => i.Number).Should().Equal(1, 2, 3);
+        vm.DisplayPosition.Should().Be(0);
+        vm.AnsweredCount.Should().Be(6);
+    }
+
+    [Fact]
+    public async Task DisplayPosition_AfterGoingBackThenForwardAgain_ShouldReportTheIntermediatePageNotTheFurthestReached()
+    {
+        // Arrange — complete three pages (frontier: page four, DisplayPosition 9), rewind to page
+        // one, then step forward exactly once.
+        var vm = new TestViewModel(new FakeProfileRepository());
+        await vm.LoadAsync();
+        foreach (var item in vm.CurrentPage.ToList()) await vm.AnswerAsync(item.Number, 3); // page 1: 1-3
+        await vm.AdvanceAsync();
+        foreach (var item in vm.CurrentPage.ToList()) await vm.AnswerAsync(item.Number, 3); // page 2: 4-6
+        await vm.AdvanceAsync();
+        foreach (var item in vm.CurrentPage.ToList()) await vm.AnswerAsync(item.Number, 3); // page 3: 7-9
+        await vm.AdvanceAsync();                                                            // frontier: page 4
+
+        await vm.BackAsync(); // page 3
+        await vm.BackAsync(); // page 2
+        await vm.BackAsync(); // page 1
+
+        // Act — one step forward from page one.
+        await vm.AdvanceAsync();
+
+        // Assert — lands on page two (DisplayPosition 3), not the furthest page ever reached.
+        vm.CurrentPage.Select(i => i.Number).Should().Equal(4, 5, 6);
+        vm.DisplayPosition.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task DisplayPosition_OnceEveryItemIsAnswered_ShouldBeCappedAtTheTotal()
+    {
+        // Arrange — answer all fifty items, three (or two, on the last page) at a time.
+        var vm = new TestViewModel(new FakeProfileRepository());
+        await vm.LoadAsync();
+        while (true)
+        {
+            foreach (var item in vm.CurrentPage.ToList())
+                await vm.AnswerAsync(item.Number, 3);
+            if (await vm.AdvanceAsync())
+                break;
+        }
+
+        // Assert — PageIndex * PageSize would otherwise read 51 (17 pages * 3), past the 50 total.
+        vm.DisplayPosition.Should().Be(50);
+    }
+
+    [Fact]
     public void Scoring_AnIncompleteSetOfResponses_ShouldThrowIncompleteProfileExceptionRatherThanScoreIt()
     {
         // Arrange — forty-nine of fifty answered. The view model relies on this guard: it never

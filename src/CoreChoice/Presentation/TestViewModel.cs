@@ -38,9 +38,29 @@ public sealed partial class TestViewModel(IProfileRepository repository) : Obser
     /// back, rather than only ever landing on the unanswered frontier.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanGoBack))]
+    [NotifyPropertyChangedFor(nameof(DisplayPosition))]
     private int pageIndex;
 
     public int TotalCount => IpipItemBank.ItemCount;
+
+    /// <summary>
+    /// The progress basis for the header counter and the hairline: the number of items "before"
+    /// the page currently on screen, capped at <see cref="TotalCount"/> (<see cref="PageIndex"/>
+    /// can sit one page past the last real one once the test is complete — see
+    /// <see cref="BuildFrontierPage"/>'s own doc).
+    ///
+    /// Deliberately <see cref="PageIndex"/>-derived, not <see cref="AnsweredCount"/>: the two used
+    /// to be interchangeable back when the frontier page was the only page ever shown (answering
+    /// item 1-3 in order always left exactly <c>PageIndex * PageSize</c> items answered), which is
+    /// exactly why the mismatch went unnoticed until <see cref="BackAsync"/> existed. Once a page
+    /// behind the frontier can be shown again, <see cref="AnsweredCount"/> keeps counting every
+    /// answer on the phone regardless of which page is on screen — reading e.g. "7 of 50" while
+    /// items 1-3 are what's actually visible, the reported defect — whereas this always matches
+    /// the page actually being shown, before, during, and after stepping back and forward through
+    /// it again one page at a time (see <see cref="AdvanceAsync"/>'s own doc for why that never
+    /// jumps straight to the frontier either).
+    /// </summary>
+    public int DisplayPosition => Math.Min(PageIndex * PageSize, TotalCount);
 
     /// <summary>
     /// True once every item on the current page carries a response. The page enables its "Next"

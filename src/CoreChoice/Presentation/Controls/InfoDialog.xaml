@@ -17,7 +17,11 @@
       The one thing ConfirmationDialog's card never had to handle: a message long enough to run
       past a small screen's height (TestPage's "How to answer" is five paragraphs). MessageLabel
       sits in its own ScrollView, capped by MaximumHeightRequest, so the title and button stay put
-      and only the body scrolls — the Border itself never grows taller than the screen.
+      and only the body scrolls — the Border itself never grows taller than the screen. 360 here is
+      only the pre-layout fallback; InfoDialog.xaml.cs re-sizes MaximumHeightRequest against this
+      overlay's own real height the moment it is shown (see OnSizeChanged's own doc) — a fixed 360
+      on its own left the fifth paragraph one line short of the button on a phone at ordinary
+      height, the reported defect, even though it left most of a Pixel's much taller screen unused.
     -->
     <Grid>
 
@@ -41,7 +45,7 @@
                        FontFamily="LoraSemiBold" FontSize="21" LineHeight="1.25"
                        TextColor="{DynamicResource Ink}" LineBreakMode="WordWrap" />
 
-                <ScrollView MaximumHeightRequest="360" VerticalScrollBarVisibility="Default">
+                <ScrollView x:Name="MessageScroll" MaximumHeightRequest="360" VerticalScrollBarVisibility="Default">
                     <Label x:Name="MessageLabel"
                            FontFamily="DMSans" FontSize="14.5" LineHeight="1.55"
                            TextColor="{DynamicResource Muted}" LineBreakMode="WordWrap" />

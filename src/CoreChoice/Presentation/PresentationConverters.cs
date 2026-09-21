@@ -27,14 +27,16 @@ public sealed class LikertSelectedConverter : IValueConverter
         throw new NotSupportedException();
 }
 
-/// <summary>Formats the header on <c>TestPage</c>: the item after the last answered one, of the
-/// fixed total. "AnsweredCount" answered means the person is now looking at item AnsweredCount+1.
-/// Thin adapter over <see cref="PresentationMath.FormatTestPosition"/>.</summary>
+/// <summary>Formats the header on <c>TestPage</c>: the first item of the page currently on screen,
+/// of the fixed total. Bound to <see cref="TestViewModel.DisplayPosition"/>, not
+/// <see cref="TestViewModel.AnsweredCount"/> — see that property's own doc for why the two are not
+/// interchangeable once <see cref="TestViewModel.BackAsync"/> can show an earlier page again. Thin
+/// adapter over <see cref="PresentationMath.FormatTestPosition"/>.</summary>
 public sealed class TestPositionConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is int answered
-            ? PresentationMath.FormatTestPosition(answered, IpipItemBank.ItemCount)
+        value is int position
+            ? PresentationMath.FormatTestPosition(position, IpipItemBank.ItemCount)
             : string.Empty;
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
