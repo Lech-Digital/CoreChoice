@@ -16,20 +16,28 @@ namespace CoreChoice.Presentation;
 public sealed record PastDecisionRow(
     long Id, string OptionA, string OptionB, string OptionsSummary, string AskedAtDisplay, string Verdict)
 {
-    public static PastDecisionRow From(PastDecision decision) => new(
+    private const string AskedAtPattern = "MMM d, yyyy 'at' h:mm tt";
+
+    public static PastDecisionRow From(PastDecision decision) => From(decision, TimeZoneInfo.Local);
+
+    /// <summary>Test-only seam: asserting against <see cref="TimeZoneInfo.Local"/> would make a
+    /// test as blind to a wrong-timezone bug as the code it exists to catch, on any test runner
+    /// that happens to sit in UTC. This overload takes the zone explicitly instead.</summary>
+    internal static PastDecisionRow From(PastDecision decision, TimeZoneInfo timeZone) => new(
         decision.Id,
         decision.Dilemma.Options[0],
         decision.Dilemma.Options[1],
         string.Join(" vs ", decision.Dilemma.Options),
-        FormatAskedAt(decision.AskedAt),
+        FormatAskedAt(decision.AskedAt, timeZone),
         VerdictLabel.For(decision.Analysis.Confidence));
 
     /// <summary>
-    /// Formats directly off the stored <see cref="DateTimeOffset"/> rather than converting to
-    /// local time first, so this is deterministic under test regardless of the machine's time
-    /// zone; the device's own clock/locale settings already put whatever offset is correct into
-    /// <see cref="PastDecision.AskedAt"/> at the moment it was recorded.
+    /// Converts to the person's own local time before formatting. Every <see cref="PastDecision.AskedAt"/>
+    /// this app stores is <c>DateTimeOffset.UtcNow</c> (see <c>SqliteDecisionHistory.RecordAsync</c>) —
+    /// formatting it directly, as this used to, showed the UTC clock time labelled as though it
+    /// were local: an answer asked at 16:45 CEST read back on the Answers list as "2:45 PM", two
+    /// hours in the past for anyone east of UTC.
     /// </summary>
-    private static string FormatAskedAt(DateTimeOffset askedAt) =>
-        askedAt.ToString("MMM d, yyyy 'at' h:mm tt", System.Globalization.CultureInfo.InvariantCulture);
+    private static string FormatAskedAt(DateTimeOffset askedAt, TimeZoneInfo timeZone) =>
+        TimeZoneInfo.ConvertTime(askedAt, timeZone).ToString(AskedAtPattern, System.Globalization.CultureInfo.InvariantCulture);
 }

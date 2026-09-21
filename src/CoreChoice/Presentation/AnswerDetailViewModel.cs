@@ -68,9 +68,21 @@ public sealed partial class AnswerDetailViewModel(IDecisionHistory history) : Ob
 
     public bool HasContext => !string.IsNullOrEmpty(Context);
 
+    private const string AskedAtPattern = "MMM d, yyyy 'at' h:mm tt";
+
+    /// <summary>Converts to the person's own local time before formatting — see
+    /// <see cref="PastDecisionRow"/>'s own doc for why: <see cref="PastDecision.AskedAt"/> is
+    /// always stored as <c>DateTimeOffset.UtcNow</c>, and formatting it directly showed the UTC
+    /// clock time labelled as though it were local.</summary>
     public string AskedAtDisplay => Decision is null
         ? string.Empty
-        : Decision.AskedAt.ToString("MMM d, yyyy 'at' h:mm tt", System.Globalization.CultureInfo.InvariantCulture);
+        : FormatAskedAt(Decision.AskedAt, TimeZoneInfo.Local);
+
+    /// <summary>Test-only seam — see <see cref="PastDecisionRow"/>'s identical overload for why
+    /// asserting against <see cref="TimeZoneInfo.Local"/> would not catch this bug on a test
+    /// runner that happens to sit in UTC.</summary>
+    internal static string FormatAskedAt(DateTimeOffset askedAt, TimeZoneInfo timeZone) =>
+        TimeZoneInfo.ConvertTime(askedAt, timeZone).ToString(AskedAtPattern, System.Globalization.CultureInfo.InvariantCulture);
 
     public async Task LoadAsync(long id, CancellationToken ct = default)
     {

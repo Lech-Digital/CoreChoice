@@ -1142,6 +1142,25 @@ public class DilemmaViewModelTests
         vm.OptionEntries[0].Counter.Should().Be(vm.OptionCounter(0));
     }
 
+    // ===== SavedAt display (the Describe screen's own "you started this" row) =====
+
+    [Fact]
+    public void FormatSavedAt_AKnownUtcInstant_ShouldRenderThePersonsLocalTimeNotTheUtcTime()
+    {
+        // Arrange — SavedAt is stored as DateTimeOffset.UtcNow (see FrameAsync's SaveAsync call),
+        // so this row had the same UTC-labelled-as-local bug as the Answers list. 16:45 UTC must
+        // render as 6:45 PM in a +02:00 zone, not the raw UTC clock time. Explicit TimeZoneInfo,
+        // not TimeZoneInfo.Local, so this cannot pass trivially on a UTC test runner.
+        var utcInstant = new DateTimeOffset(2026, 9, 21, 16, 45, 0, TimeSpan.Zero);
+
+        // Act
+        var display = DilemmaViewModel.FormatSavedAt(utcInstant, TestTimeZones.Cest);
+
+        // Assert
+        display.Should().Be("Sep 21 at 6:45 PM");
+        display.Should().NotBe("Sep 21 at 4:45 PM", "that is the UTC clock time, the exact bug being fixed");
+    }
+
     // ===== Resuming an unasked framing =====
 
     [Fact]

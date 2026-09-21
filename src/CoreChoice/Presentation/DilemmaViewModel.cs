@@ -619,8 +619,17 @@ public sealed partial class DilemmaViewModel : ObservableObject
         ShowSkipStrip = false;
     }
 
-    private static string FormatSavedAt(DateTimeOffset savedAt) =>
-        savedAt.ToString("MMM d 'at' h:mm tt", System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>Converts to the person's own local time before formatting — the Describe screen's
+    /// own "you started this" resumable-framing row had the same UTC-labelled-as-local bug as the
+    /// Answers list (see <see cref="PastDecisionRow"/>'s doc): every <see cref="SavedFraming.SavedAt"/>
+    /// this app stores is <c>DateTimeOffset.UtcNow</c> too.</summary>
+    private static string FormatSavedAt(DateTimeOffset savedAt) => FormatSavedAt(savedAt, TimeZoneInfo.Local);
+
+    /// <summary>Test-only seam — see <see cref="PastDecisionRow"/>'s identical overload for why
+    /// asserting against <see cref="TimeZoneInfo.Local"/> would not catch this bug on a test
+    /// runner that happens to sit in UTC.</summary>
+    internal static string FormatSavedAt(DateTimeOffset savedAt, TimeZoneInfo timeZone) =>
+        TimeZoneInfo.ConvertTime(savedAt, timeZone).ToString("MMM d 'at' h:mm tt", System.Globalization.CultureInfo.InvariantCulture);
 
     private void RefreshSuggestedDisplayName()
     {

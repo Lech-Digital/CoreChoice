@@ -30,13 +30,28 @@ public class PastDecisionRowTests
     }
 
     [Fact]
-    public void From_ShouldFormatWhenItWasAsked()
+    public void From_ShouldFormatWhenItWasAskedInThePersonsLocalTime()
     {
-        // Arrange & Act
+        // Arrange — AskedAt is stored as DateTimeOffset.UtcNow (see SqliteDecisionHistory), so
+        // 9:05 UTC must render as 11:05 AM in a +02:00 zone (CEST) — the bug report's own repro:
+        // an answer asked at 16:45 CEST used to read back as "2:45 PM", the raw UTC clock time.
+        // Explicit TimeZoneInfo, not TimeZoneInfo.Local, so this cannot pass trivially on a test
+        // runner that happens to already sit in UTC — see TestTimeZones' own doc.
+        var row = PastDecisionRow.From(BuildDecision(70), TestTimeZones.Cest);
+
+        // Assert
+        row.AskedAtDisplay.Should().Be("Mar 14, 2026 at 11:05 AM");
+        row.AskedAtDisplay.Should().NotBe("Mar 14, 2026 at 9:05 AM", "that is the UTC clock time, the exact bug being fixed");
+    }
+
+    [Fact]
+    public void From_WithoutAnExplicitTimeZone_ShouldUseTheMachinesOwnLocalTimeZone()
+    {
+        // Arrange & Act — the public overload every real call site uses.
         var row = PastDecisionRow.From(BuildDecision(70));
 
         // Assert
-        row.AskedAtDisplay.Should().Be("Mar 14, 2026 at 9:05 AM");
+        row.AskedAtDisplay.Should().Be(PastDecisionRow.From(BuildDecision(70), TimeZoneInfo.Local).AskedAtDisplay);
     }
 
     [Theory]

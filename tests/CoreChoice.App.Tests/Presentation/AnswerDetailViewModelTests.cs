@@ -30,6 +30,23 @@ public class AnswerDetailViewModelTests
     }
 
     [Fact]
+    public void FormatAskedAt_AKnownUtcInstant_ShouldRenderThePersonsLocalTimeNotTheUtcTime()
+    {
+        // Arrange — AskedAt is stored as DateTimeOffset.UtcNow, so 14:30 UTC must render as
+        // 4:30 PM in a +02:00 zone (CEST), not the raw UTC clock time. Explicit TimeZoneInfo, not
+        // TimeZoneInfo.Local, so this cannot pass trivially on a test runner that already sits in
+        // UTC — see TestTimeZones' own doc.
+        var utcInstant = new DateTimeOffset(2026, 9, 3, 14, 30, 0, TimeSpan.Zero);
+
+        // Act
+        var display = AnswerDetailViewModel.FormatAskedAt(utcInstant, TestTimeZones.Cest);
+
+        // Assert
+        display.Should().Be("Sep 3, 2026 at 4:30 PM");
+        display.Should().NotBe("Sep 3, 2026 at 2:30 PM", "that is the UTC clock time, the exact bug being fixed");
+    }
+
+    [Fact]
     public async Task LoadAsync_WhenFound_ShouldExposeEveryPartOfTheAnswer()
     {
         // Arrange
