@@ -477,6 +477,15 @@ public sealed partial class DilemmaViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Backs the Confirm screen out to Describe, keeping whatever is already typed — the counterpart
+    /// to <see cref="ClearDraft"/> for a person who simply changed their mind about the options
+    /// rather than triggered a refusal. Used by both the Confirm screen's own "‹ Back" and, via
+    /// <see cref="DilemmaPage.ReturnToDescribeStage"/>, the hardware back button — see
+    /// <see cref="BackNavigation"/>'s own doc for why the system Back button needs this at all.
+    /// </summary>
+    public void ReturnToDescribe() => Stage = AskStage.Describe;
+
+    /// <summary>
     /// Resets the compose screen to a blank slate. Called at the moment a refusal is detected —
     /// by <see cref="FrameAsync"/> itself for a framing-time refusal, and through
     /// <see cref="DraftReset"/> for one the answer screen discovered — never from the support

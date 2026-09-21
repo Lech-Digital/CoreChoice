@@ -88,6 +88,20 @@ public partial class DilemmaPage : ContentPage, IQueryAttributable
             _viewModel.ResumeFraming(framing.FramingId);
     }
 
+    /// <summary>Whether the Confirm/options stage is currently showing — what
+    /// <c>AppShell.OnBackButtonPressed</c> reads before deciding the hardware back button should
+    /// back out of it rather than exit the app. See <see cref="BackNavigation"/>'s own doc.</summary>
+    public bool IsConfirmStage => _viewModel.IsConfirmStage;
+
+    /// <summary>The Confirm screen's own visible way back — same shape as <c>PersonaPage</c>'s
+    /// "‹ Back" — and also what the hardware back button now does on this stage (see
+    /// <c>AppShell.OnBackButtonPressed</c>), so both routes land in the same place. Simply flips
+    /// the stage back to Describe: this is the one page toggling which half is visible, not a
+    /// second page to navigate away from, so there is nothing to pop.</summary>
+    public void ReturnToDescribeStage() => _viewModel.ReturnToDescribe();
+
+    private void OnBackToDescribeTapped(object? sender, EventArgs e) => ReturnToDescribeStage();
+
     private void OnToggleDescriptionRecapTapped(object? sender, EventArgs e)
     {
         var expanded = !DescriptionRecapText.IsVisible;

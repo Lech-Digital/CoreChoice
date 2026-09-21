@@ -122,6 +122,19 @@
                 <!-- ========================= CONFIRM ========================= -->
                 <VerticalStackLayout Spacing="0" IsVisible="{Binding IsConfirmStage}">
 
+                    <!-- The owner reported no visible way back from here (and the hardware back
+                         button used to exit the app outright — see AppShell.OnBackButtonPressed).
+                         Same shape as PersonaPage's own "‹ Back": a plain text label, 44px tap
+                         target, above the scroll content. Tapping it returns to Describe exactly
+                         as the hardware back button now does on this stage, keeping whatever was
+                         typed — this is one page toggling which half is visible, not two pages. -->
+                    <Label Text="&#8249;  Back" FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Muted}"
+                           MinimumHeightRequest="44" VerticalTextAlignment="Center" Margin="0,0,0,4">
+                        <Label.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnBackToDescribeTapped" />
+                        </Label.GestureRecognizers>
+                    </Label>
+
                     <!-- Collapsed by default; expandable so it stays obvious where the drafted
                          options came from even once this screen fills up with them. -->
                     <Grid ColumnDefinitions="*,Auto" MinimumHeightRequest="30" Margin="0,0,0,2">

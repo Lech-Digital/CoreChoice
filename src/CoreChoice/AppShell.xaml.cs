@@ -21,6 +21,10 @@ namespace CoreChoice;
 /// </summary>
 public partial class AppShell : Shell
 {
+    // Kept so the hardware back-button override below can ask the Ask tab's own root whether it
+    // is showing a sub-stage (Confirm/options) worth backing out of — see OnBackButtonPressed.
+    private readonly DilemmaPage _dilemmaPage;
+
     public AppShell(
         TestIntroPage introPage,
         DilemmaPage dilemmaPage,
@@ -30,6 +34,8 @@ public partial class AppShell : Shell
         ICoinLedgerClient coinLedger)
     {
         InitializeComponent();
+
+        _dilemmaPage = dilemmaPage;
 
         Routing.RegisterRoute(nameof(TestPage), typeof(TestPage));
         Routing.RegisterRoute(nameof(ProfilePage), typeof(ProfilePage));
@@ -70,21 +76,30 @@ public partial class AppShell : Shell
 
     /// <summary>
     /// The hardware back button: pops the current tab's own pushed-page stack when there is
-    /// something on it, otherwise returns to the primary Ask tab from any other tab's root, and
-    /// only exits the app from the Ask tab's own root — standard Android behaviour, and the one
-    /// case Shell's own default handling (which this defers to below) already gets right. The
-    /// actual decision is <see cref="BackNavigation.Decide"/>, a MAUI-free pure function so it can
-    /// be unit tested; this override is only the thin adapter reading Shell's live state.
+    /// something on it; failing that, backs the Ask tab's own root out of its Confirm/options
+    /// sub-stage when that is what is showing (see <see cref="BackNavigation.Decide"/>'s own doc —
+    /// this used to fall straight through to exiting the app instead, the reported defect);
+    /// otherwise returns to the primary Ask tab from any other tab's root, and only exits the app
+    /// from the Ask tab's own true root — standard Android behaviour, and the one case Shell's own
+    /// default handling (which this defers to below) already gets right. The actual decision is
+    /// <see cref="BackNavigation.Decide"/>, a MAUI-free pure function so it can be unit tested;
+    /// this override is only the thin adapter reading Shell's and DilemmaPage's live state.
     /// </summary>
     protected override bool OnBackButtonPressed()
     {
         var canPop = Navigation.NavigationStack.Count > 0;
         var isOnPrimaryTab = CurrentItem?.CurrentItem?.CurrentItem?.Route == nameof(DilemmaPage);
 
-        if (BackNavigation.Decide(canPop, isOnPrimaryTab) == BackNavigationAction.GoToPrimaryTab)
+        var action = BackNavigation.Decide(canPop, isOnPrimaryTab, isOnPrimaryTab && _dilemmaPage.IsConfirmStage);
+
+        switch (action)
         {
-            _ = GoToAsync($"//{nameof(DilemmaPage)}");
-            return true;
+            case BackNavigationAction.GoToPrimaryTab:
+                _ = GoToAsync($"//{nameof(DilemmaPage)}");
+                return true;
+            case BackNavigationAction.ReturnToDescribeStage:
+                _dilemmaPage.ReturnToDescribeStage();
+                return true;
         }
 
         return base.OnBackButtonPressed();

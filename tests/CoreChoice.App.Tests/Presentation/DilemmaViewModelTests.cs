@@ -1408,6 +1408,31 @@ public class DilemmaViewModelTests
         vm.Stage.Should().Be(AskStage.Confirm);
     }
 
+    // ===== ReturnToDescribe =====
+
+    [Fact]
+    public void ReturnToDescribe_ShouldGoBackToDescribeWithoutClearingWhatWasTyped()
+    {
+        // Arrange — the Confirm screen's own "‹ Back" and, via DilemmaPage.ReturnToDescribeStage,
+        // the hardware back button now that it no longer exits the app from this stage. Unlike
+        // ClearDraft (a refusal), simply changing your mind about the options must not throw away
+        // what was already written.
+        var vm = BuildVm();
+        vm.Description = "should I take the job";
+        vm.Options = new System.Collections.ObjectModel.ObservableCollection<string> { "Take it", "Stay" };
+        vm.FramingId = Guid.NewGuid();
+        vm.Stage = AskStage.Confirm;
+
+        // Act
+        vm.ReturnToDescribe();
+
+        // Assert
+        vm.Stage.Should().Be(AskStage.Describe);
+        vm.Description.Should().Be("should I take the job");
+        vm.Options.Should().Equal("Take it", "Stay");
+        vm.FramingId.Should().NotBeNull();
+    }
+
     // ===== ClearDraft =====
 
     [Fact]
