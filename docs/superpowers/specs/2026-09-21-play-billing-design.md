@@ -126,9 +126,33 @@ Two settings, both in `docker-compose.prod.yml` and `DEPLOY.md`:
   not the JSON itself: a multi-line private key in an `.env` is awkward to write safely and ends up
   in `docker inspect` output.
 
-If either is unset the route is **not mapped at all** and answers 404, matching how `Dev__Secret`
-and `Admin__Secret` already behave. A half-configured billing server that refuses to mint coins is
-correct; one that mints them without validation is a forgeable endpoint that prints currency.
+**In Production, the composition root refuses to start when either is missing or the key file
+cannot be read.** Not a 404 on the route — a hard startup failure naming the missing setting.
+
+This deliberately breaks with how `Dev__Secret` and `Admin__Secret` soft-degrade in this codebase.
+Those gate *admin* routes, where absent configuration sensibly means "feature off". Billing is
+customer-facing money, and the two cases are not alike.
+
+It follows PurePrep's `docs/adrs/0001-fail-closed-play-purchase-validation.md`, which was written
+after a live vulnerability: a dev validator returning `Valid = true` for any non-empty string,
+registered unconditionally, with comments in two separate places asserting it was never used in
+production. The lesson recorded there is that the dangerous state must be unreachable *by
+configuration rather than by convention*, and that misconfiguration must fail loudly.
+
+A 404 would also be fail-closed in the narrow sense — no route, no grants. It is rejected because
+it is **silent**. `PurchasingEnabled` is compiled into the shipped APK, so a server that lost its
+key would leave live buy buttons in front of people: each purchase is charged by Google, fails to
+redeem, is left un-consumed and auto-refunded days later. The money returns, but the operator is
+told nothing while it happens. A server that will not start is noticed immediately.
+
+Accepted cost, stated plainly: Production gains a hard dependency on the service-account key. A
+missing or expired key is an outage, not a degraded mode. That is the same trade PurePrep accepted,
+and it is smaller here than it looks — every analysis in CoreChoice is server-side, so a server that
+cannot serve is already an outage for everything except cached history.
+
+Selection lives in a pure function (`PlayValidatorSelection.Select`, after PurePrep) with a test
+asserting that Production-without-credentials throws. The rule cannot then drift away from the
+comment describing it, which is exactly how the original defect survived review.
 
 ## 6. Failure mapping
 
