@@ -260,6 +260,62 @@ public class CoinStoreTests
         }
     }
 
+    [Fact]
+    public async Task GrantAsync_WhenManyGrantsRaceForTheSameDevice_ShouldLandEveryOne()
+    {
+        // Same shape as TrySpendAsync's real-concurrency test above, and for the same reason: a
+        // read-modify-write (load row, add in C#, SaveChangesAsync) loses grants under genuine
+        // concurrent writers, but two calls run back-to-back against a single connection cannot
+        // tell that apart from a single guarded UPSERT — both land every grant either way. This
+        // needs a file-backed database and real, independent connections released together to
+        // actually exercise the race.
+        const int concurrency = 20;
+        var dbPath = Path.Combine(Path.GetTempPath(), $"corechoice-coin-grant-{Guid.NewGuid():N}.db");
+
+        try
+        {
+            // Pooling=False (see BillingStoreTests for the same fix): releases the file handle on
+            // dispose without touching the process-wide pool that SqliteConnection.ClearAllPools()
+            // would affect, which matters once xUnit parallelises across test classes.
+            var connectionString = $"Data Source={dbPath};Default Timeout=10;Pooling=False";
+
+            await using (var setup = new SqliteConnection(connectionString))
+            {
+                await setup.OpenAsync();
+                await using var pragma = setup.CreateCommand();
+                pragma.CommandText = "PRAGMA journal_mode=WAL;";
+                await pragma.ExecuteNonQueryAsync();
+            }
+
+            var factory = new FileConnectionFactory(connectionString);
+            await SchemaInitializer.InitializeAsync(factory);
+            var store = new SqliteCoinStore(factory);
+            var device = Guid.NewGuid();
+
+            var barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var tasks = Enumerable.Range(0, concurrency)
+                .Select(async _ =>
+                {
+                    await barrier.Task;
+                    return await store.GrantAsync(device, amount: 1);
+                })
+                .ToArray();
+
+            barrier.SetResult();
+            await Task.WhenAll(tasks);
+
+            // Assert — the balance is the sum of every grant, not one of them: a read-modify-write
+            // would have let some grants overwrite others instead of adding on top.
+            (await store.GetBalanceAsync(device)).Should().Be(concurrency);
+        }
+        finally
+        {
+            TryDelete(dbPath);
+            TryDelete(dbPath + "-wal");
+            TryDelete(dbPath + "-shm");
+        }
+    }
+
     private static void TryDelete(string path)
     {
         try

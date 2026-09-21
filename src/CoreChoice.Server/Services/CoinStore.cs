@@ -93,21 +93,26 @@ internal sealed class SqliteCoinStore(IDbContextFactory<ServerDbContext> factory
     public async Task<int> GrantAsync(Guid deviceId, int amount, CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
-        var now = DateTimeOffset.UtcNow;
 
-        var row = await db.Coins.FirstOrDefaultAsync(x => x.DeviceId == deviceId, ct);
-        if (row is null)
-        {
-            row = new DeviceCoins { DeviceId = deviceId, Balance = amount, CreatedAt = now, UpdatedAt = now };
-            db.Coins.Add(row);
-        }
-        else
-        {
-            row.Balance += amount;
-            row.UpdatedAt = now;
-        }
+        // One statement, evaluated by the database, same reasoning as TrySpendAsync above: a
+        // read-then-write here loses one side of two concurrent grants to the same device, and the
+        // loss is invisible to whoever caused it — the PurchaseRedemptions marker row already
+        // committed saying the coins were granted. SQLite's UPSERT creates the row on first
+        // contact and increments it otherwise; RETURNING reads back the resulting balance from the
+        // same statement, so there is no separate SELECT for a concurrent writer to race against.
+        // Same ticks-not-DateTimeOffset reasoning as TrySpendAsync/RefundAsync above.
+        var now = DateTimeOffset.UtcNow.UtcTicks;
+        var balances = await db.Database.SqlQueryRaw<int>(
+            """
+            INSERT INTO "Coins" ("DeviceId", "Balance", "CreatedAt", "UpdatedAt")
+            VALUES ({0}, {1}, {2}, {2})
+            ON CONFLICT("DeviceId") DO UPDATE SET
+                "Balance" = "Balance" + {1},
+                "UpdatedAt" = {2}
+            RETURNING "Balance"
+            """,
+            deviceId, amount, now).ToListAsync(ct);
 
-        await db.SaveChangesAsync(ct);
-        return row.Balance;
+        return balances[0];
     }
 }
