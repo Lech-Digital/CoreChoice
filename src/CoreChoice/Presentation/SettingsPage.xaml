@@ -236,6 +236,24 @@
                     </Grid>
                 </Grid>
 
+                <!-- ===== About ===== -->
+                <!-- A static paragraph, not a decision-time interruption: this is where onboarding's
+                     former fourth screen moved (spec §7) — read by whoever goes looking, not shown
+                     to everyone before they have asked anything. Plain text, nothing conditional, so
+                     PageShell's ScrollView (which does not re-measure a descendant's height change on
+                     Android) is never at risk here. -->
+                <Label Text="About" Style="{StaticResource SectionHeading}" Margin="0,34,0,18" />
+
+                <Label Text="ABOUT" Style="{StaticResource MicroLabel}" FontSize="12" Margin="0,0,0,12" />
+
+                <Label Text="{x:Static presentation:SettingsCopy.AboutHeadline}"
+                       FontFamily="LoraMedium" FontSize="17" LineHeight="1.3" CharacterSpacing="-0.1"
+                       TextColor="{DynamicResource Ink}" Margin="0,0,0,8" />
+
+                <Label Text="{x:Static presentation:SettingsCopy.AboutLimits}"
+                       FontFamily="DMSans" FontSize="14" LineHeight="1.55" TextColor="{DynamicResource Faint}"
+                       LineBreakMode="WordWrap" />
+
             </VerticalStackLayout>
         </controls:PageShell.MainContent>
 

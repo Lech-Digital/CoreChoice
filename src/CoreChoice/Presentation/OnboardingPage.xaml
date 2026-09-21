@@ -14,17 +14,17 @@
       24/60/24/24 padding below is PageShell's own default (see its TopPadding doc), kept here by
       hand so this page still opens at the same distance from the top every other page does.
 
-      Row 0 is the one element that persists across all four screens rather than resetting with
+      Row 0 is the one element that persists across all three screens rather than resetting with
       each — see ProgressHairline's own comment. Row 2's SkipAction is a low-contrast text button
       present on every screen: OUTSIDE the CarouselView, so swiping to any screen never hides it.
     -->
     <Grid x:Name="RootGrid" RowDefinitions="Auto,*,Auto" Padding="24,60,24,24" BackgroundColor="{DynamicResource Bg}">
 
-        <!-- The one accent hairline that persists across all four screens: its own width never
-             resets between screens, only grows, which is what stops the carousel reading as four
+        <!-- The one accent hairline that persists across all three screens: its own width never
+             resets between screens, only grows, which is what stops the carousel reading as three
              unrelated slides rather than one continuous walk. Track (Line) is fixed; the accent
              fill's own width is set — and, once motion lands, animated — from code-behind to
-             (index + 1) / 4 of the track's own width on every advance. -->
+             (index + 1) / Screens.Count of the track's own width on every advance. -->
         <Grid Grid.Row="0" HeightRequest="2" Margin="0,0,0,34">
             <BoxView Color="{DynamicResource Line}" HorizontalOptions="Fill" VerticalOptions="Fill" />
             <BoxView x:Name="ProgressHairline" Color="{DynamicResource Accent}"
@@ -54,16 +54,15 @@
         <VerticalStackLayout Grid.Row="2" Spacing="0">
 
             <!-- Current screen's dot solid, the rest breathing once motion lands (Task 4) — see
-                 OnboardingPage.xaml.cs. Four fixed elements, not a BindableLayout over
+                 OnboardingPage.xaml.cs. Three fixed elements, not a BindableLayout over
                  ProgressDots: this project compiles bindings ahead of time and the dots need
                  direct references for AbortAnimation/FadeTo, which a templated repeat cannot
-                 give code-behind. There are exactly four screens, a fixed count OnboardingCopy
+                 give code-behind. There are exactly three screens, a fixed count OnboardingCopy
                  does not expect to grow. -->
             <HorizontalStackLayout Spacing="8" Margin="0,0,0,26" HorizontalOptions="Center">
                 <Ellipse x:Name="Dot0" WidthRequest="6" HeightRequest="6" Fill="{DynamicResource Accent}" />
                 <Ellipse x:Name="Dot1" WidthRequest="6" HeightRequest="6" Fill="{DynamicResource Accent}" />
                 <Ellipse x:Name="Dot2" WidthRequest="6" HeightRequest="6" Fill="{DynamicResource Accent}" />
-                <Ellipse x:Name="Dot3" WidthRequest="6" HeightRequest="6" Fill="{DynamicResource Accent}" />
             </HorizontalStackLayout>
 
             <Button x:Name="PrimaryButton" Style="{StaticResource PrimaryButton}"

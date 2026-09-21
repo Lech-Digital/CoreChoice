@@ -30,13 +30,6 @@ public static class OnboardingCopy
             "Name the two things it's between",
             "Write down the two options as you would say them out loud, add anything that "
             + "matters, and say how much rides on it. Then pick who answers."),
-
-        new("What it will not do",
-            "It only ever hears one side",
-            "Ask about a partner, a friend or "
-            + "family and it will say so plainly. On a decision about someone who is not here, "
-            + "it will not tell you to end things — it will tell you what it would need to find "
-            + "out."),
     ];
 
     public static string SkipAction => "Skip for now";

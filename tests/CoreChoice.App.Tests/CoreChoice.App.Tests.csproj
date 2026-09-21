@@ -71,6 +71,9 @@
          SettingsViewModel depends on that abstraction rather than the concrete service. -->
     <Compile Include="..\..\src\CoreChoice\Services\IThemeStore.cs" Link="Linked\IThemeStore.cs" />
     <Compile Include="..\..\src\CoreChoice\Presentation\SettingsViewModel.cs" Link="Linked\SettingsViewModel.cs" />
+    <!-- Task 8: Settings' About section — the moved-from-onboarding caveat, MAUI-free by design
+         like OnboardingCopy.cs and AskCopy.cs, so it can be asserted by exact string. -->
+    <Compile Include="..\..\src\CoreChoice\Presentation\SettingsCopy.cs" Link="Presentation\SettingsCopy.cs" />
     <!-- Task 12: the pure decision behind AppShell's hardware-back-button handling and the bottom
          tab bar, both MAUI-free by design. -->
     <Compile Include="..\..\src\CoreChoice\Presentation\BackNavigation.cs" Link="Linked\BackNavigation.cs" />

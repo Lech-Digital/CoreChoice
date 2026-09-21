@@ -1,3 +1,4 @@
+using System;
 using CoreChoice.Presentation;
 using FluentAssertions;
 
@@ -6,15 +7,27 @@ namespace CoreChoice.App.Tests.Presentation;
 public class OnboardingCopyTests
 {
     [Fact]
-    public void Screens_ShouldBeFourInTheSpecifiedOrder()
+    public void Screens_ShouldBeThreeInTheSpecifiedOrder()
     {
         // Arrange & Act
         var screens = OnboardingCopy.Screens;
 
         // Assert
-        screens.Should().HaveCount(4);
+        screens.Should().HaveCount(3);
         screens.Select(s => s.Label).Should().Equal(
-            "What this is", "Why the profile", "How to ask", "What it will not do");
+            "What this is", "Why the profile", "How to ask");
+    }
+
+    [Fact]
+    public void Screens_Always_ShouldBeThreeAndNotPreEmptivelyDiscussRelationships()
+    {
+        // Arrange & Act — screen 4 announced a limitation before the person had any problem, and
+        // framed a general decision tool as a relationship app.
+        var screens = OnboardingCopy.Screens;
+
+        // Assert
+        screens.Should().HaveCount(3);
+        screens.Should().NotContain(s => s.Body.Contains("end things", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -37,19 +50,6 @@ public class OnboardingCopyTests
 
         // Assert
         howToAsk.Body.Should().Contain("two");
-    }
-
-    [Fact]
-    public void Screens_WhatItWillNotDo_ShouldSayItHearsOneSide()
-    {
-        // Arrange & Act — asserted across the whole screen rather than one field. Saying it in
-        // the headline AND the body reads as a stutter; which of the two carries it is a copy
-        // decision, that the screen says it at all is the requirement.
-        var screen = OnboardingCopy.Screens[3];
-        var whole = $"{screen.Headline} {screen.Body}".ToLowerInvariant();
-
-        // Assert
-        whole.Should().Contain("one side");
     }
 
     [Fact]

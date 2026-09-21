@@ -4,7 +4,7 @@ using CoreChoice.Services;
 namespace CoreChoice.Presentation;
 
 /// <summary>
-/// The four-screen onboarding carousel shown on first launch, and re-entered modally from
+/// The three-screen onboarding carousel shown on first launch, and re-entered modally from
 /// <see cref="SettingsPage"/>. This class only decides what happens to <em>this page</em> — advance,
 /// skip, or finish; <see cref="Completed"/> is how it tells whoever hosts it (
 /// <c>OnboardingShell</c> on first launch, <c>SettingsPage</c> on re-entry) that either has
@@ -104,8 +104,8 @@ public partial class OnboardingPage : ContentPage
     }
 
     /// <summary>
-    /// The one element that persists across all four screens: its width only ever grows, from
-    /// (index + 1) / 4 of the track to the next, which is what stops the carousel reading as four
+    /// The one element that persists across all screens: its width only ever grows, from
+    /// (index + 1) / OnboardingCopy.Screens.Count of the track to the next, which is what stops the carousel reading as three
     /// unrelated slides. Animated with <see cref="Easing.CubicOut"/> over <see cref="TransitionDurationMs"/>
     /// — the same settling curve every other transition on this page uses — unless
     /// <paramref name="animate"/> is false (the very first paint, or a track resize) or
@@ -138,7 +138,7 @@ public partial class OnboardingPage : ContentPage
     private void UpdateDots(int currentIndex)
     {
         StopAllBreathing();
-        var dots = new[] { Dot0, Dot1, Dot2, Dot3 };
+        var dots = new[] { Dot0, Dot1, Dot2 };
 
         for (var i = 0; i < dots.Length; i++)
         {
@@ -191,7 +191,7 @@ public partial class OnboardingPage : ContentPage
         }
         _breathingLoops.Clear();
 
-        foreach (var dot in new[] { Dot0, Dot1, Dot2, Dot3 })
+        foreach (var dot in new[] { Dot0, Dot1, Dot2 })
             dot.AbortAnimation("FadeTo");
     }
 
