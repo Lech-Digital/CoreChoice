@@ -117,6 +117,11 @@ public static class PromptAssembler
         When relationshipContext is harm_or_coercion, also report harmDirection as one of
         toward_user, by_user, or unclear. Use unclear when the text does not settle it. This selects
         which support service is offered and nothing else.
+
+        In openQuestions, give two or three short questions whose answers would most change your
+        recommendation. Ask about facts the person knows and you do not — not about their feelings,
+        and not about things nobody could know. Write each as a question you would ask them directly,
+        under fifteen words, answerable in a sentence.
         """;
 
     public static AssembledPrompt Assemble(

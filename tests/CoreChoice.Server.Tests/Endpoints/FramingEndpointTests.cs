@@ -288,7 +288,7 @@ public class FramingEndpointTests
                         new OptionAssessment("A", ["up"], ["down"]),
                         new OptionAssessment("B", ["up"], ["down"]),
                     ],
-                    "note", false, "", RelationshipContext.None, HarmDirection.Unclear),
+                    "note", false, "", RelationshipContext.None, HarmDirection.Unclear, []),
                 new TokenUsage(10, 10, 20)));
 
         var factory = BuildFactory(advisor, gemini);

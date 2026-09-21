@@ -85,7 +85,8 @@ public sealed class GeminiClient(
             personalized,
             payload.LimitsNote?.Trim() ?? string.Empty,
             RelationshipContexts.Parse(payload.RelationshipContext),
-            RelationshipContexts.ParseDirection(payload.HarmDirection));
+            RelationshipContexts.ParseDirection(payload.HarmDirection),
+            Clean(payload.OpenQuestions));
 
         return new DecisionResult(analysis, usage);
     }
@@ -103,6 +104,7 @@ public sealed class GeminiClient(
         [JsonPropertyName("limitsNote")] public string? LimitsNote { get; set; }
         [JsonPropertyName("relationshipContext")] public string? RelationshipContext { get; set; }
         [JsonPropertyName("harmDirection")] public string? HarmDirection { get; set; }
+        [JsonPropertyName("openQuestions")] public string[]? OpenQuestions { get; set; }
 
         internal sealed class OptionPayload
         {

@@ -31,4 +31,11 @@ public sealed record DecisionAnalysis(
     bool IsPersonalized,
     string LimitsNote,
     RelationshipContext RelationshipContext,
-    HarmDirection HarmDirection);
+    HarmDirection HarmDirection,
+    /// <summary>
+    /// Two or three short questions whose answers could move the recommendation. Distinct from
+    /// <paramref name="LimitsNote"/>: that is the honest caveat about an absent second person and is
+    /// prose; these are answerable gaps, and the person can answer them to get the answer again.
+    /// Produced for every analysis.
+    /// </summary>
+    IReadOnlyList<string> OpenQuestions);

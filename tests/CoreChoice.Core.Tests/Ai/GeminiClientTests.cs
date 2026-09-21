@@ -328,6 +328,67 @@ public class GeminiClientTests
     }
 
     [Fact]
+    public async Task AnalyseAsync_WhenTheModelReturnsOpenQuestions_ShouldCarryThemOntoTheAnalysis()
+    {
+        // Arrange — a response shaped exactly like the schema requires.
+        var json = """
+        {"recommendation":"Take the job in Berlin","confidence":68,"reasoning":["because"],
+         "options":[{"option":"Take the job in Berlin","strengths":["Growth"],"risks":["Uprooting"]},
+                    {"option":"Stay put","strengths":["Stability"],"risks":["Stagnation"]}],
+         "personalityNote":"","limitsNote":"","relationshipContext":"none","harmDirection":"unclear",
+         "openQuestions":["Does the new place allow dogs?","How long until you move?"]}
+        """;
+        var client = ClientReturning(json);
+
+        // Act
+        var result = await client.AnalyseAsync("system", "user", personalized: false);
+
+        // Assert
+        result.Analysis.OpenQuestions.Should().Equal(
+            "Does the new place allow dogs?", "How long until you move?");
+    }
+
+    [Fact]
+    public async Task AnalyseAsync_WhenOpenQuestionsContainsBlanks_ShouldDropThem()
+    {
+        // Arrange — the model occasionally pads an array with empty strings.
+        var json = """
+        {"recommendation":"Take the job in Berlin","confidence":68,"reasoning":["because"],
+         "options":[{"option":"Take the job in Berlin","strengths":["Growth"],"risks":["Uprooting"]},
+                    {"option":"Stay put","strengths":["Stability"],"risks":["Stagnation"]}],
+         "personalityNote":"","limitsNote":"","relationshipContext":"none","harmDirection":"unclear",
+         "openQuestions":["Does it allow dogs?","   ",""]}
+        """;
+        var client = ClientReturning(json);
+
+        // Act
+        var result = await client.AnalyseAsync("system", "user", personalized: false);
+
+        // Assert
+        result.Analysis.OpenQuestions.Should().ContainSingle().Which.Should().Be("Does it allow dogs?");
+    }
+
+    [Fact]
+    public async Task AnalyseAsync_WhenOpenQuestionsIsMissing_ShouldReturnAnEmptyList()
+    {
+        // Arrange — a model that drifts from the (required) schema and omits the field entirely
+        // must not crash the deserializer; Clean() already treats null as empty.
+        var json = """
+        {"recommendation":"Take the job in Berlin","confidence":68,"reasoning":["because"],
+         "options":[{"option":"Take the job in Berlin","strengths":["Growth"],"risks":["Uprooting"]},
+                    {"option":"Stay put","strengths":["Stability"],"risks":["Stagnation"]}],
+         "personalityNote":"","limitsNote":"","relationshipContext":"none","harmDirection":"unclear"}
+        """;
+        var client = ClientReturning(json);
+
+        // Act
+        var result = await client.AnalyseAsync("system", "user", personalized: false);
+
+        // Assert
+        result.Analysis.OpenQuestions.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task AnalyseAsync_WithFewerThanTwoOptions_ShouldThrowMalformed()
     {
         // Arrange

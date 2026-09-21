@@ -25,7 +25,12 @@ public sealed class FakeGeminiClient : IGeminiClient
             IsPersonalized: personalized,
             LimitsNote: string.Empty,
             RelationshipContext: RelationshipContext.None,
-            HarmDirection: HarmDirection.Unclear);
+            HarmDirection: HarmDirection.Unclear,
+            OpenQuestions:
+            [
+                "Is this decision reversible if it turns out badly?",
+                "What would need to be true for the alternative to be better?",
+            ]);
 
         return Task.FromResult(new DecisionResult(analysis, TokenUsage.Empty));
     }

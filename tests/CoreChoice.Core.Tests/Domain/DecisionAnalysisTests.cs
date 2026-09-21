@@ -31,7 +31,8 @@ public class DecisionAnalysisTests
         // Act
         var analysis = new DecisionAnalysis(
             "Say it first", 45, ["you have not said it"], options, "", false,
-            "I have heard your side only.", RelationshipContext.DeepEntanglement, HarmDirection.Unclear);
+            "I have heard your side only.", RelationshipContext.DeepEntanglement, HarmDirection.Unclear,
+            ["What would he say has changed?"]);
 
         // Assert
         analysis.Options.Select(o => o.Option)

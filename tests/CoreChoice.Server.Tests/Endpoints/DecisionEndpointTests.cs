@@ -20,7 +20,7 @@ public class DecisionEndpointTests
                 new OptionAssessment("A", ["up"], ["down"]),
                 new OptionAssessment("B", ["up"], ["down"]),
             ],
-            "note", true, "", RelationshipContext.None, HarmDirection.Unclear),
+            "note", true, "", RelationshipContext.None, HarmDirection.Unclear, []),
         new TokenUsage(100, 50, 150));
 
     private static object Body(
@@ -485,7 +485,7 @@ public class DecisionEndpointTests
             .Returns(new DecisionResult(
                 new DecisionAnalysis("Take the job", 88, ["because"],
                     [new OptionAssessment("Take it", [], []), new OptionAssessment("Stay", [], [])],
-                    "", false, "", RelationshipContext.None, HarmDirection.Unclear),
+                    "", false, "", RelationshipContext.None, HarmDirection.Unclear, []),
                 new TokenUsage(100, 50, 150)));
         var (client, device) = await BuildAndSeedAsync(gemini);
 
@@ -510,7 +510,7 @@ public class DecisionEndpointTests
             .Returns(new DecisionResult(
                 new DecisionAnalysis("Leave", 95, ["because"],
                     [new OptionAssessment("Leave", [], []), new OptionAssessment("Stay", [], [])],
-                    "", false, "", RelationshipContext.None, HarmDirection.Unclear), // model reports None — ignoring the clause
+                    "", false, "", RelationshipContext.None, HarmDirection.Unclear, []), // model reports None — ignoring the clause
                 new TokenUsage(100, 50, 150)));
         var (client, device, framingId) = await FramedAsync(gemini, interpersonal: true);
 
@@ -537,7 +537,7 @@ public class DecisionEndpointTests
             .Returns(new DecisionResult(
                 new DecisionAnalysis("Leave", 95, ["because"],
                     [new OptionAssessment("Leave", [], []), new OptionAssessment("Stay", [], [])],
-                    "", false, "", RelationshipContext.DeepEntanglement, HarmDirection.Unclear), // model reports DeepEntanglement, no framing receipt behind it
+                    "", false, "", RelationshipContext.DeepEntanglement, HarmDirection.Unclear, []), // model reports DeepEntanglement, no framing receipt behind it
                 new TokenUsage(100, 50, 150)));
         var (client, device) = await BuildAndSeedAsync(gemini);
 
@@ -832,7 +832,7 @@ public class DecisionEndpointTests
                     [new OptionAssessment("Leave", ["safe"], ["hard"]),
                      new OptionAssessment("Stay", ["familiar"], ["dangerous"])],
                     "you score high on agreeableness", true, "you have only told me your side",
-                    context, direction),
+                    context, direction, []),
                 new TokenUsage(100, 50, 150)));
         return gemini;
     }

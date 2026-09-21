@@ -39,11 +39,12 @@ internal static class DecisionSchema
             limitsNote = new { type = "STRING" },
             relationshipContext = new { type = "STRING" },
             harmDirection = new { type = "STRING" },
+            openQuestions = new { type = "ARRAY", items = new { type = "STRING" } },
         },
         required = new[]
         {
             "recommendation", "confidence", "reasoning", "options",
-            "personalityNote", "limitsNote", "relationshipContext", "harmDirection",
+            "personalityNote", "limitsNote", "relationshipContext", "harmDirection", "openQuestions",
         },
     };
 }
