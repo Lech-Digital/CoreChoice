@@ -238,6 +238,84 @@ public class ProfileViewModelTests
         (await repository.LoadAnswersAsync()).Responses.Should().BeEmpty();
     }
 
+    // ===== LoadAsync after a retake =====
+
+    [Fact]
+    public async Task LoadAsync_AfterACompletedRetake_ShouldRescoreFromTheNewAnswersAndReplaceTheStoredProfile()
+    {
+        // Arrange — a completed retake: the old profile is still on disk (RetakeAsync never
+        // touches it), but a brand new, complete set of fifty answers has since been saved and
+        // scores to a different profile. LoadAsync must treat the fresh answers as the source of
+        // truth rather than short-circuiting on the presence of the old profile.
+        var repository = new FakeProfileRepository();
+        var oldProfile = new OceanProfile(
+            TraitScore.From(70), TraitScore.From(60), TraitScore.From(50),
+            TraitScore.From(40), TraitScore.From(30));
+        await repository.SaveProfileAsync(oldProfile);
+        repository.SeedAnswers(IpipItemBank.Items.ToDictionary(i => i.Number, _ => 1));
+        var expectedRescored = IpipScoring.Score(IpipItemBank.Items.ToDictionary(i => i.Number, _ => 1));
+        var saveCallsBefore = repository.SaveProfileCallCount;
+        var ledger = Substitute.For<ICoinLedgerClient>();
+        ledger.ClaimProfileGrantAsync(default).ReturnsForAnyArgs(new GrantResult(false, 50, "already-granted"));
+        var vm = new ProfileViewModel(repository, ledger);
+
+        // Act
+        await vm.LoadAsync();
+
+        // Assert
+        vm.Profile.Should().Be(expectedRescored);
+        vm.Profile.Should().NotBe(oldProfile);
+        repository.SavedProfile.Should().Be(expectedRescored);
+        repository.SaveProfileCallCount.Should().Be(saveCallsBefore + 1);
+    }
+
+    [Fact]
+    public async Task LoadAsync_WhenARetakeIsAbandonedPartway_ShouldKeepTheOldProfileAndNotRescore()
+    {
+        // Arrange — a retake started but not finished: fewer than fifty answers are on disk, and
+        // the previous profile must survive untouched, exactly as ClearAnswersAsync intends.
+        var repository = new FakeProfileRepository();
+        var oldProfile = new OceanProfile(
+            TraitScore.From(70), TraitScore.From(60), TraitScore.From(50),
+            TraitScore.From(40), TraitScore.From(30));
+        await repository.SaveProfileAsync(oldProfile);
+        repository.SeedAnswers(IpipItemBank.Items.Take(30).ToDictionary(i => i.Number, _ => 1));
+        var saveCallsBefore = repository.SaveProfileCallCount;
+        var ledger = Substitute.For<ICoinLedgerClient>();
+        ledger.ClaimProfileGrantAsync(default).ReturnsForAnyArgs(new GrantResult(false, 50, "already-granted"));
+        var vm = new ProfileViewModel(repository, ledger);
+
+        // Act
+        await vm.LoadAsync();
+
+        // Assert
+        vm.Profile.Should().Be(oldProfile);
+        repository.SaveProfileCallCount.Should().Be(saveCallsBefore);
+    }
+
+    [Fact]
+    public async Task LoadAsync_WhenTheStoredAnswersAlreadyScoreToTheStoredProfile_ShouldNotResave()
+    {
+        // Arrange — a plain reload (e.g. reopening the Profile page) with a complete answer set
+        // that has already been scored and saved once. Scoring is deterministic, so re-scoring an
+        // unchanged result must not write again.
+        var repository = new FakeProfileRepository();
+        repository.SeedAnswers(AllFiftyAnswered());
+        var already = IpipScoring.Score(AllFiftyAnswered());
+        await repository.SaveProfileAsync(already);
+        var saveCallsBefore = repository.SaveProfileCallCount;
+        var ledger = Substitute.For<ICoinLedgerClient>();
+        ledger.ClaimProfileGrantAsync(default).ReturnsForAnyArgs(new GrantResult(false, 50, "already-granted"));
+        var vm = new ProfileViewModel(repository, ledger);
+
+        // Act
+        await vm.LoadAsync();
+
+        // Assert
+        vm.Profile.Should().Be(already);
+        repository.SaveProfileCallCount.Should().Be(saveCallsBefore);
+    }
+
     [Fact]
     public async Task RetakeAsync_ShouldLeaveTheExistingProfileInPlace()
     {

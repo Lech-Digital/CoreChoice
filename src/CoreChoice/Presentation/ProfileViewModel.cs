@@ -64,15 +64,21 @@ public sealed partial class ProfileViewModel(IProfileRepository repository, ICoi
     private string? grantMessage;
 
     /// <summary>
-    /// Renders the profile, scoring and saving it the first time if none is stored yet, then
-    /// claims the completion grant.
+    /// Renders the profile, then claims the completion grant. The stored answers are the source of
+    /// truth: whenever a complete set of fifty is on disk, they are (re)scored and that replaces
+    /// whatever profile was stored, so a completed retake always overwrites the old profile rather
+    /// than being silently ignored. The stored profile is used as-is only when the stored answers
+    /// are not a complete fifty — the state <see cref="RetakeAsync"/> leaves behind for an abandoned
+    /// retake, on purpose.
     /// </summary>
     /// <remarks>
-    /// <para><b>Precondition:</b> all fifty items must already be answered. Navigate here only once
-    /// <see cref="TestViewModel.AdvanceAsync"/> has returned <c>true</c>. Called earlier, this
-    /// throws <see cref="IncompleteProfileException"/> and does not catch it — scoring a partial set
-    /// would produce a profile that looks plausible and is quietly wrong, which is worse than a
-    /// loud failure. The page must not reach this screen speculatively.</para>
+    /// <para><b>Precondition:</b> this screen must be reached either with all fifty items answered,
+    /// or with a profile already on disk from a previous completed test. Navigate here only once
+    /// <see cref="TestViewModel.AdvanceAsync"/> has returned <c>true</c>. Reached with neither — no
+    /// profile and an incomplete answer set — this throws <see cref="IncompleteProfileException"/>
+    /// and does not catch it: scoring a partial set would produce a profile that looks plausible and
+    /// is quietly wrong, which is worse than a loud failure. The page must not reach this screen
+    /// speculatively.</para>
     /// <para>Claiming the grant can fail in any way at all — no signal, a dead server, a rate limit,
     /// a proxy returning HTML — and none of it may block the result. The personality test and its
     /// full result are free, permanently; that promise is kept here structurally rather than
@@ -80,18 +86,29 @@ public sealed partial class ProfileViewModel(IProfileRepository repository, ICoi
     /// </remarks>
     public async Task LoadAsync(CancellationToken ct = default)
     {
+        var answers = await repository.LoadAnswersAsync(ct);
         var stored = await repository.LoadProfileAsync(ct);
 
-        if (!stored.IsPresent)
+        if (IsCompleteAnswerSet(answers.Responses))
         {
-            var answers = await repository.LoadAnswersAsync(ct);
-
-            // This screen should only ever be reached at fifty of fifty answers. If it is not,
-            // IpipScoring throws IncompleteProfileException rather than scoring the partial set —
-            // a profile that looks plausible and is quietly wrong is worse than a loud failure.
-            stored = IpipScoring.Score(answers.Responses);
-            await repository.SaveProfileAsync(stored, ct);
+            // Complete answers always win, whether this is the very first test or a completed
+            // retake: scoring is deterministic, so an unchanged result is not written again.
+            var scored = IpipScoring.Score(answers.Responses);
+            if (!stored.IsPresent || scored != stored)
+                await repository.SaveProfileAsync(scored, ct);
+            stored = scored;
         }
+        else if (!stored.IsPresent)
+        {
+            // No profile to fall back to and the answers are incomplete: this screen was reached
+            // before its precondition (all fifty answered) held. IpipScoring throws
+            // IncompleteProfileException rather than scoring the partial set — a profile that looks
+            // plausible and is quietly wrong is worse than a loud failure.
+            stored = IpipScoring.Score(answers.Responses);
+        }
+        // else: the answers are incomplete but a profile already exists — a retake abandoned
+        // part-way. ClearAnswersAsync deliberately leaves that profile in place, so it is kept
+        // untouched rather than re-scored from a partial set.
 
         Profile = stored;
         Summary = BuildSummary(stored);
@@ -120,8 +137,8 @@ public sealed partial class ProfileViewModel(IProfileRepository repository, ICoi
     /// Clears the fifty stored answers so the test can be retaken, deliberately leaving the scored
     /// profile on <see cref="Profile"/> untouched — <see cref="IProfileRepository.ClearAnswersAsync"/>
     /// is specified to remove only the answers, never the profile, so someone who abandons a retake
-    /// before finishing the new fifty is not left with nothing. Only a full new test, scored the
-    /// next time <see cref="LoadAsync"/> runs from a completed resume, replaces it.
+    /// before finishing the new fifty is not left with nothing. Only a full new set of fifty
+    /// answers, scored the next time <see cref="LoadAsync"/> runs, replaces it.
     /// </summary>
     /// <remarks>
     /// The confirmation a mis-tap must survive (fifty answers is ten minutes of someone's life) is
@@ -129,6 +146,14 @@ public sealed partial class ProfileViewModel(IProfileRepository repository, ICoi
     /// once that confirmation has already been given.
     /// </remarks>
     public Task RetakeAsync(CancellationToken ct = default) => repository.ClearAnswersAsync(ct);
+
+    /// <summary>
+    /// True only when every one of the fifty IPIP items has a stored response. Checked by identity,
+    /// like <see cref="IpipScoring.Score"/> itself, so this can run safely before scoring rather than
+    /// relying on catching <see cref="IncompleteProfileException"/> as control flow.
+    /// </summary>
+    private static bool IsCompleteAnswerSet(IReadOnlyDictionary<int, int> responses) =>
+        IpipItemBank.Items.All(item => responses.ContainsKey(item.Number));
 
     private static string BuildSummary(OceanProfile profile) => string.Join(" · ",
     [
