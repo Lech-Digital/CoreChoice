@@ -35,6 +35,21 @@ public class AskCopyTests
         AskCopy.RevisionAlreadyUsedNote.Should().NotBeNullOrWhiteSpace();
         AskCopy.RevisionUnavailableNote.Should().NotBeNullOrWhiteSpace();
         AskCopy.RevisionFailedNote.Should().NotBeNullOrWhiteSpace();
+        AskCopy.SkipStripHeadline.Should().NotBeNullOrWhiteSpace();
+        AskCopy.GenericAnswerNote.Should().NotBeNullOrWhiteSpace();
+        AskCopy.GenericAnswerAction.Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public void SkipStripHeadline_ShouldBeFirstPerson()
+    {
+        // Arrange & Act — the owner's own direction: the advisor speaking about itself ("I'll
+        // answer better once I know you"), not "the advice" described from outside.
+        var headline = AskCopy.SkipStripHeadline;
+
+        // Assert
+        headline.Should().StartWith("I ");
+        headline.Should().NotContainEquivalentOf("the advice");
     }
 
     [Fact]

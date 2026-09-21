@@ -80,8 +80,11 @@ public static class AskCopy
 
     /// <summary>Headline over the post-skip strip's own progress label
     /// (<c>DilemmaViewModel.SkipStripLabel</c>) — shown only once, while no profile exists yet
-    /// and the strip has not been dismissed.</summary>
-    public static string SkipStripHeadline => "The advice gets sharper once it knows you";
+    /// and the strip has not been dismissed. First person, on purpose (the owner's own direction):
+    /// it is the advisor speaking about itself, not a description of "the advice" in the abstract
+    /// — the same voice already used at <see cref="GenericAnswerNote"/> ("I don't know you yet")
+    /// and <see cref="RevisedNote"/> ("now that I know a bit more").</summary>
+    public static string SkipStripHeadline => "I get sharper once I know you";
 
     /// <summary>The quiet line an answer closes with when it was not personalized — the one
     /// moment the pitch for the test is concrete (a felt loss) rather than promised.</summary>
