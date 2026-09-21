@@ -24,6 +24,7 @@
         </ResourceDictionary>
     </ContentPage.Resources>
 
+    <Grid>
     <controls:PageShell>
         <controls:PageShell.Header>
             <VerticalStackLayout Spacing="0">
@@ -148,4 +149,9 @@
                     Margin="0,12,0,0" />
         </controls:PageShell.Footer>
     </controls:PageShell>
+
+    <!-- "How to answer" help: the app's own themed overlay, not DisplayAlertAsync (Android's
+         stock Material dialog) — see InfoDialog.xaml's own comment. -->
+    <controls:InfoDialog x:Name="HelpDialog" />
+    </Grid>
 </ContentPage>

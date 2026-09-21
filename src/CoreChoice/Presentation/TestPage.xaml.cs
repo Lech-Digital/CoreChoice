@@ -80,9 +80,14 @@ public partial class TestPage : ContentPage
     /// worded, on instinct; explaining what an item "really means" would bias the response, which
     /// is exactly what the intro screen's own "answer quickly" guidance exists to avoid. This modal
     /// only ever talks about how to use the 1-5 scale, never about what any specific item means.
+    ///
+    /// Rendered through <see cref="Controls.InfoDialog"/>, this app's own themed overlay — not
+    /// <c>DisplayAlertAsync</c>, which renders Android's stock Material dialog in the middle of an
+    /// otherwise carefully themed dark app. See <c>ProfilePage</c>'s retake confirmation for the
+    /// same discipline applied to a confirm/cancel dialog.
     /// </summary>
     private async void OnHelpTapped(object? sender, EventArgs e) =>
-        await DisplayAlertAsync(
+        await HelpDialog.ShowAsync(
             "How to answer",
             "1 is very inaccurate, 5 is very accurate, and 3 is a genuine answer, not a dodge.\n\n" +
             "Nothing here is graded, and there is no right response, only an honest one.\n\n" +

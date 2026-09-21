@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CoreChoice.Presentation.Controls.InfoDialog"
+             x:Name="Root"
+             IsVisible="False">
+
+    <!--
+      A themed stand-in for DisplayAlertAsync's single-button informational form — the same reason
+      ConfirmationDialog exists (see its own comment): DisplayAlertAsync renders Android's stock
+      Material dialog, wrong typeface, wrong colours, no idea this app's palette exists. This is a
+      sibling rather than a reuse of ConfirmationDialog itself, because that control's shape is
+      specifically a safe/destructive choice (two buttons, a bool result) and forcing a purely
+      informational "Got it" through that shape would mean a meaningless second button. Same
+      scrim/card/DynamicResource discipline throughout.
+
+      The one thing ConfirmationDialog's card never had to handle: a message long enough to run
+      past a small screen's height (TestPage's "How to answer" is five paragraphs). MessageLabel
+      sits in its own ScrollView, capped by MaximumHeightRequest, so the title and button stay put
+      and only the body scrolls — the Border itself never grows taller than the screen.
+    -->
+    <Grid>
+
+        <!-- Scrim: tapping it dismisses, same as the button — there is only one outcome to
+             report back, so unlike ConfirmationDialog's scrim there is no "cancel" to distinguish
+             it from. -->
+        <BoxView Color="{DynamicResource Scrim}">
+            <BoxView.GestureRecognizers>
+                <TapGestureRecognizer Tapped="OnScrimTapped" />
+            </BoxView.GestureRecognizers>
+        </BoxView>
+
+        <Border BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Line}"
+                StrokeThickness="1" StrokeShape="RoundRectangle 16"
+                Padding="24,26,24,24" Margin="28,48"
+                HorizontalOptions="Fill" VerticalOptions="Center"
+                MaximumWidthRequest="420">
+            <VerticalStackLayout Spacing="18">
+
+                <Label x:Name="TitleLabel"
+                       FontFamily="LoraSemiBold" FontSize="21" LineHeight="1.25"
+                       TextColor="{DynamicResource Ink}" LineBreakMode="WordWrap" />
+
+                <ScrollView MaximumHeightRequest="360" VerticalScrollBarVisibility="Default">
+                    <Label x:Name="MessageLabel"
+                           FontFamily="DMSans" FontSize="14.5" LineHeight="1.55"
+                           TextColor="{DynamicResource Muted}" LineBreakMode="WordWrap" />
+                </ScrollView>
+
+                <Button x:Name="AcknowledgeButton" Style="{StaticResource PrimaryButton}"
+                        MinimumHeightRequest="44" Clicked="OnAcknowledgeClicked" />
+
+            </VerticalStackLayout>
+        </Border>
+
+    </Grid>
+</ContentView>
