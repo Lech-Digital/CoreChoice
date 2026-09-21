@@ -16,13 +16,23 @@ carries it, and its own doc comment records the intent:
 
 Today those questions are rhetorical: the person reads them and nothing happens.
 
-**Corrected 2026-09-21 after device testing.** An earlier draft of this spec claimed `LimitsNote`
-is empty unless the situation is at least `DeepEntanglement`, taken from its own doc comment. That
-is wrong in practice: an ordinary "adopt a dog now or wait until I move" question returned a
-populated "WHAT WOULD CHANGE THIS ANSWER" on a real device. Before implementing, establish which is
-true — the comment or the behaviour — because it decides whether §1 is a prompt change at all or
-only a schema change. If the questions already arrive for every analysis, this feature is
-materially smaller than this spec assumes, and the evals caveat below may not apply.
+**Corrected and then resolved, 2026-09-21.** An earlier draft claimed `LimitsNote` is empty unless
+the situation is at least `DeepEntanglement`, taken from its own doc comment. The device
+contradicted that — ordinary "adopt a dog or wait" and "contract role or stay permanent" questions
+both returned a populated "WHAT WOULD CHANGE THIS ANSWER". The code explains why:
+
+- `limitsNote` is a **required** field in `DecisionSchema` (`DecisionSchema.cs:46`), so the model
+  must return it for every analysis.
+- The **instruction** describing what to put there lives only inside the deep-entanglement clause
+  of `PromptAssembler` ("name two things the person is assuming about the other person…").
+
+So every analysis carries a `limitsNote`, but only entangled ones are *guided*; everywhere else the
+model improvises. That is why the dog question's note reads as a generic observation about missing
+context rather than as answerable questions.
+
+**Consequence for this feature:** it is a prompt change as well as a schema change. A base-prompt
+instruction is needed so every analysis produces genuinely answerable questions, not improvised
+prose. The evals caveat below therefore stands.
 
 This makes them answerable. The person tells the app the two or three things it said it did not
 know, and gets the answer again with that context folded in.
