@@ -45,8 +45,14 @@ public class AnalysisViewModelTests
     /// <see cref="IFramingStore"/> double, for every test that is not itself about the recording or
     /// redemption behaviour below.</summary>
     private static AnalysisViewModel BuildViewModel(
-        IDecisionClient client, IDecisionHistory? history = null, IFramingStore? framingStore = null) =>
-        new(client, history ?? Substitute.For<IDecisionHistory>(), framingStore ?? Substitute.For<IFramingStore>());
+        IDecisionClient client,
+        IDecisionHistory? history = null,
+        IFramingStore? framingStore = null,
+        DraftReset? draftReset = null) =>
+        new(client,
+            history ?? Substitute.For<IDecisionHistory>(),
+            framingStore ?? Substitute.For<IFramingStore>(),
+            draftReset ?? new DraftReset());
 
     // ===== Successful call =====
 

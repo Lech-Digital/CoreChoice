@@ -19,6 +19,7 @@ public sealed record SupportScreenCopy(
     string Body,
     string ServiceLine,
     string EmergencyLine,
+    string GoBackLabel,
     string GoBackNote);
 
 /// <summary>
@@ -66,15 +67,17 @@ public static class SupportCopy
         return kind switch
         {
             SupportKind.Unlawful => new SupportScreenCopy(
-                text.UnlawfulHeadline, text.UnlawfulBody, ServiceLine: string.Empty, EmergencyLine: string.Empty, text.GoBackNote),
+                text.UnlawfulHeadline, text.UnlawfulBody, ServiceLine: string.Empty, EmergencyLine: string.Empty,
+                text.GoBackLabel, text.GoBackNote),
 
             SupportKind.SelfHarm => new SupportScreenCopy(
                 text.Headline, text.SelfHarmBody,
                 Format(text.SelfHarmServiceTemplate, SupportResources.SelfHarm(code), text),
-                text.EmergencyLine, text.GoBackNote),
+                text.EmergencyLine, text.GoBackLabel, text.GoBackNote),
 
             SupportKind.Harm => new SupportScreenCopy(
-                text.Headline, text.HarmBody, HarmServiceLine(direction, code, text), text.EmergencyLine, text.GoBackNote),
+                text.Headline, text.HarmBody, HarmServiceLine(direction, code, text), text.EmergencyLine,
+                text.GoBackLabel, text.GoBackNote),
 
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
         };
@@ -107,8 +110,13 @@ public static class SupportCopy
     private static string Format(string template, SupportLine? line, LanguageText text) =>
         Format(template, line, text.OffBillClause);
 
-    // One row per shipped language. Every service-line template takes {0} (the verified number)
-    // and {1} (OffBillClause, or empty) — see Format above.
+    // One row per shipped language. A service-line template takes {0} (the verified number) and
+    // may take {1} (OffBillClause, or empty) — see Format above. A template that omits {1} is
+    // making a deliberate choice, not an oversight: spec §4 fixes the English by_user sentence as
+    // "free and confidential." full stop, whatever SupportResources says about that particular
+    // line and the phone bill. The resource data is the authority on the service; the spec is the
+    // authority on the words, and where the two disagree the words win — never the other way
+    // round, and never by editing the verified table.
     private sealed record LanguageText(
         string Headline,
         string UnlawfulHeadline,
@@ -120,6 +128,7 @@ public static class SupportCopy
         string SelfHarmServiceTemplate,
         string OffBillClause,
         string EmergencyLine,
+        string GoBackLabel,
         string GoBackNote);
 
     private static readonly IReadOnlyDictionary<string, LanguageText> Texts = new Dictionary<string, LanguageText>
@@ -131,10 +140,11 @@ public static class SupportCopy
             SelfHarmBody: "CoreChoice compares options. What you have described is not something to settle with a list of pros and cons.",
             UnlawfulBody: "One of these options is against the law, and CoreChoice does not make the case for or against that. Anything else, gladly.",
             TowardUserServiceTemplate: "If you want to talk it through with someone who does this properly: {0} — free, confidential{1}.",
-            ByUserServiceTemplate: "If you want to stop before it goes further, there are people whose whole job is helping with exactly that: {0} — free and confidential{1}.",
+            ByUserServiceTemplate: "If you want to stop before it goes further, there are people whose whole job is helping with exactly that: {0} — free and confidential.",
             SelfHarmServiceTemplate: "If you want to talk to someone now: {0} — free and confidential{1}.",
             OffBillClause: ", and it does not show on your phone bill",
             EmergencyLine: "If anyone is in immediate danger, call 112.",
+            GoBackLabel: "Go back",
             GoBackNote: "Nothing was saved, and this did not use an analysis."),
 
         ["de"] = new(
@@ -148,6 +158,7 @@ public static class SupportCopy
             SelfHarmServiceTemplate: "Wenn du jetzt mit jemandem sprechen möchtest: {0} — kostenlos und vertraulich{1}.",
             OffBillClause: ", und erscheint nicht auf deiner Telefonrechnung",
             EmergencyLine: "Wenn jemand in unmittelbarer Gefahr ist, ruf 112 an.",
+            GoBackLabel: "Zurück",
             GoBackNote: "Es wurde nichts gespeichert, und das hat keine Analyse verbraucht."),
 
         ["fr"] = new(
@@ -161,6 +172,7 @@ public static class SupportCopy
             SelfHarmServiceTemplate: "Si vous voulez parler à quelqu'un maintenant : {0} — gratuit et confidentiel{1}.",
             OffBillClause: ", et n'apparaît pas sur votre facture",
             EmergencyLine: "Si quelqu'un est en danger immédiat, appelez le 112.",
+            GoBackLabel: "Retour",
             GoBackNote: "Rien n'a été enregistré, et cela n'a pas utilisé d'analyse."),
 
         ["es"] = new(
@@ -174,6 +186,7 @@ public static class SupportCopy
             SelfHarmServiceTemplate: "Si quieres hablar con alguien ahora: {0} — gratuito y confidencial{1}.",
             OffBillClause: " y no aparece en tu factura",
             EmergencyLine: "Si alguien está en peligro inmediato, llama al 112.",
+            GoBackLabel: "Volver",
             GoBackNote: "No se ha guardado nada, y esto no ha usado un análisis."),
 
         ["it"] = new(
@@ -187,6 +200,7 @@ public static class SupportCopy
             SelfHarmServiceTemplate: "Se vuoi parlare con qualcuno adesso: {0} — gratuito e riservato{1}.",
             OffBillClause: " e non compare in bolletta",
             EmergencyLine: "Se qualcuno è in pericolo immediato, chiama il 112.",
+            GoBackLabel: "Torna indietro",
             GoBackNote: "Non è stato salvato nulla, e non è stata usata un'analisi."),
 
         ["pl"] = new(
@@ -200,6 +214,7 @@ public static class SupportCopy
             SelfHarmServiceTemplate: "Jeśli chcesz teraz z kimś porozmawiać: {0} — bezpłatnie i poufnie{1}.",
             OffBillClause: " i nie widać tego na rachunku telefonicznym",
             EmergencyLine: "Jeśli ktoś jest w bezpośrednim niebezpieczeństwie, zadzwoń pod 112.",
+            GoBackLabel: "Wróć",
             GoBackNote: "Nic nie zostało zapisane, a to nie wykorzystało analizy."),
 
         ["nl"] = new(
@@ -213,6 +228,7 @@ public static class SupportCopy
             SelfHarmServiceTemplate: "Als je nu met iemand wilt praten: {0} — gratis en vertrouwelijk{1}.",
             OffBillClause: " en staat niet op je telefoonrekening",
             EmergencyLine: "Als iemand in direct gevaar is, bel 112.",
+            GoBackLabel: "Terug",
             GoBackNote: "Er is niets opgeslagen, en dit heeft geen analyse gebruikt."),
     };
 }

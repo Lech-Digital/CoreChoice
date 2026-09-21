@@ -120,11 +120,21 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
         // The cheap short-circuit: refused before the person has even picked a persona. Routed
         // here, not just at analysis time, so this path never quietly falls through to an ordinary
         // "framing" result with an empty options list.
-        if (dto.Kind == "support" && dto.Support is { } support)
+        //
+        // The kind alone decides this, deliberately: a refusal whose "support" object failed to
+        // deserialize — renamed, truncated, a shape this build does not know — must still be a
+        // refusal. Requiring both would drop such a response through to an ordinary framing with
+        // no options at all, which is the one outcome that must never happen here. Both parsers
+        // below already default an absent or unreadable value to the most cautious reading
+        // (Harm with an Unclear direction), which shows the refusal and 112 and no guessed-at
+        // helpline.
+        if (dto.Kind == "support")
         {
             return new FramingResult(
                 Guid.Empty, [], Interpersonal: true, ContextThin: false, ContextPrompt: null, dto.Balance,
-                new SupportOutcome(support.Kind, RelationshipContexts.ParseDirection(support.Direction)));
+                new SupportOutcome(
+                    dto.Support?.Kind ?? string.Empty,
+                    RelationshipContexts.ParseDirection(dto.Support?.Direction)));
         }
 
         return new FramingResult(dto.FramingId, dto.Options, dto.Interpersonal, dto.ContextThin, dto.ContextPrompt, dto.Balance);
@@ -181,12 +191,19 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
         // A refusal at analysis time. Every analysis field on the wire is empty by construction
         // (see DecisionResponse.Refusal on the server) — routed here, before any of it is read,
         // rather than built into a DecisionAnalysis with nothing in it.
-        if (dto.Kind == "support" && dto.Support is { } support)
+        //
+        // The kind alone decides this, for the same reason FrameAsync's branch does, and it
+        // matters more here: falling through with an unreadable "support" object would build an
+        // all-empty DecisionAnalysis, and that one DOES get written to the device's permanent
+        // decision history. See SupportOutcome for the defaults both parsers fall back to.
+        if (dto.Kind == "support")
         {
             return new AnalysedDecision(
                 Analysis: null,
                 dto.Balance,
-                new SupportOutcome(support.Kind, RelationshipContexts.ParseDirection(support.Direction)));
+                new SupportOutcome(
+                    dto.Support?.Kind ?? string.Empty,
+                    RelationshipContexts.ParseDirection(dto.Support?.Direction)));
         }
 
         // Parsed, not inferred. RelationshipContexts.Parse resolves an absent, unrecognised or

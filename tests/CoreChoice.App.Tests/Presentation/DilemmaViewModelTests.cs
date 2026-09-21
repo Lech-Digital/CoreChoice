@@ -59,13 +59,15 @@ public class DilemmaViewModelTests
         IPersonaCatalog? personaCatalog = null,
         IFramingClient? framingClient = null,
         IFramingStore? framingStore = null,
-        IOnboardingStore? onboardingStore = null) =>
+        IOnboardingStore? onboardingStore = null,
+        DraftReset? draftReset = null) =>
         new(repository ?? new FakeProfileRepository(),
             dictation ?? AvailableDictation(),
             personaCatalog ?? OfflineCatalog(),
             framingClient ?? Substitute.For<IFramingClient>(),
             framingStore ?? Substitute.For<IFramingStore>(),
-            onboardingStore ?? Substitute.For<IOnboardingStore>());
+            onboardingStore ?? Substitute.For<IOnboardingStore>(),
+            draftReset ?? new DraftReset());
 
     private static readonly PersonaSummary SamplePersona =
         new("the-pragmatist", "The Pragmatist", "Cost, time, effort and how easily it is undone");

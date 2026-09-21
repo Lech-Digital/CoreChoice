@@ -9,18 +9,22 @@ namespace CoreChoice.Presentation;
 /// themselves and hand it across as a Shell navigation parameter, the same way
 /// <see cref="AnalysisPage"/> already receives its <c>DecisionRequest</c>.
 ///
+/// This page deliberately owns no part of the clean-up. By the time it appears, the draft has
+/// already been cleared and the saved framing already deleted, both at the moment the refusal was
+/// detected (see <see cref="DilemmaViewModel.ClearDraft"/> and <see cref="DraftReset"/>). That is
+/// what makes "Go back", hardware back, an edge-swipe, a tab switch and the app being killed
+/// outright all equivalent here — this screen has nothing left to tidy up, so there is no exit
+/// route that can skip it.
+///
 /// The only MAUI-touching file among the three the support feature added — <see cref="SupportCopy"/>,
 /// <see cref="SupportViewModel"/> and <see cref="SupportResources"/> are all MAUI-free by design so
 /// their exact copy can be asserted in <c>CoreChoice.App.Tests</c>.
 /// </summary>
 public partial class SupportPage : ContentPage, IQueryAttributable
 {
-    private readonly DilemmaViewModel _dilemma;
-
-    public SupportPage(DilemmaViewModel dilemma)
+    public SupportPage()
     {
         InitializeComponent();
-        _dilemma = dilemma;
     }
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
@@ -30,14 +34,10 @@ public partial class SupportPage : ContentPage, IQueryAttributable
     }
 
     /// <summary>
-    /// "Go back" — nothing was saved, and this did not use an analysis. Clears the draft that led
-    /// here (see <see cref="DilemmaViewModel.ClearDraft"/>'s own doc for why: that history is
-    /// evidence on a phone another person may hold) and returns to the Ask tab's own root, never
-    /// back onto the refused request that is still sitting further down the navigation stack.
+    /// "Go back" — nothing was saved, and this did not use an analysis. Returns to the Ask tab's
+    /// own root, never back onto the refused request that is still sitting further down the
+    /// navigation stack. Clears nothing: that already happened, at the refusal.
     /// </summary>
-    private async void OnGoBackClicked(object? sender, EventArgs e)
-    {
-        _dilemma.ClearDraft();
+    private async void OnGoBackClicked(object? sender, EventArgs e) =>
         await Shell.Current.GoToAsync($"//{nameof(DilemmaPage)}");
-    }
 }

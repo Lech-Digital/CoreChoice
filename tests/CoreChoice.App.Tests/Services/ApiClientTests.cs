@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using CoreChoice.Application;
 using CoreChoice.Domain;
+using CoreChoice.Presentation;
 using CoreChoice.Services;
 using FluentAssertions;
 using Microsoft.Extensions.Options;
@@ -723,6 +724,34 @@ public class ApiClientTests
         result.Analysis.Should().BeNull();
         result.Support.Should().Be(new SupportOutcome("harm", HarmDirection.TowardUser));
         result.Balance.Should().Be(4);
+    }
+
+    [Fact]
+    public async Task AnalyseAsync_WhenTheSupportObjectIsMissingEntirely_ShouldStillBeARefusalAndNeverAnEmptyAnalysis()
+    {
+        // Arrange — the same unreadable refusal as on the framing path, and it matters more here:
+        // falling through would build an all-empty DecisionAnalysis, and THAT one gets written to
+        // the device's permanent decision history. The kind alone decides.
+        var json = """
+        {
+          "recommendation": "", "confidence": 0, "reasoning": [], "options": [],
+          "personalityNote": "", "personalized": false, "limitsNote": "",
+          "kind": "support",
+          "relationshipContext": "harm_or_coercion",
+          "balance": 4
+        }
+        """;
+        var handler = new StubHttpMessageHandler(StubHttpMessageHandler.Json(json));
+        var client = Build(handler);
+
+        // Act
+        var result = await client.AnalyseAsync(RequestWith(ScoredProfile));
+
+        // Assert
+        result.Analysis.Should().BeNull();
+        result.Support.Should().NotBeNull();
+        result.Support!.Direction.Should().Be(HarmDirection.Unclear);
+        SupportCopy.KindFromWire(result.Support.Kind).Should().Be(SupportKind.Harm);
     }
 
     [Fact]

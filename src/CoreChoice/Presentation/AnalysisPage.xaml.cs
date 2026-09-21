@@ -52,6 +52,19 @@ public partial class AnalysisPage : ContentPage, IQueryAttributable
     {
         base.OnAppearing();
 
+        // Back onto this page from the support screen — hardware back, or an edge-swipe, since
+        // "Go back" itself jumps to the Ask tab's root. There is nothing to show here: the
+        // refusal set neither Analysis nor ErrorMessage, so IsWorking, HasAnalysis and HasError
+        // are all false and this page would render an entirely blank screen. Re-asking is out of
+        // the question (it would spend a coin to be refused again), so treat any return here as
+        // the same "go back" the support screen's own button performs. The draft was already
+        // cleared at the refusal, so the Ask tab is genuinely empty by the time this lands.
+        if (_viewModel.Support is not null)
+        {
+            await Shell.Current.GoToAsync($"//{nameof(DilemmaPage)}");
+            return;
+        }
+
         // Guard against asking twice: OnAppearing fires again when the "Both sides" state is
         // merely toggled or the app is resumed from background, and re-sending an already-paid-for
         // request would spend a second coin for nothing.

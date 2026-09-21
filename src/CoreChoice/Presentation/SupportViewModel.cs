@@ -36,6 +36,12 @@ public sealed class SupportViewModel
     /// <c>unlawful</c>, which is not a danger and gets no lecture.</summary>
     public string EmergencyLine { get; }
 
+    /// <summary>The label on the one button this screen has. Localized like everything else on
+    /// it — the note directly beneath it always was, and a button reading "Go back" in English
+    /// under a Polish sentence is the one word on the screen that says this was not written for
+    /// you.</summary>
+    public string GoBackLabel { get; }
+
     /// <summary>The reassurance under "Go back": nothing was saved, and no analysis was spent.
     /// Never empty, for any kind or language — see <c>SupportViewModelTests</c>'s sweep.</summary>
     public string GoBackNote { get; }
@@ -47,6 +53,7 @@ public sealed class SupportViewModel
         Body = copy.Body;
         ServiceLine = copy.ServiceLine;
         EmergencyLine = copy.EmergencyLine;
+        GoBackLabel = copy.GoBackLabel;
         GoBackNote = copy.GoBackNote;
     }
 }

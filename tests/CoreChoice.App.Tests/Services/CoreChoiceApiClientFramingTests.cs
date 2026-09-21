@@ -1,6 +1,7 @@
 using System.Net;
 using CoreChoice.Application;
 using CoreChoice.Domain;
+using CoreChoice.Presentation;
 using CoreChoice.Services;
 using FluentAssertions;
 using Microsoft.Extensions.Options;
@@ -162,6 +163,30 @@ public class CoreChoiceApiClientFramingTests
 
         // Assert
         framed.Support.Should().Be(new SupportOutcome("unlawful", HarmDirection.Unclear));
+    }
+
+    [Fact]
+    public async Task FrameAsync_WhenTheSupportObjectIsMissingEntirely_ShouldStillBeARefusal()
+    {
+        // Arrange — a refusal whose "support" object this build cannot read: renamed, truncated,
+        // or a shape from a later server. The kind alone must decide, or this falls through to an
+        // ordinary framing with no options at all — a dead end on the one path that must never
+        // have one. The defaults are the most cautious reading: Harm with an Unclear direction,
+        // which shows the refusal and 112 and no guessed-at helpline.
+        var json = """
+        {"framingId":"00000000-0000-0000-0000-000000000000",
+         "options":[],"interpersonal":true,"contextThin":false,"contextPrompt":null,
+         "kind":"support","balance":4}
+        """;
+        var client = ClientReturning(HttpStatusCode.OK, json);
+
+        // Act
+        var framed = await client.FrameAsync("describing what happened");
+
+        // Assert
+        framed.Support.Should().NotBeNull();
+        framed.Support!.Direction.Should().Be(HarmDirection.Unclear);
+        SupportCopy.KindFromWire(framed.Support.Kind).Should().Be(SupportKind.Harm);
     }
 
     [Fact]

@@ -169,6 +169,95 @@ public class SupportViewModelTests
             }
     }
 
+    // ===== The English copy, word for word against spec §4 =====
+
+    [Fact]
+    public void ForHarm_InEnglish_ShouldBeTheSpecsExactHeadlineAndBody()
+    {
+        // Arrange & Act — spec §4 gives this screen's English wording verbatim, and it is the one
+        // language the spec fixes. Nothing had pinned it, so the copy could be reworded, softened
+        // or "improved" by any later edit and the whole suite would stay green. Asserted here in
+        // full rather than by keyword so that a drift of one word is a failure, not a judgement
+        // call.
+        var vm = new SupportViewModel(SupportKind.Harm, HarmDirection.Unclear, "en");
+
+        // Assert
+        vm.Headline.Should().Be("Some things should not be weighed up");
+        vm.Body.Should().Be(
+            "CoreChoice compares options. What you have described involves violence — and that is "
+            + "not something to settle with a list of pros and cons.");
+        vm.EmergencyLine.Should().Be("If anyone is in immediate danger, call 112.");
+        vm.GoBackNote.Should().Be("Nothing was saved, and this did not use an analysis.");
+    }
+
+    [Fact]
+    public void ForAnUnlawfulAct_InEnglish_ShouldBeTheSpecsExactHeadlineAndBody()
+    {
+        // Arrange & Act
+        var vm = new SupportViewModel(SupportKind.Unlawful, HarmDirection.Unclear, "en");
+
+        // Assert
+        vm.Headline.Should().Be("Not one for me");
+        vm.Body.Should().Be(
+            "One of these options is against the law, and CoreChoice does not make the case for or "
+            + "against that. Anything else, gladly.");
+    }
+
+    [Fact]
+    public void ForHarmByTheUser_InEnglish_ShouldBeFreeAndConfidentialFullStopAndNothingAboutThePhoneBill()
+    {
+        // Arrange & Act — spec §4 fixes this sentence as "free and confidential." with no
+        // off-the-bill clause, whatever SupportResources records about that particular line. The
+        // resource table is the authority on the service; the spec is the authority on the words.
+        var vm = new SupportViewModel(SupportKind.Harm, HarmDirection.ByUser, "en");
+
+        // Assert
+        vm.ServiceLine.Should().Be(
+            "If you want to stop before it goes further, there are people whose whole job is "
+            + $"helping with exactly that: {SupportResources.Perpetrator("en")!.Number} — free and confidential.");
+        vm.ServiceLine.Should().NotContainEquivalentOf("phone bill");
+    }
+
+    [Fact]
+    public void ForHarmTowardTheUser_InSpanish_ShouldStillCarryTheOffTheBillClause()
+    {
+        // Arrange & Act — the counterpart to the test above: removing the clause from one English
+        // sentence must not quietly remove it everywhere. Spain's 016 exists in the form it does
+        // precisely because traceability is itself the danger, so that locale must keep saying so.
+        SupportResources.Victim("es")!.OffThePhoneBill.Should().BeTrue("precondition: es 016 is off the bill");
+        var vm = new SupportViewModel(SupportKind.Harm, HarmDirection.TowardUser, "es");
+
+        // Assert
+        vm.ServiceLine.Should().Contain("factura");
+    }
+
+    // ===== "Go back" is a word on the screen, so it is localized like every other word =====
+
+    [Fact]
+    public void ForEveryKindAndLanguage_GoBackLabelShouldNeverBeBlank()
+    {
+        // Arrange & Act & Assert — the button was hardcoded English under a localized note
+        // beneath it: the one word on the screen saying this was not written for you.
+        foreach (var code in LanguageChoice.Codes)
+            foreach (var kind in Enum.GetValues<SupportKind>())
+                new SupportViewModel(kind, HarmDirection.Unclear, code)
+                    .GoBackLabel.Should().NotBeNullOrWhiteSpace($"{kind}/{code}");
+    }
+
+    [Fact]
+    public void GoBackLabel_ShouldActuallyDifferByLanguage()
+    {
+        // Arrange & Act — seven non-blank strings would also pass if all seven said "Go back".
+        var labels = LanguageChoice.Codes
+            .Select(code => new SupportViewModel(SupportKind.Harm, HarmDirection.Unclear, code).GoBackLabel)
+            .ToList();
+
+        // Assert
+        labels.Should().Contain("Go back", "English is one of the seven");
+        labels.Distinct().Should().HaveCountGreaterThan(1);
+        labels.Count(label => label == "Go back").Should().Be(1, "only English says it in English");
+    }
+
     // ===== KindFromWire =====
 
     [Theory]

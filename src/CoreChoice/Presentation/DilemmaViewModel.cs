@@ -93,15 +93,47 @@ public sealed record ResumableFraming(Guid FramingId, string Description, string
 /// mid-sentence the moment a person went one letter past the limit. <see cref="CanSubmit"/> is the
 /// guard that keeps that constructor call from ever running against invalid input.
 /// </summary>
-public sealed partial class DilemmaViewModel(
-    IProfileRepository repository,
-    IVoiceDictation dictation,
-    IPersonaCatalog personaCatalog,
-    IFramingClient framingClient,
-    IFramingStore framingStore,
-    IOnboardingStore onboardingStore)
-    : ObservableObject
+public sealed partial class DilemmaViewModel : ObservableObject
 {
+    private readonly IProfileRepository _repository;
+    private readonly IVoiceDictation _dictation;
+    private readonly IPersonaCatalog _personaCatalog;
+    private readonly IFramingClient _framingClient;
+    private readonly IFramingStore _framingStore;
+    private readonly IOnboardingStore _onboardingStore;
+
+    /// <summary>
+    /// Written out in full rather than as a primary constructor — the one thing this class needs a
+    /// constructor <em>body</em> for is the <see cref="DraftReset"/> subscription below, and a
+    /// primary constructor has no body to put it in.
+    ///
+    /// Subscribing here, rather than from the page's first appearance, is deliberate: this view
+    /// model is listening for a refusal from the instant it exists, so no ordering of screens can
+    /// leave a disclosure sitting in <see cref="Description"/> because the compose screen had not
+    /// been shown yet.
+    /// </summary>
+    public DilemmaViewModel(
+        IProfileRepository repository,
+        IVoiceDictation dictation,
+        IPersonaCatalog personaCatalog,
+        IFramingClient framingClient,
+        IFramingStore framingStore,
+        IOnboardingStore onboardingStore,
+        DraftReset draftReset)
+    {
+        _repository = repository;
+        _dictation = dictation;
+        _personaCatalog = personaCatalog;
+        _framingClient = framingClient;
+        _framingStore = framingStore;
+        _onboardingStore = onboardingStore;
+
+        // The analysis-time refusal is detected by AnalysisViewModel, which has no reference to
+        // this screen's draft — see DraftReset's own doc for why the clear must happen there and
+        // then, not on the support screen's "Go back".
+        draftReset.Requested += ClearDraft;
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDescribeStage))]
     [NotifyPropertyChangedFor(nameof(IsConfirmStage))]
@@ -237,7 +269,7 @@ public sealed partial class DilemmaViewModel(
     /// <summary>Whether the mic control should even be shown. Backed by the port so an
     /// unavailable or permission-refused recogniser hides the button rather than the screen
     /// offering a control that will silently do nothing.</summary>
-    public bool IsDictationAvailable => dictation.IsAvailable;
+    public bool IsDictationAvailable => _dictation.IsAvailable;
 
     /// <summary>
     /// What the footer names as the answerer: the explicitly chosen persona once there is one,
@@ -329,10 +361,10 @@ public sealed partial class DilemmaViewModel(
     /// </summary>
     public async Task DictateAsync(DilemmaField field, CancellationToken ct = default)
     {
-        if (!dictation.IsAvailable)
+        if (!_dictation.IsAvailable)
             return;
 
-        var heard = await dictation.ListenAsync(ct);
+        var heard = await _dictation.ListenAsync(ct);
         if (heard is null)
             return;
 
@@ -374,15 +406,29 @@ public sealed partial class DilemmaViewModel(
 
         try
         {
-            var result = await framingClient.FrameAsync(Description, ct);
+            var result = await _framingClient.FrameAsync(Description, ct);
 
             if (result.Support is not null)
             {
                 // The cheap short-circuit: refused before the person has even picked a persona.
-                // No coin was spent producing this (a refusal never redeems), so there is nothing
-                // to save and nothing to redeem — just a Support to surface. The draft itself is
-                // cleared separately, by the support screen's own "Go back" (see ClearDraft).
-                Support = result.Support;
+                // Nothing new was saved by this call (a refusal returns no framing), but anything
+                // this draft was already carrying — a framing picked back up from the unredeemed
+                // list, whose row holds the description verbatim — goes now, along with the draft
+                // itself. Both happen HERE, the instant the refusal is known and before anything
+                // navigates: hardware back, an edge-swipe, a tab switch and the app being killed
+                // are then all covered by construction rather than by enumerating them. The coin
+                // that framing paid for is lost with it, and that is the correct trade — the
+                // dilemma it paid for is refused anyway, and the alternative is leaving a
+                // disclosure on disk to save a coin.
+                var support = result.Support;
+                var refusedFramingId = FramingId;
+
+                ClearDraft();
+                Support = support;
+
+                if (refusedFramingId is { } framingId)
+                    await DeleteFramingAsync(framingId);
+
                 return;
             }
 
@@ -393,7 +439,7 @@ public sealed partial class DilemmaViewModel(
 
             // Saved the instant it returns, asked or not — the coin is already spent the moment
             // the server answered, and that must never be lost even if the person never submits.
-            await framingStore.SaveAsync(
+            await _framingStore.SaveAsync(
                 new SavedFraming(
                     result.FramingId,
                     Description,
@@ -431,12 +477,20 @@ public sealed partial class DilemmaViewModel(
     }
 
     /// <summary>
-    /// Resets the compose screen to a blank slate. Called only from the support screen's own
-    /// "Go back" (see <c>SupportPage.OnGoBackClicked</c>), never from here directly on the way to
-    /// that screen: CoreChoice keeps every decision on the device permanently and says so in the
-    /// store listing, so for someone under coercive control this draft is evidence on a phone
-    /// another person may hold, and it must not be left sitting on this screen once the refusal
-    /// has been shown.
+    /// Resets the compose screen to a blank slate. Called at the moment a refusal is detected —
+    /// by <see cref="FrameAsync"/> itself for a framing-time refusal, and through
+    /// <see cref="DraftReset"/> for one the answer screen discovered — never from the support
+    /// screen or from any page's appearance. CoreChoice keeps every decision on the device
+    /// permanently and says so in the store listing, so for someone under coercive control this
+    /// draft is evidence on a phone another person may hold: it must be gone before anything
+    /// navigates, so that every way out of the support screen (the button, hardware back, an
+    /// edge-swipe, a tab switch, the app being killed) leaves nothing behind.
+    ///
+    /// <see cref="UnredeemedFramings"/> is emptied too. It is only a cache of what the store held
+    /// at the last <see cref="InitializeAsync"/>, and the framing behind a refusal has just been
+    /// deleted from that store — leaving the cached row would put the description right back on
+    /// the Describe screen's resume list. The real list is reloaded from the store on the very
+    /// next appearance, so nothing legitimate is lost by dropping it here.
     /// </summary>
     public void ClearDraft()
     {
@@ -447,7 +501,33 @@ public sealed partial class DilemmaViewModel(
         FramingId = null;
         FramingFailed = false;
         Support = null;
+        _savedFramings = [];
+        UnredeemedFramings = new ObservableCollection<ResumableFraming>();
+        OnPropertyChanged(nameof(HasUnredeemedFramings));
         Stage = AskStage.Describe;
+    }
+
+    /// <summary>
+    /// Removes one saved framing from the device, best-effort. Used only on the refusal paths,
+    /// where the row's <c>Description</c> field holds the disclosure verbatim
+    /// (see <c>SavedFraming</c>) and keeping it is the thing being fixed.
+    ///
+    /// <see cref="CancellationToken.None"/> and a swallowed exception, deliberately: the person
+    /// is already on their way to the support screen, so neither navigating away nor a locked
+    /// database may turn a deletion into an error on a screen that exists to say nothing was
+    /// kept. A failure here leaves the row exactly where it was — visible next time — which is
+    /// the reason this is the only thing on the path allowed to be best-effort at all.
+    /// </summary>
+    private async Task DeleteFramingAsync(Guid framingId)
+    {
+        try
+        {
+            await _framingStore.DeleteAsync(framingId, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            // Best-effort only — see above.
+        }
     }
 
     /// <summary>
@@ -496,16 +576,16 @@ public sealed partial class DilemmaViewModel(
     /// </summary>
     public async Task InitializeAsync(CancellationToken ct = default)
     {
-        _profile = await repository.LoadProfileAsync(ct);
+        _profile = await _repository.LoadProfileAsync(ct);
         RefreshSuggestedDisplayName();
 
-        var answers = await repository.LoadAnswersAsync(ct);
-        ShowSkipStrip = !_profile.IsPresent && !onboardingStore.SkipStripDismissed;
+        var answers = await _repository.LoadAnswersAsync(ct);
+        ShowSkipStrip = !_profile.IsPresent && !_onboardingStore.SkipStripDismissed;
         SkipStripLabel = TestProgressLabel.For(answers.Responses.Count, IpipItemBank.ItemCount, _profile.IsPresent);
 
         try
         {
-            var personas = await personaCatalog.GetPersonasAsync(ct);
+            var personas = await _personaCatalog.GetPersonasAsync(ct);
             _catalogDisplayNames = personas.ToDictionary(p => p.Id, p => p.DisplayName);
             RefreshSuggestedDisplayName();
         }
@@ -517,7 +597,7 @@ public sealed partial class DilemmaViewModel(
 
         try
         {
-            _savedFramings = await framingStore.ListUnredeemedAsync(ct);
+            _savedFramings = await _framingStore.ListUnredeemedAsync(ct);
             UnredeemedFramings = new ObservableCollection<ResumableFraming>(
                 _savedFramings.Select(f => new ResumableFraming(f.FramingId, f.Description, FormatSavedAt(f.SavedAt))));
         }
@@ -535,7 +615,7 @@ public sealed partial class DilemmaViewModel(
     /// though nothing about the test's own progress has changed.</summary>
     public void DismissSkipStrip()
     {
-        onboardingStore.SkipStripDismissed = true;
+        _onboardingStore.SkipStripDismissed = true;
         ShowSkipStrip = false;
     }
 
@@ -619,7 +699,7 @@ public sealed partial class DilemmaViewModel(
 
         var context = CombineContext(Description, FollowUpAnswered ? ContextAnswer : string.Empty);
         var dilemma = Dilemma.Create(Options.ToList(), context);
-        var profile = await repository.LoadProfileAsync(ct);
+        var profile = await _repository.LoadProfileAsync(ct);
         var clampedWeight = Math.Clamp(Weight, DecisionWeight.Min, DecisionWeight.Max);
 
         return new DecisionRequest(dilemma, profile, personaId, DecisionWeight.From(clampedWeight));

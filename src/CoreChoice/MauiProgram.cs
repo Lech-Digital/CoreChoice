@@ -82,15 +82,16 @@ public static class MauiProgram
         builder.Services.AddTransient<TestPage>();
         builder.Services.AddTransient<ProfilePage>();
 
+        // The one-way signal from a refusal detected on the answer screen to the compose screen's
+        // draft. A Singleton because both ends must share the same instance — and it exists so
+        // that DilemmaViewModel itself does NOT have to be one: a singleton view model would
+        // capture IProfileRepository, IPersonaCatalog and IFramingClient (all transient) as
+        // captive dependencies, and would make "a fresh view model per resolution" silently false
+        // for any page added later. See DraftReset's own doc.
+        builder.Services.AddSingleton<DraftReset>();
+
         // Asking a question: the dilemma screen and the advisor-persona choice.
-        //
-        // DilemmaViewModel is a Singleton, not a Transient like every other view model here: it is
-        // the Ask tab's own state (AppShell resolves DilemmaPage exactly once, as a tab root, at
-        // startup, so in practice only one instance was ever created anyway), and SupportPage needs
-        // to reach that SAME instance — via constructor injection, the same as everywhere else in
-        // this app — to clear its draft on "Go back" (see DilemmaViewModel.ClearDraft's own doc).
-        // A Transient registration would hand SupportPage a fresh, unrelated instance instead.
-        builder.Services.AddSingleton<DilemmaViewModel>();
+        builder.Services.AddTransient<DilemmaViewModel>();
         builder.Services.AddTransient<PersonaViewModel>();
         builder.Services.AddTransient<DilemmaPage>();
         builder.Services.AddTransient<PersonaPage>();

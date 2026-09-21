@@ -32,7 +32,8 @@ namespace CoreChoice.Presentation;
 /// happened to already be cancelled fell through uncaught and crashed the screen instead of
 /// showing the reassurance above.
 /// </summary>
-public sealed partial class AnalysisViewModel(IDecisionClient client, IDecisionHistory history, IFramingStore framingStore)
+public sealed partial class AnalysisViewModel(
+    IDecisionClient client, IDecisionHistory history, IFramingStore framingStore, DraftReset draftReset)
     : ObservableObject
 {
     [ObservableProperty]
@@ -107,7 +108,10 @@ public sealed partial class AnalysisViewModel(IDecisionClient client, IDecisionH
     /// instead. <see cref="Analysis"/> is never set alongside this — see <see cref="AskAsync"/>'s
     /// support branch, which returns before either the history write or the framing redemption
     /// below it, so a refusal never produces a history row and never redeems a receipt it did not
-    /// use. The page reads this after <see cref="AskAsync"/> completes and navigates to the
+    /// use. That branch also deletes the saved framing outright and clears the compose screen's
+    /// draft (through <see cref="DraftReset"/>) before returning: the refused text must not
+    /// survive on this device by any exit route, and losing the coin with it is the accepted
+    /// price. The page reads this after <see cref="AskAsync"/> completes and navigates to the
     /// support screen instead of rendering an analysis.</summary>
     public SupportOutcome? Support { get; private set; }
 
@@ -165,13 +169,39 @@ public sealed partial class AnalysisViewModel(IDecisionClient client, IDecisionH
                 // A refusal, not a failure: the server understood the request perfectly and the
                 // answer is that this is not something to weigh up. Nothing here may write a
                 // history row (see this class's own doc — that history is evidence on a phone
-                // another person may hold) or mark FramingId redeemed (no analysis was produced,
-                // so the receipt this framing paid for is still unused and can be picked back up
-                // without spending a second coin). The draft that led here is cleared separately,
-                // by the support screen's own "Go back" — never here, since this class has no
-                // reference to the compose screen's own state.
+                // another person may hold) or mark FramingId redeemed.
+                //
+                // What it must do, before anything navigates anywhere, is get rid of what the
+                // person already wrote down. The framing this request was built from is a row on
+                // this device holding the description VERBATIM (see SavedFraming), and it is
+                // surfaced back on the Ask tab's resume list; and the compose screen is still
+                // holding the same text in memory. Both go now — not on the support screen's "Go
+                // back", which only covers the one exit route that happens to be a button.
+                //
+                // The unredeemed framing is deleted rather than merely left unredeemed, so the
+                // coin it paid for is lost. That is the correct trade and not a regression: the
+                // dilemma that coin paid for is refused anyway, and the alternative is leaving a
+                // disclosure on disk in order to save it.
                 Support = result.Support;
                 Balance = result.Balance;
+
+                if (FramingId is { } refusedFramingId)
+                {
+                    try
+                    {
+                        await framingStore.DeleteAsync(refusedFramingId, CancellationToken.None);
+                    }
+                    catch (Exception)
+                    {
+                        // Best-effort, and CancellationToken.None, for the same reason the history
+                        // write below is: the person is already on their way to a screen that says
+                        // nothing was kept, and a locked database must not turn into an error there.
+                    }
+                }
+
+                // The compose screen's own draft — see DraftReset for why this is a signal rather
+                // than a reference to DilemmaViewModel.
+                draftReset.Request();
                 return;
             }
 
