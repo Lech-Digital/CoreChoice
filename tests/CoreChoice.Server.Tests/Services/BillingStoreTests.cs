@@ -40,7 +40,9 @@ public sealed class BillingStoreTests
         result.Outcome.Should().Be(BillingOutcome.Granted);
         result.CoinsGranted.Should().Be(10);
         result.Balance.Should().Be(10);
-        await validator.Received(1).ConsumeAsync(TenPack, Token, Arg.Any<CancellationToken>());
+        // CancellationToken.None specifically — the caller's token must never reach this call,
+        // see the comment above the grant call in SqliteBillingStore.RedeemAsync.
+        await validator.Received(1).ConsumeAsync(TenPack, Token, CancellationToken.None);
     }
 
     [Fact]
@@ -59,6 +61,10 @@ public sealed class BillingStoreTests
         // Assert
         result.Outcome.Should().Be(BillingOutcome.Granted);
         result.Balance.Should().Be(10);
+        // Balance (above) is the authoritative figure; CoinsGranted here restates what the
+        // original redemption granted, not a second grant. Task 6's endpoint reads both off this
+        // same replay path, so pinning it here keeps that contract from drifting silently.
+        result.CoinsGranted.Should().Be(10);
     }
 
     [Fact]
@@ -179,21 +185,125 @@ public sealed class BillingStoreTests
     }
 
     [Fact]
-    public async Task RedeemAsync_WhenTwoConcurrentRedeemsRaceForTheSameToken_ShouldGrantExactlyOnce()
+    public async Task RedeemAsync_WhenAnInsertLosesTheRaceToTheSameDevice_ShouldGrantExactlyOnce()
     {
-        // Arrange
-        await using var db = await TestDb.CreateAsync();
-        var store = StoreOver(db, ValidatorReturning(PurchaseVerdict.Valid));
-        var device = Guid.NewGuid();
+        // Arrange — this is what drives the store's `catch (DbUpdateException)` branch for real.
+        // `Task.WhenAll` over two calls against a shared connection does NOT race: every await on
+        // that path completes synchronously (CreateDbContextAsync over an already-open connection,
+        // Microsoft.Data.Sqlite's async surface, and the mocked validator all resolve without
+        // yielding), so the first call finishes before the second is even invoked — the second
+        // would just take the pre-read replay path RedeemAsync_WhenTheSameDeviceReplaysTheSameToken
+        // already covers, proving nothing about the catch block. And a shared in-memory connection
+        // could not produce the intended race even with real interleaving: two simultaneous write
+        // transactions on one SqliteConnection give a connection-state error, not a PK conflict.
+        // InsertCompetingPurchaseRedemptionInterceptor instead commits a competing row, for the
+        // SAME device, through a second connection the instant the store's own pre-check SELECT
+        // returns — guaranteeing the store's own INSERT collides with it.
+        var dbPath = Path.Combine(Path.GetTempPath(), $"corechoice-billing-{Guid.NewGuid():N}.db");
+        try
+        {
+            var connectionString = $"Data Source={dbPath};Default Timeout=10";
+            var plainFactory = new OptionsFactory(
+                new DbContextOptionsBuilder<ServerDbContext>().UseSqlite(connectionString).Options);
+            await SchemaInitializer.InitializeAsync(plainFactory);
+            var coins = new SqliteCoinStore(plainFactory);
+            var device = Guid.NewGuid();
 
-        // Act
-        var both = await Task.WhenAll(
-            store.RedeemAsync(device, TenPack, Token),
-            store.RedeemAsync(device, TenPack, Token));
+            // Stand in for what the "winning" redeem would already have done in full: its marker
+            // row (written by the interceptor below) AND its coin grant. Only that combination lets
+            // the assertion below tell "granted once" apart from "granted twice".
+            await coins.GrantAsync(device, 10);
+            var competingRow = new PurchaseRedemption
+            {
+                PurchaseToken = Token,
+                DeviceId = device,
+                ProductId = TenPack,
+                OrderId = "GPA.1",
+                CoinsGranted = 10,
+                RedeemedAt = DateTimeOffset.UtcNow,
+            };
+            var interceptor = new InsertCompetingPurchaseRedemptionInterceptor(connectionString, competingRow);
+            var interceptingFactory = new OptionsFactory(
+                new DbContextOptionsBuilder<ServerDbContext>()
+                    .UseSqlite(connectionString).AddInterceptors(interceptor).Options);
+            var store = new SqliteBillingStore(interceptingFactory, coins, ValidatorReturning(PurchaseVerdict.Valid));
 
-        // Assert
-        both.Should().OnlyContain(r => r.Outcome == BillingOutcome.Granted);
-        (await new SqliteCoinStore(db.Factory).GetBalanceAsync(device)).Should().Be(10);
+            // Act
+            var result = await store.RedeemAsync(device, TenPack, Token);
+
+            // Assert — the catch branch answered on the same terms a sequential replay would:
+            // granted, and the balance shows exactly one grant's worth of coins, not two.
+            result.Outcome.Should().Be(BillingOutcome.Granted);
+            (await coins.GetBalanceAsync(device)).Should().Be(10);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            TryDelete(dbPath);
+            TryDelete(dbPath + "-wal");
+            TryDelete(dbPath + "-shm");
+        }
+    }
+
+    [Fact]
+    public async Task RedeemAsync_WhenAnInsertLosesTheRaceToADifferentDevice_ShouldRefuseAndGrantNothing()
+    {
+        // Arrange — same deterministic race as above (see the comment there for why), but the
+        // competing row belongs to a DIFFERENT device: the catch branch must refuse this caller
+        // rather than treat someone else's win as its own.
+        var dbPath = Path.Combine(Path.GetTempPath(), $"corechoice-billing-{Guid.NewGuid():N}.db");
+        try
+        {
+            var connectionString = $"Data Source={dbPath};Default Timeout=10";
+            var plainFactory = new OptionsFactory(
+                new DbContextOptionsBuilder<ServerDbContext>().UseSqlite(connectionString).Options);
+            await SchemaInitializer.InitializeAsync(plainFactory);
+            var coins = new SqliteCoinStore(plainFactory);
+            var winner = Guid.NewGuid();
+            var caller = Guid.NewGuid();
+
+            await coins.GrantAsync(winner, 10);
+            var competingRow = new PurchaseRedemption
+            {
+                PurchaseToken = Token,
+                DeviceId = winner,
+                ProductId = TenPack,
+                OrderId = "GPA.1",
+                CoinsGranted = 10,
+                RedeemedAt = DateTimeOffset.UtcNow,
+            };
+            var interceptor = new InsertCompetingPurchaseRedemptionInterceptor(connectionString, competingRow);
+            var interceptingFactory = new OptionsFactory(
+                new DbContextOptionsBuilder<ServerDbContext>()
+                    .UseSqlite(connectionString).AddInterceptors(interceptor).Options);
+            var store = new SqliteBillingStore(interceptingFactory, coins, ValidatorReturning(PurchaseVerdict.Valid));
+
+            // Act
+            var result = await store.RedeemAsync(caller, TenPack, Token);
+
+            // Assert
+            result.Outcome.Should().Be(BillingOutcome.AlreadyRedeemedElsewhere);
+            (await coins.GetBalanceAsync(caller)).Should().Be(0);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            TryDelete(dbPath);
+            TryDelete(dbPath + "-wal");
+            TryDelete(dbPath + "-shm");
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+        catch (IOException)
+        {
+            // Best-effort cleanup; a leftover temp file is not worth failing the test over.
+        }
     }
 
     private sealed class OptionsFactory(DbContextOptions<ServerDbContext> options) : IDbContextFactory<ServerDbContext>
