@@ -45,7 +45,12 @@
                        FontFamily="LoraSemiBold" FontSize="21" LineHeight="1.25"
                        TextColor="{DynamicResource Ink}" LineBreakMode="WordWrap" />
 
-                <ScrollView x:Name="MessageScroll" MaximumHeightRequest="360" VerticalScrollBarVisibility="Default">
+                <!-- Always, not Default: on Android "Default" only flashes the bar transiently while
+                     actively scrolling, which is exactly the "no visible affordance" complaint about
+                     content cut with nothing to signal there is more below — a permanently visible
+                     track makes it obvious there is something to scroll to whenever the message
+                     genuinely does exceed InfoDialogSizing's cap. -->
+                <ScrollView x:Name="MessageScroll" MaximumHeightRequest="360" VerticalScrollBarVisibility="Always">
                     <Label x:Name="MessageLabel"
                            FontFamily="DMSans" FontSize="14.5" LineHeight="1.55"
                            TextColor="{DynamicResource Muted}" LineBreakMode="WordWrap" />
