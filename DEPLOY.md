@@ -46,18 +46,24 @@ chmod 600 /opt/corechoice/.env' < ~/keys/corechoice-gemini.key
 `IP_HASH_SALT` must stay stable: changing it resets the free-coin origin cap. It is generated once,
 on the server, and never leaves it.
 
-```sh
-ssh coldstart-prod 'cd /opt/corechoice && \
-  docker compose --env-file .env -f deploy/docker-compose.prod.yml up -d --build'
-```
-
-## Google Play purchase validation
+### Install the Google Play key — before the first `up -d --build`
 
 The server validates every purchase with Google before granting analyses, and **refuses to start in
-Production** without a readable service-account key. Full provisioning steps, including the Play
-Console permissions, are in `docs/play-validation-setup.md`.
+Production** without a readable service-account key at `/opt/corechoice/secrets/play-service-account.json`
+(bind-mounted read-only into the container by `deploy/docker-compose.prod.yml`). This must happen
+**before** the `up -d --build` below: a missing host file becomes a missing *directory* under
+Docker's bind-mount, `PlayOptions.IsConfigured` is false, and `PlayValidatorSelection.Select` throws
+before the app finishes building — the container crash-loops on its very first boot. Full
+provisioning steps, including the Play Console permissions, are in `docs/play-validation-setup.md`.
 
-Install the key (never in the repo, never in an image layer):
+Confirm Google will answer for this app *before* installing anything — a deploy made while
+permissions are still propagating means buy buttons that charge people and grant nothing:
+
+```sh
+./deploy/verify-play-access.py
+```
+
+Wait for `READY`. Then install the key:
 
 ```sh
 ssh coldstart-prod 'umask 077 && mkdir -p /opt/corechoice/secrets'
@@ -65,21 +71,20 @@ scp ~/keys/corechoice-play.json coldstart-prod:/opt/corechoice/secrets/play-serv
 ssh coldstart-prod 'chmod 600 /opt/corechoice/secrets/play-service-account.json'
 ```
 
-Confirm Google will answer for this app *before* deploying — a deploy made while permissions are
-still propagating means buy buttons that charge people and grant nothing:
+Now bring the stack up:
 
 ```sh
-./deploy/verify-play-access.py
+ssh coldstart-prod 'cd /opt/corechoice && \
+  docker compose --env-file .env -f deploy/docker-compose.prod.yml up -d --build'
 ```
 
-Wait for `READY`. Then redeploy, and confirm the new table exists:
+If the container will not start, the startup error names the missing setting explicitly. Then
+confirm the new table exists:
 
 ```sh
 ssh coldstart-prod 'docker exec corechoice-api sqlite3 /data/corechoice.server.db \
   "PRAGMA table_info(PurchaseRedemptions);"'
 ```
-
-If the container will not start, the startup error names the missing setting explicitly.
 
 ## Caddy
 

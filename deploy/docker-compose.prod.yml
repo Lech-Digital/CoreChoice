@@ -52,7 +52,11 @@ services:
     volumes:
       # The coin ledger persists across redeploys.
       - corechoice-data:/data
-      # Read-only, and mounted from outside the build context so the key is never in an image layer.
+      # Read-only. This path sits inside the build context (build.context: .. resolves to
+      # /opt/corechoice), so it is NOT kept out of the image by being "outside" anything — it's
+      # kept out because the Dockerfile COPYs explicit paths rather than `COPY . .`, and
+      # .dockerignore excludes secrets/ as defence in depth. Do not add a wildcard COPY without
+      # re-checking this.
       - /opt/corechoice/secrets/play-service-account.json:/secrets/play-service-account.json:ro
     networks:
       - coldstart_default

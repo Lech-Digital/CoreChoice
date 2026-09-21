@@ -4,3 +4,7 @@
 docs/
 tests/
 *.db
+# The Play service-account key is bind-mounted here on the server (see docker-compose.prod.yml),
+# inside the build context (build.context: ..). The Dockerfile's explicit COPYs already never
+# pick it up, but this is defence in depth against a future wildcard COPY.
+secrets/

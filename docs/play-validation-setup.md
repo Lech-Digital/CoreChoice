@@ -106,8 +106,12 @@ ssh coldstart-prod 'cd /opt/corechoice && \
 # or corrupt. Production refuses to boot in that case; it does not start up and degrade quietly.
 curl -s https://api.corechoice.lechdigital.nl/health
 
-# A forged token must be rejected. Expect HTTP 400, and no analyses granted.
-curl -s -o /dev/null -w '%{http_code}\n' \
+# A forged token must be rejected. Expect HTTP 200 with "granted":false and
+# "reason":"purchase-not-found" in the body — refusals are 200 by design (BillingEndpoint returns
+# 200 for every *expected* refusal; the app tells "refused" from "nothing completed, leave it
+# un-consumed" by reading the body, not the status code). 400 means the *request* was malformed
+# (a missing field), which this well-formed-but-forged request is not.
+curl -s -w '\n%{http_code}\n' \
   -X POST https://api.corechoice.lechdigital.nl/api/billing/redeem \
   -H 'Content-Type: application/json' \
   -d '{"deviceId":"00000000-0000-0000-0000-000000000001","productId":"corechoice.analyses.10","purchaseToken":"forged"}'
