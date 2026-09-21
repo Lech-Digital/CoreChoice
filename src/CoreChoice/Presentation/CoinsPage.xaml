@@ -84,16 +84,8 @@
                         </Border.GestureRecognizers>
                         <Grid ColumnDefinitions="*,Auto">
                             <VerticalStackLayout Grid.Column="0" Spacing="3">
-                                <HorizontalStackLayout Spacing="8">
-                                    <Label Text="{Binding ThirtyAnalysesCount, StringFormat='{0} analyses'}"
-                                           FontFamily="DMSans" FontSize="16" TextColor="{DynamicResource Ink}" />
-                                    <Border BackgroundColor="{DynamicResource Accent}" Padding="6,3"
-                                            StrokeShape="RoundRectangle 4" StrokeThickness="0"
-                                            VerticalOptions="Center">
-                                        <Label Text="BEST VALUE" FontFamily="DMSansBold" FontSize="10.5"
-                                               CharacterSpacing="0.6" TextColor="{DynamicResource AccentInk}" />
-                                    </Border>
-                                </HorizontalStackLayout>
+                                <Label Text="{Binding ThirtyAnalysesCount, StringFormat='{0} analyses'}"
+                                       FontFamily="DMSans" FontSize="16" TextColor="{DynamicResource Ink}" />
                                 <Label Text="Works out at a third less each"
                                        FontFamily="DMSans" FontSize="12.5" TextColor="{DynamicResource AccentDim}" />
                             </VerticalStackLayout>
