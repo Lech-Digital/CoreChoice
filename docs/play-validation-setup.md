@@ -74,6 +74,11 @@ Re-run it until it says `READY`.
 
 ## 3. Install the key on the server
 
+If the stack was ever brought up before this key existed, Docker's bind-mount will have created a
+*directory* at `/opt/corechoice/secrets/play-service-account.json` in its place (see DEPLOY.md's
+crash-loop note) — `scp` below fails against a directory, so remove it first:
+`ssh coldstart-prod 'rmdir /opt/corechoice/secrets/play-service-account.json'`.
+
 ```bash
 ssh coldstart-prod 'umask 077 && mkdir -p /opt/corechoice/secrets'
 scp ~/keys/corechoice-play.json coldstart-prod:/opt/corechoice/secrets/play-service-account.json

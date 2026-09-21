@@ -19,8 +19,8 @@
        BackNavigation.Decide. -->
   <application android:allowBackup="false" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:supportsRtl="true" android:enableOnBackInvokedCallback="false" />
   <uses-permission android:name="android.permission.INTERNET" />
-  <!-- Required by Google Play Billing so in-app products / purchases work. Buying is disabled in
-       the app today (no redeem endpoint yet), but this must be in place before closed testing. -->
+  <!-- Required by Google Play Billing so in-app products / purchases work. Buying is live:
+       purchases are validated server-side against the Google Play Developer API before granting. -->
   <uses-permission android:name="com.android.vending.BILLING" />
   <!-- Voice dictation for the dilemma fields. Requested at the moment the mic is tapped,
        never at launch: an app that asks for the microphone on first open gets denied. -->

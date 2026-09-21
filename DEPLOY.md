@@ -53,8 +53,11 @@ Production** without a readable service-account key at `/opt/corechoice/secrets/
 (bind-mounted read-only into the container by `deploy/docker-compose.prod.yml`). This must happen
 **before** the `up -d --build` below: a missing host file becomes a missing *directory* under
 Docker's bind-mount, `PlayOptions.IsConfigured` is false, and `PlayValidatorSelection.Select` throws
-before the app finishes building — the container crash-loops on its very first boot. Full
-provisioning steps, including the Play Console permissions, are in `docs/play-validation-setup.md`.
+before the app finishes building — the container crash-loops on its very first boot. If that
+already happened, `scp` below will fail against that directory until it is removed: run
+`ssh coldstart-prod 'rmdir /opt/corechoice/secrets/play-service-account.json'` first, then retry.
+Full provisioning steps, including the Play Console permissions, are in
+`docs/play-validation-setup.md`.
 
 Confirm Google will answer for this app *before* installing anything — a deploy made while
 permissions are still propagating means buy buttons that charge people and grant nothing:

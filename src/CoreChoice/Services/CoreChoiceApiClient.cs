@@ -43,11 +43,14 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
     }
 
     /// <summary>
-    /// Calls the not-yet-existing <c>POST /api/billing/redeem</c>. Today this always fails — the
-    /// server has no such route — which surfaces as an ordinary <see cref="HttpRequestException"/>
-    /// (404) that <c>CoinsViewModel.BuyAsync</c> already treats as "purchase not completed,
-    /// nothing consumed". Wired now so the only change needed once the endpoint ships is on the
-    /// server, not here.
+    /// Calls <c>POST /api/billing/redeem</c>, which validates the purchase against the Google Play
+    /// Developer API and grants the catalog's coin count for the pack once Google confirms it. A
+    /// refusal (an unrecognised, cancelled, pending or already-consumed purchase; a token already
+    /// redeemed elsewhere; an unknown product) comes back as an ordinary 200 with
+    /// <c>GrantDto.Granted</c> false and a machine <c>Reason</c> token — not an exception — which
+    /// <c>CoinsViewModel.BuyAsync</c> translates into the sentence shown on screen. A genuine
+    /// transport failure still surfaces as an <see cref="HttpRequestException"/>, which
+    /// <c>BuyAsync</c> treats as "purchase not completed, nothing consumed".
     /// </summary>
     public async Task<GrantResult> RedeemPurchaseAsync(PurchaseTicket ticket, CancellationToken ct = default)
     {
