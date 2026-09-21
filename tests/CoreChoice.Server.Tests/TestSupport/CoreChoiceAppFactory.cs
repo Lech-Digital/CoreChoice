@@ -1,5 +1,6 @@
 using CoreChoice.Ai;
 using CoreChoice.Server.Data;
+using CoreChoice.Server.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
@@ -25,6 +26,9 @@ internal sealed class CoreChoiceAppFactory(IGeminiClient gemini, params IInterce
     /// <summary>Every message logged by the host during this factory's lifetime.</summary>
     public InMemoryLoggerProvider Logs { get; } = new();
 
+    /// <summary>Replaces the Play validator, so an endpoint test can choose Google's answer.</summary>
+    public IPlayPurchaseValidator? PlayValidator { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(Environments.Development);
@@ -45,6 +49,12 @@ internal sealed class CoreChoiceAppFactory(IGeminiClient gemini, params IInterce
 
             services.RemoveAll(typeof(IGeminiClient));
             services.AddSingleton(gemini);
+
+            if (PlayValidator is not null)
+            {
+                services.RemoveAll(typeof(IPlayPurchaseValidator));
+                services.AddSingleton(PlayValidator);
+            }
         });
     }
 

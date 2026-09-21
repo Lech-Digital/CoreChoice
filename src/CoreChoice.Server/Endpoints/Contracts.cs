@@ -122,6 +122,8 @@ internal sealed record PersonaResponse(string Id, string DisplayName, string Des
 
 internal sealed record RedeemCodeRequest(Guid DeviceId, string Code);
 
+internal sealed record RedeemPurchaseRequest(Guid DeviceId, string ProductId, string PurchaseToken);
+
 internal sealed record RedeemCodeResponse(int CoinsGranted, int Balance);
 
 internal sealed record FrameDilemmaRequest(Guid DeviceId, string Description);

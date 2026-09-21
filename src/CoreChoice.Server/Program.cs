@@ -14,6 +14,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<CoinOptions>(builder.Configuration.GetSection(CoinOptions.SectionName));
 builder.Services.Configure<GeminiOptions>(builder.Configuration.GetSection(GeminiOptions.SectionName));
 builder.Services.Configure<RetentionOptions>(builder.Configuration.GetSection(RetentionOptions.SectionName));
+builder.Services.Configure<PlayOptions>(builder.Configuration.GetSection(PlayOptions.SectionName));
 
 // ---- Database -------------------------------------------------------------------------------
 var connectionString = builder.Configuration.GetConnectionString("Db")
@@ -26,6 +27,7 @@ builder.Services.AddScoped<IPromptStore, SqlitePromptStore>();
 builder.Services.AddScoped<IGrantPolicy, SqliteGrantPolicy>();
 builder.Services.AddScoped<IPromoStore, SqlitePromoStore>();
 builder.Services.AddScoped<IFramingReceiptStore, SqliteFramingReceiptStore>();
+builder.Services.AddScoped<IBillingStore, SqliteBillingStore>();
 
 // ---- Origin hashing -------------------------------------------------------------------------
 // The cap must recognise a repeat origin without retaining addresses. A configured salt keeps the
@@ -51,6 +53,20 @@ else
     ipSalt = Guid.NewGuid().ToString("N");
 }
 builder.Services.AddSingleton<IClientIpHasher>(new ClientIpHasher(ipSalt));
+
+// ---- Play validation ------------------------------------------------------------------------
+// Production refuses to start without a readable service-account key: see PlayValidatorSelection.
+var playOptions = builder.Configuration.GetSection(PlayOptions.SectionName).Get<PlayOptions>() ?? new PlayOptions();
+var playValidatorChoice = PlayValidatorSelection.Select(builder.Environment.IsProduction(), playOptions);
+if (playValidatorChoice == PlayValidatorChoice.GooglePlay)
+{
+    builder.Services.AddSingleton<IPlayPurchaseLookup, AndroidPublisherLookup>();
+    builder.Services.AddScoped<IPlayPurchaseValidator, PlayPurchaseValidator>();
+}
+else
+{
+    builder.Services.AddScoped<IPlayPurchaseValidator, DevPlayPurchaseValidator>();
+}
 
 // ---- Gemini ---------------------------------------------------------------------------------
 // No key configured means the fake client, so the whole service runs locally without one.
@@ -88,6 +104,9 @@ builder.Services.AddRateLimiter(options =>
     // guessable by brute force; this is the tightest budget alongside Decide so an unlimited
     // redeem endpoint cannot be turned into a free-coin oracle.
     options.AddPolicy(RateLimitPolicies.Promo, PerClient(limit: 10, window: TimeSpan.FromMinutes(1)));
+    // A purchase token is unguessable, so this is not a brute-force target like Promo. The budget
+    // exists to bound retries from a client stuck in a redeem loop.
+    options.AddPolicy(RateLimitPolicies.Billing, PerClient(limit: 10, window: TimeSpan.FromMinutes(1)));
 
     static Func<HttpContext, RateLimitPartition<string>> PerClient(int limit, TimeSpan window) =>
         context => RateLimitPartition.GetFixedWindowLimiter(
@@ -146,6 +165,9 @@ app.MapGet("/api/personas", PersonasEndpoint.List)
 app.MapPost("/api/promo/redeem", PromoEndpoint.Redeem)
     .RequireRateLimiting(RateLimitPolicies.Promo);
 
+app.MapPost("/api/billing/redeem", BillingEndpoint.Redeem)
+    .RequireRateLimiting(RateLimitPolicies.Billing);
+
 // Registered only when a secret is configured: mapping it unconditionally and relying on the
 // endpoint filter to 404 leaks the route's existence through argument-binding failures (400 on a
 // malformed body) and wrong-verb requests (405), both of which run before the filter does. An
@@ -166,6 +188,14 @@ if (!string.IsNullOrWhiteSpace(app.Configuration["Admin:Secret"]))
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
+if (playValidatorChoice == PlayValidatorChoice.GooglePlay)
+{
+    // Construct the Play lookup eagerly. Its constructor loads the service-account key, and a key
+    // that exists but is corrupt or unreadable must stop the server booting — not surface as a 500
+    // on the first person who pays. DI would otherwise construct this lazily, on first request.
+    _ = app.Services.GetRequiredService<IPlayPurchaseLookup>();
+}
+
 var dbFactory = app.Services.GetRequiredService<IDbContextFactory<ServerDbContext>>();
 await SchemaInitializer.InitializeAsync(dbFactory);
 
@@ -183,6 +213,7 @@ internal static class RateLimitPolicies
     public const string Coins = "coins";
     public const string Personas = "personas";
     public const string Promo = "promo";
+    public const string Billing = "billing";
 }
 
 /// <summary>Exposed so the integration tests can host the real application.</summary>
