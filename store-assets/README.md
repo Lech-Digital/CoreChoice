@@ -29,6 +29,19 @@ applies to screenshots, not to it.
 The five screenshots tell the flow in order: the promise → the test → your profile
 → the dilemma → the answer.
 
+## In-app product icons (Play Console → Monetise → In-app products)
+
+| Asset | File | Size | Play requirement |
+|-------|------|------|------------------|
+| 10 analyses | `product-icons/analyses-10.png` | 1024×1024, 32-bit PNG | Optional, one per product |
+| 30 analyses | `product-icons/analyses-30.png` | 1024×1024, 32-bit PNG | Optional, one per product |
+| 100 analyses | `product-icons/analyses-100.png` | 1024×1024, 32-bit PNG | Optional, one per product |
+
+Play's rule for these: a unique and accurate image per product, 1:1, each side between
+512 and 1080 px, under 8 MB, and **no text, promotion or branding**. The tier is therefore
+carried by how many coins are in the frame and nothing else. `product-icons/PRODUCTS.md`
+has the product IDs, names, tags and descriptions to paste into the Console.
+
 ## Suggested listing text
 
 **App name (30 chars max):**

@@ -5,13 +5,14 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { doc, T } from './theme.js';
-import { caption, panel, accentPanel, verdict, trait, tick, mark, markTight } from './parts.js';
+import { caption, panel, accentPanel, verdict, trait, tick, mark, markTight, coinPile } from './parts.js';
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dir, '..');
 const HTML = join(__dir, 'html');
 mkdirSync(HTML, { recursive: true });
 mkdirSync(join(ROOT, 'phone'), { recursive: true });
+mkdirSync(join(ROOT, 'product-icons'), { recursive: true });
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
 const PW = 1080, PH = 1920;                       // 9:16, inside Play's size rules
@@ -122,6 +123,15 @@ const icon = doc(512, 512, `
   ${markTight(318)}
 </div>`);
 
+// ---------- in-app product icons ----------
+// Play Console → Monetise → In-app products. 1024x1024 sits inside Play's 512–1080 window,
+// and the tier is carried by the pile alone: these may not show text, promotion or branding.
+const productIcon = (analyses) => doc(1024, 1024, `
+<div style="position:absolute;inset:0;background:radial-gradient(68% 68% at 50% 44%, #12211f 0%, ${T.bg} 62%);"></div>
+<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;">
+  ${coinPile(analyses)}
+</div>`);
+
 const shots = [
   ['feature', feature, 1024, 500, 'feature-1024x500.png'],
   ['icon', icon, 512, 512, 'icon-512.png'],
@@ -130,6 +140,9 @@ const shots = [
   ['p3', p3, PW, PH, 'phone/phone-3-profile.png'],
   ['p4', p4, PW, PH, 'phone/phone-4-ask.png'],
   ['p5', p5, PW, PH, 'phone/phone-5-answer.png'],
+  ['iap10', productIcon(10), 1024, 1024, 'product-icons/analyses-10.png'],
+  ['iap30', productIcon(30), 1024, 1024, 'product-icons/analyses-30.png'],
+  ['iap100', productIcon(100), 1024, 1024, 'product-icons/analyses-100.png'],
 ];
 
 for (const [name, html, w, h, out] of shots) {
@@ -146,13 +159,23 @@ for (const [name, html, w, h, out] of shots) {
   else console.log(`wrote ${out}  (${w}x${h})`);
 }
 
-// Chrome writes 24-bit RGB; Play requires the app icon as a 32-bit PNG. Re-flatten it
-// here rather than as a manual follow-up step, so a rebuild can never ship the wrong depth.
-const ICON = join(ROOT, 'icon-512.png');
-const conv = spawnSync('python3', ['-c',
-  `from PIL import Image; Image.open(${JSON.stringify(ICON)}).convert('RGBA').save(${JSON.stringify(ICON)})`,
-], { encoding: 'utf8' });
-if (conv.status !== 0) {
-  console.error('FAILED to re-flatten icon-512.png to 32-bit RGBA (needs Pillow):', conv.stderr?.slice(0, 300));
-  process.exitCode = 1;
-} else console.log('icon-512.png re-flattened to 32-bit RGBA');
+// Chrome writes 24-bit RGB; Play requires the app icon and every in-app product icon as a
+// 32-bit PNG. Re-flatten them here rather than as a manual follow-up step, so a rebuild can
+// never ship the wrong depth.
+const NEEDS_RGBA = [
+  'icon-512.png',
+  'product-icons/analyses-10.png',
+  'product-icons/analyses-30.png',
+  'product-icons/analyses-100.png',
+];
+
+for (const rel of NEEDS_RGBA) {
+  const file = join(ROOT, rel);
+  const conv = spawnSync('python3', ['-c',
+    `from PIL import Image; Image.open(${JSON.stringify(file)}).convert('RGBA').save(${JSON.stringify(file)})`,
+  ], { encoding: 'utf8' });
+  if (conv.status !== 0) {
+    console.error(`FAILED to re-flatten ${rel} to 32-bit RGBA (needs Pillow):`, conv.stderr?.slice(0, 300));
+    process.exitCode = 1;
+  } else console.log(`${rel} re-flattened to 32-bit RGBA`);
+}
