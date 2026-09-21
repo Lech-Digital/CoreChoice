@@ -92,7 +92,7 @@ public partial class AppShell : Shell
     /// </summary>
     protected override bool OnBackButtonPressed()
     {
-        var canPop = Navigation.NavigationStack.Count > 0;
+        var canPop = Navigation.NavigationStack.Count > 1;
         var isOnPrimaryTab = CurrentItem?.CurrentItem?.CurrentItem?.Route == nameof(DilemmaPage);
 
         var action = BackNavigation.Decide(canPop, isOnPrimaryTab, isOnPrimaryTab && _dilemmaPage.IsConfirmStage);
@@ -134,9 +134,27 @@ public partial class AppShell : Shell
     /// Confirm/options sub-stage was backed out of, or we switched to the primary tab), or should
     /// the platform's own default action — exiting the app — run instead.
     /// </summary>
+    /// <remarks>
+    /// <c>Navigation.NavigationStack.Count &gt; 1</c>, not <c>&gt; 0</c> — confirmed by
+    /// constructing this exact TabBar/ShellContent shape in isolation (Microsoft.Maui.Controls
+    /// 10.0.0, no platform involved, so this is a pure-library fact rather than a device-specific
+    /// one): a fresh <see cref="Shell"/> tab's own <c>Navigation.NavigationStack</c> already
+    /// contains one entry — its own root content page — before anything is ever pushed onto it,
+    /// exactly like a <c>NavigationPage</c>'s stack always includes its root. The previous
+    /// <c>&gt; 0</c> comparison was therefore <em>always true</em>, on every tab, at every depth:
+    /// this method always took the <see cref="BackNavigationAction.PopStack"/> branch and called
+    /// <c>Navigation.PopAsync()</c> — including from the Ask tab's Confirm/options sub-stage
+    /// with nothing actually pushed, where popping the one and only (root) entry either faults or
+    /// no-ops, silently, since the call is fire-and-forget. <c>ReturnToDescribeStage()</c> was
+    /// consequently never reached from here: this is the reported defect — hardware Back appearing
+    /// to do nothing at all instead of returning to Describe, while still reporting the press as
+    /// handled (so it also no longer fell through to exiting the app). Confirmed correct instead:
+    /// each tab's own root reliably reports exactly 1, independently of which tab is current and of
+    /// switching between them.
+    /// </remarks>
     public bool HandleBackRequest()
     {
-        var canPop = Navigation.NavigationStack.Count > 0;
+        var canPop = Navigation.NavigationStack.Count > 1;
         var isOnPrimaryTab = CurrentItem?.CurrentItem?.CurrentItem?.Route == nameof(DilemmaPage);
 
         var action = BackNavigation.Decide(canPop, isOnPrimaryTab, isOnPrimaryTab && _dilemmaPage.IsConfirmStage);
