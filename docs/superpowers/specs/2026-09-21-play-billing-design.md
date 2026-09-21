@@ -234,7 +234,11 @@ Endpoint tests:
   would silently invert the client's consume logic.
 - A validator that throws answers 502.
 - An empty `deviceId` or blank `purchaseToken` answers 400.
-- The route is absent (404) when `Play__ServiceAccountJsonPath` is unset.
+Selection test:
+
+- `PlayValidatorSelection.Select` throws when Production has no readable key — both the unset case
+  and the likelier one, a path that is set but points at nothing because a volume mount is missing.
+  This is the test that keeps §5's rule from drifting away from the comment describing it.
 
 Client test (`CoinsViewModelTests`):
 
