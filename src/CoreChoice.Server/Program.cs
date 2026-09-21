@@ -27,6 +27,7 @@ builder.Services.AddScoped<IPromptStore, SqlitePromptStore>();
 builder.Services.AddScoped<IGrantPolicy, SqliteGrantPolicy>();
 builder.Services.AddScoped<IPromoStore, SqlitePromoStore>();
 builder.Services.AddScoped<IFramingReceiptStore, SqliteFramingReceiptStore>();
+builder.Services.AddScoped<IRevisionTokenStore, SqliteRevisionTokenStore>();
 builder.Services.AddScoped<IBillingStore, SqliteBillingStore>();
 
 // ---- Origin hashing -------------------------------------------------------------------------
@@ -98,6 +99,8 @@ builder.Services.AddRateLimiter(options =>
 
     // An analysis costs a Gemini call, so it gets the tightest budget.
     options.AddPolicy(RateLimitPolicies.Decide, PerClient(limit: 10, window: TimeSpan.FromMinutes(1)));
+    // A revision costs a Gemini call just as an analysis does, so it gets the same budget.
+    options.AddPolicy(RateLimitPolicies.Revise, PerClient(limit: 10, window: TimeSpan.FromMinutes(1)));
     // Coin routes are cheap but are the ones worth farming, so they are still bounded.
     options.AddPolicy(RateLimitPolicies.Coins, PerClient(limit: 30, window: TimeSpan.FromMinutes(1)));
     options.AddPolicy(RateLimitPolicies.Personas, PerClient(limit: 60, window: TimeSpan.FromMinutes(1)));
@@ -149,6 +152,9 @@ app.UseRateLimiter();
 // ---- Routes ---------------------------------------------------------------------------------
 app.MapPost("/api/decisions", DecisionEndpoint.Generate)
     .RequireRateLimiting(RateLimitPolicies.Decide);
+
+app.MapPost("/api/decisions/revise", ReviseEndpoint.Revise)
+    .RequireRateLimiting(RateLimitPolicies.Revise);
 
 app.MapPost("/api/dilemma/frame", FramingEndpoint.Frame)
     .RequireRateLimiting(RateLimitPolicies.Decide);
@@ -211,6 +217,7 @@ app.Run();
 internal static class RateLimitPolicies
 {
     public const string Decide = "decide";
+    public const string Revise = "revise";
     public const string Coins = "coins";
     public const string Personas = "personas";
     public const string Promo = "promo";

@@ -71,6 +71,15 @@ internal sealed record SupportPayload(string Kind, string? Direction)
 /// version 1.0.0 of the app is live in closed testing and reads this field. Derived, never an
 /// input. Remove it once no 1.0.0 client remains.
 /// </param>
+/// <param name="OpenQuestions">
+/// The two or three questions <see cref="Domain.DecisionAnalysis.OpenQuestions"/> carries, answering
+/// which earns the free revision <paramref name="RevisionToken"/> redeems. Empty for a refusal —
+/// there is nothing to revise.
+/// </param>
+/// <param name="RevisionToken">
+/// Single-use proof this analysis was returned, redeemable once at <c>POST /api/decisions/revise</c>
+/// for one free revision. Null for a refusal (the support payload) — there is nothing to revise.
+/// </param>
 internal sealed record DecisionResponse(
     string Kind,
     string Recommendation,
@@ -83,7 +92,9 @@ internal sealed record DecisionResponse(
     string RelationshipContext,
     bool Interpersonal,
     SupportPayload? Support,
-    int Balance)
+    int Balance,
+    IReadOnlyList<string> OpenQuestions,
+    Guid? RevisionToken)
 {
     public static DecisionResponse Analysis(
         string recommendation,
@@ -94,10 +105,13 @@ internal sealed record DecisionResponse(
         bool personalized,
         string limitsNote,
         RelationshipContext context,
-        int balance) =>
+        int balance,
+        IReadOnlyList<string> openQuestions,
+        Guid? revisionToken) =>
         new("analysis", recommendation, confidence, reasoning, options, personalityNote,
             personalized, limitsNote, context.ToWire(),
-            context >= Domain.RelationshipContext.DeepEntanglement, Support: null, balance);
+            context >= Domain.RelationshipContext.DeepEntanglement, Support: null, balance,
+            openQuestions, revisionToken);
 
     /// <summary>
     /// A refusal. Every analysis field is empty, and that is the point: the Gemini answer was paid
@@ -107,7 +121,8 @@ internal sealed record DecisionResponse(
     public static DecisionResponse Refusal(
         RelationshipContext context, HarmDirection direction, int balance) =>
         new("support", string.Empty, 0, [], [], string.Empty, false, string.Empty,
-            context.ToWire(), Interpersonal: true, SupportPayload.For(context, direction), balance);
+            context.ToWire(), Interpersonal: true, SupportPayload.For(context, direction), balance,
+            OpenQuestions: [], RevisionToken: null);
 }
 
 internal sealed record EnsureCoinsRequest(Guid DeviceId);
@@ -169,6 +184,28 @@ internal sealed record FrameDilemmaResponse(
         new("support", Guid.Empty, [], context.ToWire(), Interpersonal: true, ContextThin: false,
             ContextPrompt: null, SupportPayload.For(context, direction), balance);
 }
+
+/// <summary>One of the analysis's <c>openQuestions</c>, with whatever the person chose to answer.</summary>
+/// <param name="Answer">Optional: answering a subset of the questions is the common case.</param>
+internal sealed record QuestionAnswerDto(string Question, string? Answer);
+
+/// <summary>
+/// <c>POST /api/decisions/revise</c>. Carries what the model needs to answer again — the options,
+/// stakes, persona and profile are the same shape <see cref="GenerateDecisionRequest"/> uses, plus
+/// the original recommendation and the question/answer pairs — and the <see cref="RevisionToken"/>
+/// that proves a free revision is owed. The server stores no conversation: the client already holds
+/// everything, so nothing here is looked up from a prior request.
+/// </summary>
+internal sealed record ReviseDecisionRequest(
+    Guid DeviceId,
+    Guid RevisionToken,
+    IReadOnlyList<string> Options,
+    string? Context,
+    string Persona,
+    int Weight,
+    OceanProfileDto? Profile,
+    string? OriginalRecommendation,
+    IReadOnlyList<QuestionAnswerDto>? Answers);
 
 internal sealed record CreatePromoRequest(string? Code, int? Coins, int? ExpiresInDays);
 

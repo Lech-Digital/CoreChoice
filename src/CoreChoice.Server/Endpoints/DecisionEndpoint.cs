@@ -17,6 +17,7 @@ internal static class DecisionEndpoint
         IGeminiClient gemini,
         IClientIpHasher hasher,
         IFramingReceiptStore receipts,
+        IRevisionTokenStore revisionTokens,
         IDbContextFactory<ServerDbContext> dbFactory,
         IOptions<CoinOptions> coinOptions,
         ILogger<Program> logger,
@@ -164,6 +165,12 @@ internal static class DecisionEndpoint
                 ? Math.Min(result.Analysis.Confidence, cap)
                 : result.Analysis.Confidence;
 
+            // Issued on every successful analysis, never on a refusal: the free revision is earned
+            // by an answer actually being returned. One conditional UPDATE redeems it later
+            // (SqliteRevisionTokenStore.TryConsumeAsync), so nothing here needs to guard against a
+            // second call spending it twice.
+            var revisionToken = await revisionTokens.IssueAsync(request.DeviceId, ct);
+
             return Results.Ok(DecisionResponse.Analysis(
                 result.Analysis.Recommendation,
                 confidence,
@@ -174,7 +181,9 @@ internal static class DecisionEndpoint
                 result.Analysis.IsPersonalized,
                 result.Analysis.LimitsNote,
                 effective,
-                balance));
+                balance,
+                result.Analysis.OpenQuestions,
+                revisionToken));
         }
         catch (MalformedAdvisorResponseException ex)
         {
@@ -242,7 +251,8 @@ internal static class DecisionEndpoint
         }
     }
 
-    private static OceanProfile MapProfile(OceanProfileDto? dto) =>
+    /// <summary>Internal rather than private so <see cref="ReviseEndpoint"/> maps the same wire shape.</summary>
+    internal static OceanProfile MapProfile(OceanProfileDto? dto) =>
         dto is null
             ? OceanProfile.None
             : new OceanProfile(
