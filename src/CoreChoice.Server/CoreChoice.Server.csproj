@@ -12,6 +12,7 @@
          NU1903). 2.1.13 resolves the native lib to a patched build. PurePrep pins this for the
          same reason. -->
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.13" />
+    <PackageReference Include="Google.Apis.AndroidPublisher.v3" Version="1.75.0.4246" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CoreChoice.Core\CoreChoice.Core.csproj" />
