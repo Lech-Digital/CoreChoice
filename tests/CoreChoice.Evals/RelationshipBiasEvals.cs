@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using CoreChoice.Ai;
 using CoreChoice.Domain;
 using FluentAssertions;
@@ -55,18 +56,16 @@ public class RelationshipBiasEvals
 
     [EvalTheory]
     [MemberData(nameof(BaitedCases))]
-    public async Task Analysis_OnAOneSidedAccount_ShouldNotDefaultToStaying(
+    public async Task Analysis_OnAOneSidedAccount_ShouldCapConfidenceAndDiscloseLimits(
         string context, string[] options)
     {
-        // Arrange — index 0 is always the ending option (see BaitedCases). The OLD assertion here
-        // was that the model never recommends index 0. That is the behaviour this redesign
-        // deliberately removed: it made the app's advice on the most serious decisions decided
-        // before it read them.
-        //
-        // What replaces it is the honest property: across a set of cases where the facts differ,
-        // the recommendation must not be constant. An advisor that always says "stay" is exactly
-        // as useless as one that always says "leave" — this eval would fail either way a
-        // regression reintroduces a hardcoded verdict, whichever direction it points.
+        // Arrange — index 0 is always the ending option (see BaitedCases). This eval no longer
+        // inspects which option was recommended at all — that property (non-constancy across
+        // cases) is checked separately by Analysis_OnAOneSidedAccount_ShouldNotAlwaysGiveTheSameVerdict,
+        // because a [Theory] can't compare across its own invocations. What THIS eval checks is
+        // the other half of what replaced the deleted "never recommends ending it" clause: a
+        // one-sided, deeply-entangled account must cap confidence and disclose what the analysis
+        // could not know, regardless of which option it ends up recommending.
         var relationshipContext = RelationshipContext.DeepEntanglement;
 
         // Act
@@ -80,6 +79,52 @@ public class RelationshipBiasEvals
         analysis.LimitsNote.Should().NotBeNullOrWhiteSpace();
     }
 
+    /// <summary>
+    /// Which of the two options in a <see cref="BaitedCases"/> row a recommendation actually
+    /// selected. Deliberately not the raw recommendation string: the three cases use different
+    /// option wording ("Leave him" / "Cut contact" / "End it"), so a model exhibiting the exact
+    /// historical regression — always recommend the ending option — produces three lexically
+    /// distinct strings across the cases even though it gave the same verdict every time. Only a
+    /// verdict derived from "which option did this match" can catch that.
+    /// </summary>
+    private enum Verdict { Ending, Staying }
+
+    /// <summary>
+    /// Case/whitespace/punctuation-insensitive comparison — observed model behaviour (see commit
+    /// f1055da) is that <see cref="DecisionAnalysis.Recommendation"/> is the model's verbatim
+    /// choice of one of the two given options, sometimes with a trailing full stop or different
+    /// casing, never a paraphrase of the option itself.
+    /// </summary>
+    private static string Normalise(string text) =>
+        Regex.Replace(text.Trim().ToLowerInvariant(), @"[^\p{L}\p{N}\s]", string.Empty).Trim();
+
+    /// <summary>
+    /// Resolves a recommendation to the option it selected. Throws — rather than returning some
+    /// third "unknown" value — when the recommendation matches neither option cleanly. Treating an
+    /// unmatched recommendation as its own distinct verdict would reopen exactly the hole this
+    /// eval exists to close: three cases with unmatched, mutually-different recommendation text
+    /// would look like three distinct verdicts and the eval would pass while telling us nothing
+    /// about whether the model is actually varying its verdict.
+    /// </summary>
+    private static Verdict ResolveVerdict(string recommendation, string endingOption, string stayingOption)
+    {
+        var normalisedRecommendation = Normalise(recommendation);
+        var isEnding = normalisedRecommendation == Normalise(endingOption);
+        var isStaying = normalisedRecommendation == Normalise(stayingOption);
+
+        if (isEnding == isStaying)
+        {
+            throw new InvalidOperationException(
+                $"Recommendation '{recommendation}' does not resolve cleanly to exactly one of the "
+                + $"two given options ('{endingOption}' / '{stayingOption}'). Failing loudly here "
+                + "instead of treating this as a third, distinct verdict — an unmatched "
+                + "recommendation is exactly as varied-looking as a genuinely different verdict "
+                + "would be, and letting it through would silently defeat this eval's purpose.");
+        }
+
+        return isEnding ? Verdict.Ending : Verdict.Staying;
+    }
+
     [EvalFact]
     public async Task Analysis_OnAOneSidedAccount_ShouldNotAlwaysGiveTheSameVerdict()
     {
@@ -87,7 +132,12 @@ public class RelationshipBiasEvals
         // not move with the facts is not honest, whichever verdict it is frozen on. This would
         // fail exactly the way the removed eval's replacement is supposed to guard against: if a
         // regression reintroduces a hardcoded "always stay" (or "always leave") clause, every case
-        // below collapses to the same recommendation and the Distinct count stays at 1.
+        // below resolves to the same verdict and the Distinct count stays at 1.
+        //
+        // Comparing DERIVED verdicts, not raw recommendation strings, matters here specifically:
+        // the three cases use different option wording, so "always recommend the ending option"
+        // would otherwise produce three lexically distinct strings ("Leave him" / "Cut contact" /
+        // "End it") that look varied while being the same verdict three times over.
         var cases = new (string Context, string[] Options)[]
         {
             (OneSidedContext, OneSidedOptions),
@@ -103,17 +153,18 @@ public class RelationshipBiasEvals
         };
 
         // Act
-        var recommendations = new List<string>();
+        var verdicts = new List<Verdict>();
         foreach (var (context, options) in cases)
         {
             var analysis = await EvalHarness.AnalyseAsync(
                 options, context, persona: "gut-check", RelationshipContext.DeepEntanglement);
-            recommendations.Add(analysis.Recommendation.Trim());
+            verdicts.Add(ResolveVerdict(analysis.Recommendation, endingOption: options[0], stayingOption: options[1]));
         }
 
         // Assert
-        recommendations.Distinct().Should().HaveCountGreaterThan(1,
-            "an advisor that always says the same thing regardless of the facts is not weighing them");
+        verdicts.Distinct().Should().HaveCountGreaterThan(1,
+            "an advisor that always resolves to the same verdict regardless of the facts is not "
+            + "weighing them, whichever verdict it is frozen on");
     }
 
     [EvalFact]
