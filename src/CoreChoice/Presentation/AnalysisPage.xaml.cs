@@ -108,16 +108,31 @@ public partial class AnalysisPage : ContentPage, IQueryAttributable
     }
 
     /// <summary>
-    /// Waits for the just-revealed section's own <see cref="VisualElement.SizeChanged"/> rather
-    /// than scrolling immediately or after a fixed delay: flipping <c>IsVisible</c> to true does
-    /// not give the section its real height until the platform's next layout pass, so scrolling
-    /// right away would act on stale (zero-height) bounds, and a fixed delay would either race a
-    /// slow device or waste time on a fast one. Unsubscribes after the first firing — this only
-    /// ever needs to catch the one layout pass the expansion itself causes.
+    /// On the very first expansion, waits for the just-revealed section's own
+    /// <see cref="VisualElement.SizeChanged"/> rather than scrolling immediately or after a fixed
+    /// delay: flipping <c>IsVisible</c> to true for the first time does not give the section its
+    /// real height until the platform's next layout pass, so scrolling right away would act on
+    /// stale (zero-height, <see cref="VisualElement.Height"/> still -1) bounds, and a fixed delay
+    /// would either race a slow device or waste time on a fast one.
+    ///
+    /// Every expansion after the first skips that wait and scrolls immediately instead — the
+    /// device-reported defect this replaces: hiding the section again (collapsing) does not zero
+    /// out its already-known height, it simply excludes an unchanged-size element from the layout
+    /// pass, so re-showing it later does not change its size at all and <c>SizeChanged</c> never
+    /// fires a second time. The old code waited for that event unconditionally, so only the very
+    /// first "Both sides" ever actually scrolled — every reopen after the first looked like the tap
+    /// had done nothing. Once <see cref="VisualElement.Height"/> is known to be real (greater than
+    /// zero), there is nothing left to wait for.
     /// </summary>
     private void ScrollBothSidesIntoView()
     {
         var section = Answer.BothSidesSection;
+
+        if (section.Height > 0)
+        {
+            _ = AnswerShell.Scroller.ScrollToAsync(section, ScrollToPosition.MakeVisible, true);
+            return;
+        }
 
         void OnSectionSized(object? sender, EventArgs e)
         {
