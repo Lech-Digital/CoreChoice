@@ -8,7 +8,7 @@
              Style="{StaticResource PageStyle}"
              Shell.NavBarIsVisible="False">
 
-    <controls:PageShell>
+    <controls:PageShell x:Name="CoinsShell">
         <controls:PageShell.MainContent>
             <VerticalStackLayout Spacing="0">
 
@@ -131,13 +131,13 @@
 
                 <Border Style="{StaticResource CardBorder}" Padding="18,16" Margin="0,0,0,4">
                     <VerticalStackLayout Spacing="14">
-                        <Entry Text="{Binding PromoCode}"
+                        <Entry x:Name="PromoCodeEntry" Text="{Binding PromoCode}"
                                Placeholder="5-character code"
                                PlaceholderColor="{DynamicResource Faint}"
                                FontFamily="DMSansMedium" FontSize="17" CharacterSpacing="1.6"
                                TextColor="{DynamicResource Ink}" BackgroundColor="Transparent"
                                MaxLength="5" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"
-                               HeightRequest="44" />
+                               HeightRequest="44" Focused="OnPromoCodeFocused" />
 
                         <!-- Two buttons rather than one with a disabled VisualState, same fix as
                              DilemmaPage's "Think it through" button: a DynamicResource colour inside
@@ -146,7 +146,7 @@
                              one sits above it. Declaring the inert one last previously left it on
                              top, swallowing every tap while invisible (commit 8c77129: the submit
                              button looked enabled and was completely dead). -->
-                        <Grid HeightRequest="44">
+                        <Grid x:Name="RedeemRow" HeightRequest="44">
                             <Button Text="Redeem" Style="{StaticResource PrimaryButton}"
                                     HeightRequest="44" FontSize="14"
                                     BackgroundColor="{DynamicResource Surface}" TextColor="{DynamicResource Faint}"

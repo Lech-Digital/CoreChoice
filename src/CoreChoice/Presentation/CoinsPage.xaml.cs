@@ -45,4 +45,20 @@ public partial class CoinsPage : ContentPage
         if (_viewModel.CanRedeem)
             await _viewModel.RedeemPromoCodeAsync();
     }
+
+    /// <summary>
+    /// Scrolls the Redeem row into view when the code field is focused and the keyboard comes up —
+    /// the reported defect: the button sits directly under the promo-code entry, low enough on the
+    /// page that the keyboard covered it entirely, with nothing on screen suggesting it was still
+    /// there. Same control this reaches through (<c>PageShell.Scroller</c>) as <c>AnalysisPage</c>'s
+    /// "Both sides" toggle. The short delay is deliberate, unlike that case: <c>Entry.Focused</c>
+    /// fires the instant focus changes, before the platform's keyboard-show animation has actually
+    /// shrunk the visible viewport, so scrolling immediately can measure <c>RedeemRow</c> as already
+    /// visible against the still-tall pre-keyboard height and do nothing.
+    /// </summary>
+    private async void OnPromoCodeFocused(object? sender, FocusEventArgs e)
+    {
+        await Task.Delay(250);
+        await CoinsShell.Scroller.ScrollToAsync(RedeemRow, ScrollToPosition.MakeVisible, true);
+    }
 }
