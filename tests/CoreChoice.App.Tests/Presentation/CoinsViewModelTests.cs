@@ -166,16 +166,17 @@ public class CoinsViewModelTests
     }
 
     [Fact]
-    public async Task BuyAsync_WhenRedemptionRefusesTheGrant_ShouldShowTheReasonAndNeverConsume()
+    public async Task BuyAsync_WhenRedemptionRefusesTheGrant_ShouldShowAPlainMessageAndNeverConsume()
     {
         // Arrange — a redemption call that completes but reports Granted=false (e.g. the token was
-        // already redeemed) is just as much "not a grant" as a thrown exception.
+        // already redeemed) is just as much "not a grant" as a thrown exception. The server sends a
+        // machine token ("already-redeemed"), not prose — this must be translated, not shown as-is.
         var ticket = new PurchaseTicket("corechoice.analyses.10", "token-456");
         var billing = new FakeBillingService { BuyResult = ticket };
         var ledger = Substitute.For<ICoinLedgerClient>();
         ledger.GetBalanceAsync(Arg.Any<CancellationToken>()).Returns(new CoinBalance(2));
         ledger.RedeemPurchaseAsync(Arg.Any<PurchaseTicket>(), Arg.Any<CancellationToken>())
-            .Returns(new GrantResult(false, 2, "That purchase was already redeemed."));
+            .Returns(new GrantResult(false, 2, "already-redeemed"));
         var vm = new CoinsViewModel(billing, ledger);
         await vm.LoadAsync();
 
@@ -184,8 +185,42 @@ public class CoinsViewModelTests
 
         // Assert
         billing.ConsumedTokens.Should().BeEmpty();
-        vm.Message.Should().Be("That purchase was already redeemed.");
+        vm.Message.Should().Be("That purchase has already been redeemed on a different device.");
         vm.Balance.Should().Be(2);
+    }
+
+    // ===== BuyAsync: refusal reason -> plain-language message =====
+
+    [Theory]
+    [InlineData("purchase-not-found",
+        "We could not verify that purchase. If you were charged, it will be refunded automatically.")]
+    [InlineData("purchase-cancelled", "That purchase was cancelled, so nothing was charged.")]
+    [InlineData("purchase-pending",
+        "Your payment has not finished yet — this is normal for some payment methods, such as a " +
+        "slow card or one waiting on family approval. Nothing more is needed from you right now.")]
+    [InlineData("purchase-already-consumed", "That purchase has already been claimed and cannot be redeemed again.")]
+    [InlineData("already-redeemed", "That purchase has already been redeemed on a different device.")]
+    [InlineData("unknown-product", "That item is not recognised. Try again after updating the app.")]
+    [InlineData("some-future-reason-this-client-does-not-know-about", "That could not be completed.")]
+    [InlineData(null, "That could not be completed.")]
+    public async Task BuyAsync_WhenRedemptionRefusesTheGrant_ShouldMapEachServerReasonToAPlainSentence(
+        string? reason, string expectedMessage)
+    {
+        // Arrange
+        var ticket = new PurchaseTicket("corechoice.analyses.10", "token-reason");
+        var billing = new FakeBillingService { BuyResult = ticket };
+        var ledger = Substitute.For<ICoinLedgerClient>();
+        ledger.GetBalanceAsync(Arg.Any<CancellationToken>()).Returns(new CoinBalance(0));
+        ledger.RedeemPurchaseAsync(Arg.Any<PurchaseTicket>(), Arg.Any<CancellationToken>())
+            .Returns(new GrantResult(false, 0, reason));
+        var vm = new CoinsViewModel(billing, ledger);
+        await vm.LoadAsync();
+
+        // Act
+        await vm.BuyAsync("corechoice.analyses.10");
+
+        // Assert
+        vm.Message.Should().Be(expectedMessage);
     }
 
     [Fact]

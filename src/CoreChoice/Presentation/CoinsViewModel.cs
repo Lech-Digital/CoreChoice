@@ -220,7 +220,7 @@ public sealed partial class CoinsViewModel(IBillingService billing, ICoinLedgerC
 
         if (!grant.Granted)
         {
-            Message = grant.Reason ?? "That could not be completed.";
+            Message = DescribePurchaseRefusal(grant.Reason);
             return;
         }
 
@@ -304,6 +304,30 @@ public sealed partial class CoinsViewModel(IBillingService billing, ICoinLedgerC
     /// if the new code had already been refused.
     /// </summary>
     partial void OnPromoCodeChanged(string value) => RedeemMessage = null;
+
+    /// <summary>
+    /// Maps the machine reason <c>POST /api/billing/redeem</c> sends on a refusal
+    /// (<c>BillingEndpoint.Reason</c>'s wire strings) to a plain sentence for the page to show —
+    /// the sibling of <see cref="DescribeRedemption"/> for purchases instead of promo codes. The
+    /// server's tokens are for logs and support tickets, not screens: shown as-is, a person whose
+    /// purchase is merely pending (a slow card, a family-approval purchase — both normal Play
+    /// states) would see the literal word "purchase-pending". An unrecognised reason — including
+    /// null, the "something went wrong before the server could even answer" case — falls back to
+    /// the same generic text <see cref="BuyAsync"/> already uses for that case.
+    /// </summary>
+    private static string DescribePurchaseRefusal(string? reason) => reason switch
+    {
+        "purchase-not-found" =>
+            "We could not verify that purchase. If you were charged, it will be refunded automatically.",
+        "purchase-cancelled" => "That purchase was cancelled, so nothing was charged.",
+        "purchase-pending" =>
+            "Your payment has not finished yet — this is normal for some payment methods, such as a " +
+            "slow card or one waiting on family approval. Nothing more is needed from you right now.",
+        "purchase-already-consumed" => "That purchase has already been claimed and cannot be redeemed again.",
+        "already-redeemed" => "That purchase has already been redeemed on a different device.",
+        "unknown-product" => "That item is not recognised. Try again after updating the app.",
+        _ => "That could not be completed.",
+    };
 
     private static string DescribeRedemption(PromoRedemptionResult result) => result.Outcome switch
     {
