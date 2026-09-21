@@ -38,6 +38,16 @@ public static class AskCopy
     public static string FramingFailedNote =>
         "Couldn't draft this one automatically. Type your options below whenever you're ready.";
 
+    /// <summary>Shown on the Describe screen itself when <c>DilemmaViewModel.IsOutOfCoins</c> is
+    /// set — a balance of zero, not the model failing, so this never talks about drafting at all.
+    /// What was typed stays right where it is; this only adds the plain fact and a way to Coins.</summary>
+    public static string OutOfCoinsNote =>
+        "You're out of coins, so there's nothing left to draft this with.";
+
+    /// <summary>The Describe screen's own route to the Coins tab from <see cref="OutOfCoinsNote"/>
+    /// — same label as the analysis screen's equivalent button, so the two read as one idea.</summary>
+    public static string OutOfCoinsAction => "Get more coins";
+
     /// <summary>Label for the collapsed/expandable recap of what was typed on the Describe screen,
     /// shown above the drafted options on Confirm so it is obvious where they came from — the same
     /// text whether the section is collapsed or expanded, since only the disclosure indicator

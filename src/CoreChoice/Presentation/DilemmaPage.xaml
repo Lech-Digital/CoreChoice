@@ -74,6 +74,26 @@
                         </VerticalStackLayout>
                     </Border>
 
+                    <!-- The framing call was refused for a balance of zero. DilemmaViewModel.FrameAsync
+                         never advances to Confirm for this refusal — see IsOutOfCoins' own doc — so
+                         this is the whole of what the person sees: what they typed is still right
+                         there above, and this says plainly what happened and where to fix it. -->
+                    <Border BackgroundColor="{DynamicResource SurfaceSunken}" Stroke="{DynamicResource LineSoft}"
+                            StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="14,14,15,14"
+                            Margin="0,16,0,0" IsVisible="{Binding IsOutOfCoins}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="{x:Static presentation:AskCopy.OutOfCoinsNote}"
+                                   FontFamily="DMSans" FontSize="13" LineHeight="1.5"
+                                   TextColor="{DynamicResource Muted}" LineBreakMode="WordWrap" />
+                            <Label Text="{x:Static presentation:AskCopy.OutOfCoinsAction}"
+                                   FontFamily="DMSansMedium" FontSize="13" TextColor="{DynamicResource Accent}">
+                                <Label.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnGetCoinsTapped" />
+                                </Label.GestureRecognizers>
+                            </Label>
+                        </VerticalStackLayout>
+                    </Border>
+
                     <Label Text="{x:Static presentation:AskCopy.ManualEscapeHatch}"
                            FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Muted}"
                            HeightRequest="48" HorizontalTextAlignment="Center" VerticalTextAlignment="Center"

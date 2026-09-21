@@ -205,9 +205,24 @@ public sealed partial class DilemmaViewModel : ObservableObject
     private Guid? framingId;
 
     /// <summary>True the moment a framing attempt has thrown, so the Confirm screen can show a
-    /// quiet note rather than nothing at all. Cleared at the start of every new attempt.</summary>
+    /// quiet note rather than nothing at all. Cleared at the start of every new attempt.
+    /// Never true for <see cref="InsufficientCoinsException"/> — see <see cref="IsOutOfCoins"/>,
+    /// which that refusal sets instead.</summary>
     [ObservableProperty]
     private bool framingFailed;
+
+    /// <summary>
+    /// True only for <see cref="InsufficientCoinsException"/> — named and modelled the same way as
+    /// <see cref="AnalysisViewModel.IsOutOfCoins"/> so the two read as one idea. Running out of
+    /// coins is not the model failing to draft, and the owner was explicit that it "should have
+    /// been prevented one step before": unlike every other <see cref="FrameAsync"/> refusal, this
+    /// one never advances to <see cref="AskStage.Confirm"/> at all (a screen with no options and no
+    /// coins cannot proceed) — it is handled on the Describe screen itself, where the description
+    /// the person already typed is still sitting in <see cref="Description"/>, untouched. Cleared
+    /// at the start of every new <see cref="FrameAsync"/> attempt.
+    /// </summary>
+    [ObservableProperty]
+    private bool isOutOfCoins;
 
     /// <summary>
     /// Set exactly when the framing call itself refused — the cheap short-circuit, before the
@@ -422,15 +437,21 @@ public sealed partial class DilemmaViewModel : ObservableObject
 
     /// <summary>
     /// Drafts two or three options from <see cref="Description"/> via <see cref="IFramingClient"/>,
-    /// then moves to <see cref="AskStage.Confirm"/> either way. A framing that throws — no coins,
-    /// the advisor down, a timeout, a malformed response, anything — must never be a dead end: the
-    /// spec is explicit that "a degraded feature must never be the thing that stops someone
-    /// asking", so failure lands on the exact same Confirm screen a success would, just with two
-    /// empty fields to fill in by hand and <see cref="FramingFailed"/> set for a quiet note.
+    /// then moves to <see cref="AskStage.Confirm"/> either way — with one exception. A framing that
+    /// throws for any other reason (the advisor down, a timeout, a malformed response, anything)
+    /// must never be a dead end: the spec is explicit that "a degraded feature must never be the
+    /// thing that stops someone asking", so that kind of failure lands on the exact same Confirm
+    /// screen a success would, just with two empty fields to fill in by hand and
+    /// <see cref="FramingFailed"/> set for a quiet note.
+    ///
+    /// Running out of coins is not that kind of failure — see <see cref="IsOutOfCoins"/>'s own doc
+    /// — so it is caught separately, before the general handler below, and never reaches Confirm at
+    /// all.
     /// </summary>
     public async Task FrameAsync(CancellationToken ct = default)
     {
         FramingFailed = false;
+        IsOutOfCoins = false;
         Support = null;
 
         try
@@ -477,6 +498,17 @@ public sealed partial class DilemmaViewModel : ObservableObject
                     result.ContextPrompt,
                     DateTimeOffset.UtcNow),
                 ct);
+        }
+        catch (InsufficientCoinsException) when (!ct.IsCancellationRequested)
+        {
+            // The owner's own words: "that should have been prevented one step before." A balance
+            // of zero is not the model failing to draft, and the Confirm screen this would
+            // otherwise fall through to cannot proceed anyway — no options, no coins, "Get the
+            // answer" permanently disabled. So this returns here, before Stage is ever touched:
+            // the person stays on Describe, Description is never cleared, and the screen tells
+            // them plainly what happened instead of blaming a degraded feature that never ran.
+            IsOutOfCoins = true;
+            return;
         }
         catch (Exception) when (!ct.IsCancellationRequested)
         {

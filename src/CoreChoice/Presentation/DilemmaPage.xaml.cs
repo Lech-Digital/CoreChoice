@@ -71,6 +71,12 @@ public partial class DilemmaPage : ContentPage, IQueryAttributable
     private void OnSkipToManualEntryTapped(object? sender, EventArgs e) =>
         _viewModel.SkipToManualEntry();
 
+    /// <summary>The Describe screen's own route to Coins, shown only alongside
+    /// <see cref="DilemmaViewModel.IsOutOfCoins"/> — same destination as
+    /// <c>AnalysisPage.OnGetCoinsClicked</c>.</summary>
+    private async void OnGetCoinsTapped(object? sender, EventArgs e) =>
+        await Shell.Current.GoToAsync($"//{nameof(CoinsPage)}");
+
     /// <summary>The post-skip strip's own dismiss control — hides the strip for good, without
     /// touching the test itself.</summary>
     private void OnDismissSkipStripTapped(object? sender, EventArgs e) =>

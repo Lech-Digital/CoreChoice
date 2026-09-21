@@ -202,7 +202,9 @@ public class DilemmaViewModelTests
 
     public static IEnumerable<object[]> FramingFailureExceptions()
     {
-        yield return [new InsufficientCoinsException(1, 0)];
+        // InsufficientCoinsException is deliberately NOT here — see the dedicated
+        // FrameAsync_WhenItThrowsInsufficientCoins_* tests below. Running out of coins is not a
+        // drafting failure, and unlike every exception here it must never reach Confirm at all.
         yield return [new DecisionUnavailableException("the advisor is down")];
         yield return [new MalformedAdvisorResponseException("not JSON")];
         yield return [new HttpRequestException("no signal")];
@@ -212,9 +214,9 @@ public class DilemmaViewModelTests
     [MemberData(nameof(FramingFailureExceptions))]
     public async Task FrameAsync_WhenItFails_ShouldFallThroughToManualEntryNotBlock(Exception exception)
     {
-        // Arrange — no coins, the advisor down, a malformed reply, no signal at all: whichever it
-        // is, this must never be a dead end. "A degraded feature must never be the thing that
-        // stops someone asking."
+        // Arrange — the advisor down, a malformed reply, no signal at all: whichever it is, this
+        // must never be a dead end. "A degraded feature must never be the thing that stops someone
+        // asking."
         var vm = BuildVm(framingClient: FailingFramingClient(exception));
         vm.Description = "Things have been bad for months.";
 
@@ -227,6 +229,78 @@ public class DilemmaViewModelTests
         vm.FramingId.Should().BeNull();
         vm.ContextPrompt.Should().BeNull();
         vm.FramingFailed.Should().BeTrue();
+        vm.IsOutOfCoins.Should().BeFalse();
+    }
+
+    // ===== FrameAsync — InsufficientCoinsException (out of coins) =====
+    // The bug the app's owner found on a real device with a balance of zero: this refusal was
+    // landing in the same catch-all as a genuine drafting failure, so the person was told the
+    // model failed and sent to a Confirm screen with no options and no coins — a dead end with
+    // "Get the answer" permanently disabled. Fixed by catching InsufficientCoinsException before
+    // the general handler and never advancing to Confirm for it at all.
+
+    [Fact]
+    public async Task FrameAsync_WhenItThrowsInsufficientCoins_ShouldSetIsOutOfCoinsNotFramingFailed()
+    {
+        // Arrange
+        var vm = BuildVm(framingClient: FailingFramingClient(new InsufficientCoinsException(1, 0)));
+        vm.Description = "Things have been bad for months.";
+
+        // Act
+        await vm.FrameAsync();
+
+        // Assert
+        vm.IsOutOfCoins.Should().BeTrue();
+        vm.FramingFailed.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task FrameAsync_WhenItThrowsInsufficientCoins_ShouldNotAdvanceToConfirm()
+    {
+        // Arrange — the person must stay exactly where they were: the Confirm screen this would
+        // otherwise fall through to cannot proceed anyway (no options, no coins).
+        var vm = BuildVm(framingClient: FailingFramingClient(new InsufficientCoinsException(1, 0)));
+        vm.Description = "Things have been bad for months.";
+
+        // Act
+        await vm.FrameAsync();
+
+        // Assert
+        vm.Stage.Should().Be(AskStage.Describe);
+        vm.IsConfirmStage.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task FrameAsync_WhenItThrowsInsufficientCoins_ShouldKeepTheTypedDescription()
+    {
+        // Arrange — losing what they wrote because they ran out of coins would be a second, worse
+        // bug than the one being fixed here.
+        var vm = BuildVm(framingClient: FailingFramingClient(new InsufficientCoinsException(1, 0)));
+        vm.Description = "Things have been bad for months and I don't know if I'm giving up too early.";
+
+        // Act
+        await vm.FrameAsync();
+
+        // Assert
+        vm.Description.Should().Be("Things have been bad for months and I don't know if I'm giving up too early.");
+    }
+
+    [Fact]
+    public async Task FrameAsync_WhenItThrowsInsufficientCoins_ShouldNotSaveAnything()
+    {
+        // Arrange — there is no receipt (the call never returned a framing), so there is nothing
+        // to save, exactly like any other refusal.
+        var framingStore = Substitute.For<IFramingStore>();
+        var vm = BuildVm(
+            framingClient: FailingFramingClient(new InsufficientCoinsException(1, 0)),
+            framingStore: framingStore);
+        vm.Description = "Things have been bad.";
+
+        // Act
+        await vm.FrameAsync();
+
+        // Assert
+        await framingStore.DidNotReceive().SaveAsync(Arg.Any<SavedFraming>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
