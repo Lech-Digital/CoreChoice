@@ -102,6 +102,146 @@ public class TestViewModelTests
         vm.AnsweredCount.Should().Be(IpipItemBank.ItemCount);
     }
 
+    // ===== Back navigation =====
+
+    [Fact]
+    public async Task LoadAsync_OnTheFirstPage_ShouldReportCanGoBackAsFalse()
+    {
+        // Arrange / Act — the first page has nothing behind it; the page must hide the control
+        // rather than show a dead one.
+        var vm = new TestViewModel(new FakeProfileRepository());
+        await vm.LoadAsync();
+
+        // Assert
+        vm.CanGoBack.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task BackAsync_AfterAdvancingPastTheFirstPage_ShouldReportCanGoBackAsTrue()
+    {
+        // Arrange
+        var vm = new TestViewModel(new FakeProfileRepository());
+        await vm.LoadAsync();
+        foreach (var item in vm.CurrentPage.ToList())
+            await vm.AnswerAsync(item.Number, 3);
+        await vm.AdvanceAsync();
+
+        // Assert
+        vm.CanGoBack.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task BackAsync_FromTheSecondPage_ShouldShowTheFirstThreeItemsWithTheirStoredAnswers()
+    {
+        // Arrange — answer page one (1, 2, 3), advance to page two (4, 5, 6).
+        var vm = new TestViewModel(new FakeProfileRepository());
+        await vm.LoadAsync();
+        await vm.AnswerAsync(1, 5);
+        await vm.AnswerAsync(2, 4);
+        await vm.AnswerAsync(3, 1);
+        await vm.AdvanceAsync();
+
+        // Act
+        await vm.BackAsync();
+
+        // Assert — the earlier answers are shown, not blanked out, so they can be corrected.
+        vm.CurrentPage.Select(i => i.Number).Should().Equal(1, 2, 3);
+        vm.CurrentPage.Select(i => i.Response).Should().Equal(5, 4, 1);
+        vm.CanGoBack.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task BackAsync_OnTheFirstPage_ShouldDoNothing()
+    {
+        // Arrange
+        var vm = new TestViewModel(new FakeProfileRepository());
+        await vm.LoadAsync();
+        var before = vm.CurrentPage;
+
+        // Act
+        await vm.BackAsync();
+
+        // Assert
+        vm.CurrentPage.Should().Equal(before);
+        vm.CanGoBack.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task BackAsync_ThenAnsweringDifferently_ShouldOverwriteTheStoredAnswerWithoutLosingLaterOnes()
+    {
+        // Arrange — finish pages one and two, so item 4 (page two) carries a real answer further
+        // forward than the page being corrected.
+        var repository = new FakeProfileRepository();
+        var vm = new TestViewModel(repository);
+        await vm.LoadAsync();
+        await vm.AnswerAsync(1, 5);
+        await vm.AnswerAsync(2, 4);
+        await vm.AnswerAsync(3, 1);
+        await vm.AdvanceAsync();
+        await vm.AnswerAsync(4, 2);
+        await vm.AnswerAsync(5, 2);
+        await vm.AnswerAsync(6, 2);
+
+        // Act — go back to page one and correct a mis-tap on item 1.
+        await vm.BackAsync();
+        await vm.AnswerAsync(1, 2);
+
+        // Assert — item 1 changed, item 4 (further forward) is untouched.
+        var stored = await repository.LoadAnswersAsync();
+        stored.Responses[1].Should().Be(2);
+        stored.Responses[4].Should().Be(2);
+        stored.Responses.Should().HaveCount(6);
+    }
+
+    [Fact]
+    public async Task AdvanceAsync_AfterGoingBack_ShouldStepToTheNextPageRatherThanJumpingToTheFrontier()
+    {
+        // Arrange — complete three pages, then go back to page one.
+        var vm = new TestViewModel(new FakeProfileRepository());
+        await vm.LoadAsync();
+        foreach (var item in vm.CurrentPage.ToList()) await vm.AnswerAsync(item.Number, 3); // page 1: 1-3
+        await vm.AdvanceAsync();
+        foreach (var item in vm.CurrentPage.ToList()) await vm.AnswerAsync(item.Number, 3); // page 2: 4-6
+        await vm.AdvanceAsync();
+        foreach (var item in vm.CurrentPage.ToList()) await vm.AnswerAsync(item.Number, 3); // page 3: 7-9
+        await vm.AdvanceAsync();                                                            // now on page 4 (10-12)
+
+        await vm.BackAsync(); // page 3 (7-9)
+        await vm.BackAsync(); // page 2 (4-6)
+        vm.CurrentPage.Select(i => i.Number).Should().Equal(4, 5, 6);
+
+        // Act — one step forward from page two.
+        await vm.AdvanceAsync();
+
+        // Assert — lands on page three, not back on the unanswered frontier (page four).
+        vm.CurrentPage.Select(i => i.Number).Should().Equal(7, 8, 9);
+        vm.CurrentPage.Should().OnlyContain(i => i.Response == 3);
+    }
+
+    [Fact]
+    public async Task AdvanceAsync_SteppingAllTheWayForwardFromABackVisitedPage_ShouldReachTheRealFrontier()
+    {
+        // Arrange — complete two pages, go back to the first, then advance twice.
+        var vm = new TestViewModel(new FakeProfileRepository());
+        await vm.LoadAsync();
+        foreach (var item in vm.CurrentPage.ToList()) await vm.AnswerAsync(item.Number, 3); // page 1: 1-3
+        await vm.AdvanceAsync();
+        foreach (var item in vm.CurrentPage.ToList()) await vm.AnswerAsync(item.Number, 3); // page 2: 4-6
+        await vm.AdvanceAsync();                                                            // page 3 (7-9), unanswered
+
+        await vm.BackAsync(); // page 2
+        await vm.BackAsync(); // page 1
+
+        // Act — advance twice: page 1 -> page 2 -> the real frontier, page 3.
+        await vm.AdvanceAsync();
+        await vm.AdvanceAsync();
+
+        // Assert
+        vm.CurrentPage.Select(i => i.Number).Should().Equal(7, 8, 9);
+        vm.CurrentPage.Should().OnlyContain(i => i.Response == null);
+        vm.CanGoBack.Should().BeTrue();
+    }
+
     [Fact]
     public void Scoring_AnIncompleteSetOfResponses_ShouldThrowIncompleteProfileExceptionRatherThanScoreIt()
     {

@@ -21,12 +21,24 @@ public sealed record TestItem(int Number, string Text, int? Response);
 /// </summary>
 public sealed partial class TestViewModel(IProfileRepository repository) : ObservableObject
 {
+    private const int PageSize = 3;
+
+    // 0-based: the last page can hold fewer than PageSize items (50 is not a multiple of 3).
+    private static readonly int TotalPages = (IpipItemBank.ItemCount + PageSize - 1) / PageSize;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanAdvance))]
     private IReadOnlyList<TestItem> currentPage = [];
 
     [ObservableProperty]
     private int answeredCount;
+
+    /// <summary>0-based index of the page currently shown. Tracked so <see cref="BackAsync"/> and
+    /// <see cref="AdvanceAsync"/> can step through pages one at a time once the person has gone
+    /// back, rather than only ever landing on the unanswered frontier.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanGoBack))]
+    private int pageIndex;
 
     public int TotalCount => IpipItemBank.ItemCount;
 
@@ -37,12 +49,17 @@ public sealed partial class TestViewModel(IProfileRepository repository) : Obser
     /// </summary>
     public bool CanAdvance => CurrentPage.Count > 0 && CurrentPage.All(i => i.Response.HasValue);
 
+    /// <summary>True once there is a previous page to return to. The first page has nothing behind
+    /// it, so the page hides its back control entirely rather than showing a dead one.</summary>
+    public bool CanGoBack => PageIndex > 0;
+
     /// <summary>Loads (or resumes) the test: the first unanswered trio, in bank order.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
     {
         var stored = await repository.LoadAnswersAsync(ct);
         AnsweredCount = stored.Responses.Count;
-        CurrentPage = BuildPage(stored.Responses);
+        CurrentPage = BuildFrontierPage(stored.Responses, out var frontierIndex);
+        PageIndex = frontierIndex;
     }
 
     /// <summary>
@@ -63,32 +80,90 @@ public sealed partial class TestViewModel(IProfileRepository repository) : Obser
     }
 
     /// <summary>
-    /// Moves on to the next unanswered trio. Returns true once there is nothing left to show —
-    /// the page's cue to move on to the profile screen — or false with a freshly loaded page
-    /// otherwise.
+    /// Moves forward one page. If the person had gone back to review or correct an earlier trio,
+    /// this steps to the next page in sequence — still showing whatever is already answered on it
+    /// — rather than jumping straight to the unanswered frontier. Once the frontier is reached
+    /// again, it behaves as before: returns true once there is nothing left to show — the page's
+    /// cue to move on to the profile screen — or false with the next unanswered trio otherwise.
     /// </summary>
     public async Task<bool> AdvanceAsync(CancellationToken ct = default)
     {
         var stored = await repository.LoadAnswersAsync(ct);
         AnsweredCount = stored.Responses.Count;
 
+        var frontierPage = BuildFrontierPage(stored.Responses, out var frontierIndex);
+        var nextIndex = PageIndex + 1;
+
+        if (nextIndex < frontierIndex)
+        {
+            // Still stepping through pages behind the frontier (reached via BackAsync) — show the
+            // next one as-is rather than skipping ahead to the unanswered trio.
+            CurrentPage = BuildPageAt(nextIndex, stored.Responses);
+            PageIndex = nextIndex;
+            return false;
+        }
+
         if (AnsweredCount >= IpipItemBank.ItemCount)
         {
             CurrentPage = [];
+            PageIndex = frontierIndex;
             return true;
         }
 
-        CurrentPage = BuildPage(stored.Responses);
+        CurrentPage = frontierPage;
+        PageIndex = frontierIndex;
         return false;
     }
 
-    private static IReadOnlyList<TestItem> BuildPage(IReadOnlyDictionary<int, int> responses) =>
-        IpipItemBank.Items
+    /// <summary>
+    /// Moves back to the previous page of three, pre-filling whatever responses are already stored
+    /// for them so a mis-tap can be corrected. Does not touch any answer, and never reaches past
+    /// what has already been recorded further forward. A no-op on the first page — the page must
+    /// hide its back control there instead of calling this, per <see cref="CanGoBack"/>.
+    /// </summary>
+    public async Task BackAsync(CancellationToken ct = default)
+    {
+        if (PageIndex <= 0) return;
+
+        var stored = await repository.LoadAnswersAsync(ct);
+        AnsweredCount = stored.Responses.Count;
+
+        var previousIndex = PageIndex - 1;
+        CurrentPage = BuildPageAt(previousIndex, stored.Responses);
+        PageIndex = previousIndex;
+    }
+
+    /// <summary>The first unanswered trio, in bank order — the frontier the person is progressing
+    /// through. Already-answered items are skipped entirely rather than shown, which is what makes
+    /// this different from <see cref="BuildPageAt"/>.</summary>
+    private static IReadOnlyList<TestItem> BuildFrontierPage(
+        IReadOnlyDictionary<int, int> responses, out int frontierIndex)
+    {
+        var page = IpipItemBank.Items
             .Where(i => !responses.ContainsKey(i.Number))
             .OrderBy(i => i.Number)
-            .Take(3)
+            .Take(PageSize)
             .Select(i => new TestItem(i.Number, Phrase(i.Text), null))
             .ToList();
+
+        frontierIndex = page.Count > 0 ? (page[0].Number - 1) / PageSize : TotalPages;
+        return page;
+    }
+
+    /// <summary>The literal trio for a 0-based page index, in bank order, with any already-stored
+    /// response filled in rather than skipped — used for revisiting a page, forward or back.</summary>
+    private static IReadOnlyList<TestItem> BuildPageAt(int index, IReadOnlyDictionary<int, int> responses)
+    {
+        var start = index * PageSize + 1;
+        var end = start + PageSize;
+
+        return IpipItemBank.Items
+            .Where(i => i.Number >= start && i.Number < end)
+            .OrderBy(i => i.Number)
+            .Select(i => new TestItem(i.Number, Phrase(i.Text),
+                responses.TryGetValue(i.Number, out var response) ? response : null))
+            .ToList();
+    }
 
     /// <summary>Prefixes the bank's bare stem with "I", lower-casing its first letter so
     /// "Am the life of the party." reads as "I am the life of the party."</summary>

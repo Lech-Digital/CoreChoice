@@ -67,6 +67,9 @@ public partial class TestPage : ContentPage
             await Shell.Current.GoToAsync(nameof(ProfilePage));
     }
 
+    private async void OnBackTapped(object? sender, EventArgs e) =>
+        await _viewModel.BackAsync();
+
     private async void OnPauseTapped(object? sender, EventArgs e)
     {
         // Nothing to save here: every answer already persisted the moment it was tapped, so

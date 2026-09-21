@@ -29,12 +29,22 @@
         <controls:PageShell.Header>
             <VerticalStackLayout Spacing="0">
 
-                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,2">
-                    <Label Grid.Column="0"
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,2">
+                    <Label x:Name="BackLabel" Grid.Column="0"
+                           Text="‹ Back"
+                           IsVisible="{Binding CanGoBack}"
+                           FontFamily="DMSans" FontSize="13" TextColor="{DynamicResource Faint}"
+                           MinimumHeightRequest="44" MinimumWidthRequest="44"
+                           VerticalTextAlignment="Center" HorizontalTextAlignment="Start">
+                        <Label.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnBackTapped" />
+                        </Label.GestureRecognizers>
+                    </Label>
+                    <Label Grid.Column="1"
                            Text="{Binding AnsweredCount, Converter={StaticResource TestPositionConverter}}"
                            FontFamily="DMSans" FontSize="13" TextColor="{DynamicResource Muted}"
                            MinimumHeightRequest="44" VerticalTextAlignment="Center" />
-                    <Label x:Name="HelpLabel" Grid.Column="1"
+                    <Label x:Name="HelpLabel" Grid.Column="2"
                            Text="?"
                            FontFamily="DMSansMedium" FontSize="13" TextColor="{DynamicResource Faint}"
                            MinimumHeightRequest="44" MinimumWidthRequest="44"
@@ -43,7 +53,7 @@
                             <TapGestureRecognizer Tapped="OnHelpTapped" />
                         </Label.GestureRecognizers>
                     </Label>
-                    <Label x:Name="PauseLabel" Grid.Column="2"
+                    <Label x:Name="PauseLabel" Grid.Column="3"
                            Text="Pause"
                            FontFamily="DMSans" FontSize="13" TextColor="{DynamicResource Faint}"
                            MinimumHeightRequest="44" MinimumWidthRequest="44"
