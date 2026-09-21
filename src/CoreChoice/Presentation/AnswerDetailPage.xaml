@@ -49,7 +49,8 @@
                          rendering of the same shape. Always shows both sides here: a reopened
                          past decision has no "Both sides" toggle to hide half of it behind. -->
                     <controls:AnswerView Analysis="{Binding Analysis}" Verdict="{Binding Verdict}"
-                                          IsVerdictStrong="{Binding IsVerdictStrong}" ShowBothSides="True" />
+                                          IsVerdictStrong="{Binding IsVerdictStrong}" ShowBothSides="True"
+                                          IsRevised="{Binding IsRevised}" />
 
                 </VerticalStackLayout>
             </controls:PageShell.MainContent>

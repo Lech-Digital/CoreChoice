@@ -8,7 +8,8 @@ namespace CoreChoice.App.Tests.Presentation;
 
 public class AnswerDetailViewModelTests
 {
-    private static PastDecision BuildDecision(long id = 1, int confidence = 82, bool personalized = true) => new(
+    private static PastDecision BuildDecision(
+        long id = 1, int confidence = 82, bool personalized = true, bool isRevised = false) => new(
         id,
         Dilemma.Create(["Quit my job", "Stay put"], "Eight months of savings."),
         PersonaId.From("the-long-view"),
@@ -19,8 +20,9 @@ public class AnswerDetailViewModelTests
                 new OptionAssessment("Stay put", ["Stability"], ["Slower"]),
             ],
             "Your openness will make leaping look like adventure.", personalized,
-            LimitsNote: string.Empty, RelationshipContext: RelationshipContext.None, HarmDirection: HarmDirection.Unclear),
-        new DateTimeOffset(2026, 9, 3, 14, 30, 0, TimeSpan.Zero));
+            LimitsNote: string.Empty, RelationshipContext: RelationshipContext.None, HarmDirection: HarmDirection.Unclear, OpenQuestions: []),
+        new DateTimeOffset(2026, 9, 3, 14, 30, 0, TimeSpan.Zero),
+        isRevised);
 
     private static IDecisionHistory StubHistory(PastDecision? decision)
     {
@@ -69,6 +71,22 @@ public class AnswerDetailViewModelTests
         vm.OptionB.Should().Be("Stay put");
         vm.Context.Should().Be("Eight months of savings.");
         vm.HasContext.Should().BeTrue();
+        vm.IsRevised.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task LoadAsync_WithARevisedDecision_ShouldExposeTheFlag()
+    {
+        // Arrange — reopening a revised decision from history reads the same quiet note the
+        // answer screen showed right after the revision itself.
+        var decision = BuildDecision(isRevised: true);
+        var vm = new AnswerDetailViewModel(StubHistory(decision));
+
+        // Act
+        await vm.LoadAsync(1);
+
+        // Assert
+        vm.IsRevised.Should().BeTrue();
     }
 
     [Fact]
@@ -146,7 +164,7 @@ public class AnswerDetailViewModelTests
                 new OptionAssessment("Stay put", ["Stability"], ["Slower"]),
                 new OptionAssessment("Go part-time", ["Some income"], ["Split focus"]),
             ],
-            string.Empty, false, LimitsNote: string.Empty, RelationshipContext: RelationshipContext.None, HarmDirection: HarmDirection.Unclear),
+            string.Empty, false, LimitsNote: string.Empty, RelationshipContext: RelationshipContext.None, HarmDirection: HarmDirection.Unclear, OpenQuestions: []),
         new DateTimeOffset(2026, 9, 3, 14, 30, 0, TimeSpan.Zero));
 
     [Fact]

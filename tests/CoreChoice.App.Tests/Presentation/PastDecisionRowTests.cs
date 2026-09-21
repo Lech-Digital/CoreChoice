@@ -7,15 +7,16 @@ namespace CoreChoice.App.Tests.Presentation;
 
 public class PastDecisionRowTests
 {
-    private static PastDecision BuildDecision(int confidence) => new(
+    private static PastDecision BuildDecision(int confidence, bool isRevised = false) => new(
         5,
         Dilemma.Create(["Move to Berlin", "Stay in Rotterdam"]),
         PersonaId.From("the-pragmatist"),
         DecisionWeight.From(3),
         new DecisionAnalysis("Move.", confidence, ["Because"],
             [new OptionAssessment("Move to Berlin", [], []), new OptionAssessment("Stay in Rotterdam", [], [])],
-            string.Empty, false, LimitsNote: string.Empty, RelationshipContext: RelationshipContext.None, HarmDirection: HarmDirection.Unclear),
-        new DateTimeOffset(2026, 3, 14, 9, 5, 0, TimeSpan.Zero));
+            string.Empty, false, LimitsNote: string.Empty, RelationshipContext: RelationshipContext.None, HarmDirection: HarmDirection.Unclear, OpenQuestions: []),
+        new DateTimeOffset(2026, 3, 14, 9, 5, 0, TimeSpan.Zero),
+        isRevised);
 
     [Fact]
     public void From_ShouldCarryTheIdAndBothOptions()
@@ -94,7 +95,7 @@ public class PastDecisionRowTests
                 new OptionAssessment("Stay in Rotterdam", [], []),
                 new OptionAssessment("Try Utrecht first", [], []),
             ],
-            string.Empty, false, LimitsNote: string.Empty, RelationshipContext: RelationshipContext.None, HarmDirection: HarmDirection.Unclear),
+            string.Empty, false, LimitsNote: string.Empty, RelationshipContext: RelationshipContext.None, HarmDirection: HarmDirection.Unclear, OpenQuestions: []),
         new DateTimeOffset(2026, 3, 14, 9, 5, 0, TimeSpan.Zero));
 
     [Fact]
@@ -106,5 +107,25 @@ public class PastDecisionRowTests
         // Assert — the fixed OptionA/OptionB pair alone would silently drop the third option;
         // OptionsSummary is what the row's own template actually displays.
         row.OptionsSummary.Should().Be("Move to Berlin vs Stay in Rotterdam vs Try Utrecht first");
+    }
+
+    [Fact]
+    public void From_WithARevisedDecision_ShouldCarryTheFlag()
+    {
+        // Arrange & Act
+        var row = PastDecisionRow.From(BuildDecision(70, isRevised: true));
+
+        // Assert — the Answers list shows this flag rather than a second row for the same decision.
+        row.IsRevised.Should().BeTrue();
+    }
+
+    [Fact]
+    public void From_WithADecisionNeverRevised_ShouldLeaveTheFlagFalse()
+    {
+        // Arrange & Act
+        var row = PastDecisionRow.From(BuildDecision(70));
+
+        // Assert
+        row.IsRevised.Should().BeFalse();
     }
 }

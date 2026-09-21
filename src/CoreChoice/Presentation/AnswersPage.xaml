@@ -47,6 +47,12 @@
                                             <Label Text="·" FontFamily="DMSans" FontSize="12.5" TextColor="{DynamicResource Faint}" />
                                             <Label Text="{Binding Verdict}" FontFamily="DMSansMedium" FontSize="12.5"
                                                    TextColor="{DynamicResource Accent}" />
+                                            <!-- Flagged in place rather than a second row for the same
+                                                 decision — see IDecisionHistory.ReviseAsync's own doc. -->
+                                            <Label Text="·" IsVisible="{Binding IsRevised}"
+                                                   FontFamily="DMSans" FontSize="12.5" TextColor="{DynamicResource Faint}" />
+                                            <Label Text="Revised" IsVisible="{Binding IsRevised}"
+                                                   FontFamily="DMSansMedium" FontSize="12.5" TextColor="{DynamicResource Faint}" />
                                         </HorizontalStackLayout>
                                     </VerticalStackLayout>
                                     <Label Grid.Column="1" Text="&#8250;" FontFamily="DMSans" FontSize="18"

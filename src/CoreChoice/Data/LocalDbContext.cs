@@ -86,6 +86,12 @@ internal sealed class DecisionRow
 
     public DateTimeOffset AskedAt { get; set; }
 
+    /// <summary>Whether this row's answer was replaced by a free revision after it was first
+    /// recorded — see <c>CoreChoice.Application.PastDecision.IsRevised</c> and
+    /// <c>SqliteDecisionHistory.ReviseAsync</c>. Defaults false, so a row from before this column
+    /// existed reads back as never revised, which is exactly what was true of it.</summary>
+    public bool Revised { get; set; }
+
     // --- Pre-migration columns, from when a dilemma always had exactly two options. A row written
     // before DilemmaOptionsJson/OptionsJson existed has real data here and "[]" in those two above;
     // SqliteDecisionHistory falls back to these four only for such a row. Nothing written from now

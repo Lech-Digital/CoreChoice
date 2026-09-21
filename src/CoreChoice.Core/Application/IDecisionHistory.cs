@@ -7,13 +7,19 @@ namespace CoreChoice.Application;
 /// deliberately never stores the dilemma text or the profile, and the app's published privacy
 /// policy says so, so history that outlived the request would contradict it.
 /// </summary>
+/// <param name="IsRevised">
+/// Whether this row's answer was replaced by a free revision (see <c>IDecisionHistory.ReviseAsync</c>)
+/// after it was first recorded. There is deliberately no field for the original answer: one
+/// decision keeps one answer, never two rows for the same decision — see that method's own doc.
+/// </param>
 public sealed record PastDecision(
     long Id,
     Dilemma Dilemma,
     PersonaId Persona,
     DecisionWeight Weight,
     DecisionAnalysis Analysis,
-    DateTimeOffset AskedAt);
+    DateTimeOffset AskedAt,
+    bool IsRevised = false);
 
 /// <summary>
 /// The person's own record of what they have asked. Kept indefinitely and never pruned — a decision
@@ -34,6 +40,14 @@ public interface IDecisionHistory
         DecisionWeight weight,
         DecisionAnalysis analysis,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Replaces an existing row's answer in place after a free revision, and flags it
+    /// <see cref="PastDecision.IsRevised"/>. Never a second row: "Answers" promises "Every decision
+    /// you have asked", and two rows for one decision invites "which one do I believe?" on a screen
+    /// whose job is to be settled. The original answer is not kept.
+    /// </summary>
+    Task ReviseAsync(long id, DecisionAnalysis analysis, CancellationToken ct = default);
 
     /// <summary>Removes one entry, at the person's request. Their record is theirs to edit.</summary>
     Task DeleteAsync(long id, CancellationToken ct = default);

@@ -70,6 +70,28 @@ internal sealed class SqliteDecisionHistory(IDbContextFactory<LocalDbContext> fa
         return row.Id;
     }
 
+    /// <summary>
+    /// Replaces an existing row's answer in place, and flags it revised. Reuses
+    /// <c>ExecuteUpdateAsync</c> rather than a track-then-save round trip, following
+    /// <c>DeleteAsync</c>'s own style immediately below — there is nothing here that needs the row
+    /// loaded into the change tracker first.
+    /// </summary>
+    public async Task ReviseAsync(long id, DecisionAnalysis analysis, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        await db.Decisions.Where(x => x.Id == id).ExecuteUpdateAsync(setters => setters
+            .SetProperty(x => x.Recommendation, analysis.Recommendation)
+            .SetProperty(x => x.Confidence, analysis.Confidence)
+            .SetProperty(x => x.ReasoningJson, JsonSerializer.Serialize(analysis.Reasoning, Json))
+            .SetProperty(x => x.OptionsJson, JsonSerializer.Serialize(analysis.Options, Json))
+            .SetProperty(x => x.PersonalityNote, analysis.PersonalityNote)
+            .SetProperty(x => x.IsPersonalized, analysis.IsPersonalized)
+            .SetProperty(x => x.LimitsNote, analysis.LimitsNote)
+            .SetProperty(x => x.RelationshipContext, analysis.RelationshipContext.ToWire())
+            .SetProperty(x => x.Interpersonal, analysis.RelationshipContext >= RelationshipContext.DeepEntanglement)
+            .SetProperty(x => x.Revised, true), ct);
+    }
+
     public async Task DeleteAsync(long id, CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
@@ -102,8 +124,13 @@ internal sealed class SqliteDecisionHistory(IDbContextFactory<LocalDbContext> fa
                 ReadContext(row),
                 // Always Unclear: see the write side — a row carrying a direction would be a row
                 // that should never have been recorded.
-                HarmDirection.Unclear),
-            row.AskedAt);
+                HarmDirection.Unclear,
+                // Never persisted: a settled, past decision has nothing left to revise (see
+                // IDecisionHistory.ReviseAsync's own doc — revising from history is out of scope),
+                // so there is no reason to carry OpenQuestions past the moment it was first asked.
+                OpenQuestions: []),
+            row.AskedAt,
+            row.Revised);
     }
 
     /// <summary>

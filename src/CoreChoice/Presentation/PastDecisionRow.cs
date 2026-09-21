@@ -14,7 +14,8 @@ namespace CoreChoice.Presentation;
 /// <paramref name="OptionA"/>/<paramref name="OptionB"/>'s fixed pair. Those two are kept for
 /// whatever else still reads them, but <c>AnswersPage.xaml</c>'s row uses the summary.</summary>
 public sealed record PastDecisionRow(
-    long Id, string OptionA, string OptionB, string OptionsSummary, string AskedAtDisplay, string Verdict)
+    long Id, string OptionA, string OptionB, string OptionsSummary, string AskedAtDisplay, string Verdict,
+    bool IsRevised = false)
 {
     private const string AskedAtPattern = "MMM d, yyyy 'at' h:mm tt";
 
@@ -29,7 +30,8 @@ public sealed record PastDecisionRow(
         decision.Dilemma.Options[1],
         string.Join(" vs ", decision.Dilemma.Options),
         FormatAskedAt(decision.AskedAt, timeZone),
-        VerdictLabel.For(decision.Analysis.Confidence));
+        VerdictLabel.For(decision.Analysis.Confidence),
+        decision.IsRevised);
 
     /// <summary>
     /// Converts to the person's own local time before formatting. Every <see cref="PastDecision.AskedAt"/>

@@ -29,6 +29,7 @@ public sealed partial class AnswerDetailViewModel(IDecisionHistory history) : Ob
     [NotifyPropertyChangedFor(nameof(Context))]
     [NotifyPropertyChangedFor(nameof(HasContext))]
     [NotifyPropertyChangedFor(nameof(AskedAtDisplay))]
+    [NotifyPropertyChangedFor(nameof(IsRevised))]
     private PastDecision? decision;
 
     /// <summary>True once <see cref="LoadAsync"/> has run and found nothing at that id — the
@@ -46,6 +47,11 @@ public sealed partial class AnswerDetailViewModel(IDecisionHistory history) : Ob
     public string Verdict => Decision is null ? string.Empty : VerdictLabel.For(Decision.Analysis.Confidence);
 
     public bool IsVerdictStrong => Decision is not null && VerdictLabel.IsStrong(Decision.Analysis.Confidence);
+
+    /// <summary>Whether this past decision's answer was later replaced by a free revision — see
+    /// <see cref="PastDecision.IsRevised"/>. Drives the same quiet note <see cref="AnalysisPage"/>
+    /// shows right after a revision, so reopening a revised decision later reads the same way.</summary>
+    public bool IsRevised => Decision?.IsRevised ?? false;
 
     /// <summary>Resolved offline, the same table <see cref="DilemmaViewModel"/> falls back to —
     /// a past decision has no live catalog round trip to prefer over it.</summary>

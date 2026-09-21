@@ -21,7 +21,8 @@ public class DecisionHistoryTests
         true,
         LimitsNote: string.Empty,
         RelationshipContext: RelationshipContext.None,
-        HarmDirection: HarmDirection.Unclear);
+        HarmDirection: HarmDirection.Unclear,
+            OpenQuestions: []);
 
     private static Dilemma ADilemma() =>
         Dilemma.Create(["Quit my job", "Keep the job"], "Eight months of savings.");
@@ -138,7 +139,8 @@ public class DecisionHistoryTests
             true,
             LimitsNote: string.Empty,
             RelationshipContext: RelationshipContext.None,
-            HarmDirection: HarmDirection.Unclear);
+            HarmDirection: HarmDirection.Unclear,
+            OpenQuestions: []);
 
         // Act
         await history.RecordAsync(dilemma, PersonaId.From("the-long-view"), DecisionWeight.From(4), analysis);
@@ -193,7 +195,8 @@ public class DecisionHistoryTests
             true,
             LimitsNote: "Whether your co-founder can cover the gap.",
             RelationshipContext: RelationshipContext.DeepEntanglement,
-            HarmDirection: HarmDirection.Unclear);
+            HarmDirection: HarmDirection.Unclear,
+            OpenQuestions: []);
 
         // Act
         await history.RecordAsync(ADilemma(), PersonaId.From("the-long-view"), DecisionWeight.From(4), analysis);
@@ -334,6 +337,128 @@ public class DecisionHistoryTests
 
         // Assert
         all[0].Analysis.RelationshipContext.Should().Be(RelationshipContext.DeepEntanglement);
+        conn.Dispose();
+    }
+
+    // ===== ReviseAsync — a free revision replaces the answer in place =====
+
+    [Fact]
+    public async Task ReviseAsync_ShouldUpdateTheExistingRowRatherThanAddingASecond()
+    {
+        // Arrange
+        var (history, conn) = Build();
+        var id = await history.RecordAsync(
+            ADilemma(), PersonaId.From("the-long-view"), DecisionWeight.From(4), AnAnalysis());
+        var revised = AnAnalysis() with { Recommendation = "Actually, quit.", Confidence = 82 };
+
+        // Act
+        await history.ReviseAsync(id, revised);
+        var all = await history.ListAsync();
+
+        // Assert — one row, not two: "Answers" promises "Every decision you have asked", and a
+        // second row for the same decision invites "which one do I believe?".
+        all.Should().HaveCount(1);
+        all[0].Id.Should().Be(id);
+        all[0].Analysis.Recommendation.Should().Be("Actually, quit.");
+        all[0].Analysis.Confidence.Should().Be(82);
+        conn.Dispose();
+    }
+
+    [Fact]
+    public async Task ReviseAsync_ShouldFlagTheRowRevised()
+    {
+        // Arrange
+        var (history, conn) = Build();
+        var id = await history.RecordAsync(
+            ADilemma(), PersonaId.From("the-long-view"), DecisionWeight.From(4), AnAnalysis());
+
+        // Act
+        await history.ReviseAsync(id, AnAnalysis() with { Recommendation = "Actually, quit." });
+        var found = await history.FindAsync(id);
+
+        // Assert
+        found!.IsRevised.Should().BeTrue();
+        conn.Dispose();
+    }
+
+    [Fact]
+    public async Task RecordAsync_WithoutARevision_ShouldLeaveTheRowNotRevised()
+    {
+        // Arrange
+        var (history, conn) = Build();
+
+        // Act
+        var id = await history.RecordAsync(
+            ADilemma(), PersonaId.From("the-long-view"), DecisionWeight.From(4), AnAnalysis());
+        var found = await history.FindAsync(id);
+
+        // Assert — a decision that was never revised is unaffected.
+        found!.IsRevised.Should().BeFalse();
+        conn.Dispose();
+    }
+
+    [Fact]
+    public async Task ReviseAsync_ShouldRoundTripEveryReplacedField()
+    {
+        // Arrange — the revised answer is what a person actually reads afterwards, so every part
+        // AnswerView renders must survive the round trip, not just the recommendation string.
+        var (history, conn) = Build();
+        var id = await history.RecordAsync(
+            ADilemma(), PersonaId.From("the-long-view"), DecisionWeight.From(4), AnAnalysis());
+        var revised = new DecisionAnalysis(
+            "Actually, quit.",
+            82,
+            ["The dog can come too"],
+            [
+                new OptionAssessment("Quit", ["Growth", "The dog is welcome"], ["No income"]),
+                new OptionAssessment("Stay", ["Stability"], ["Slower"]),
+            ],
+            "Knowing the new place allows dogs changes the calculus.",
+            true,
+            LimitsNote: string.Empty,
+            RelationshipContext: RelationshipContext.None,
+            HarmDirection: HarmDirection.Unclear,
+            OpenQuestions: []);
+
+        // Act
+        await history.ReviseAsync(id, revised);
+        var found = await history.FindAsync(id);
+
+        // Assert
+        found!.Analysis.Reasoning.Should().Equal("The dog can come too");
+        found.Analysis.Options[0].Strengths.Should().Equal("Growth", "The dog is welcome");
+        found.Analysis.PersonalityNote.Should().Be("Knowing the new place allows dogs changes the calculus.");
+        conn.Dispose();
+    }
+
+    [Fact]
+    public async Task ReviseAsync_OnADatabaseThatPredatesTheRevisedColumn_ShouldStillSucceed()
+    {
+        // Arrange — LocalSchemaInitializer, not EnsureCreated, is what an existing install actually
+        // runs at boot; a database that already has the Decisions table must gain the Revised
+        // column rather than fail the first time a revision is recorded against it.
+        var (history, conn) = Build();
+        using (var drop = conn.CreateCommand())
+        {
+            // Rebuilds the table exactly as it looked before this column existed, the same way
+            // ListAsync_WithARowFromBeforeOptionsBecameJson_ShouldFallBackToTheOldColumns does for
+            // an even older shape.
+            drop.CommandText = """ALTER TABLE "Decisions" DROP COLUMN "Revised" """;
+            drop.ExecuteNonQuery();
+        }
+        var options = new DbContextOptionsBuilder<LocalDbContext>().UseSqlite(conn).Options;
+        var factory = new MemoryFactory(options);
+        using (var db = factory.CreateDbContext())
+            LocalSchemaInitializer.Initialize(db);
+
+        // Act
+        var id = await history.RecordAsync(
+            ADilemma(), PersonaId.From("the-long-view"), DecisionWeight.From(4), AnAnalysis());
+        Func<Task> act = () => history.ReviseAsync(id, AnAnalysis() with { Recommendation = "Revised." });
+
+        // Assert
+        await act.Should().NotThrowAsync();
+        (await history.FindAsync(id))!.IsRevised.Should().BeTrue();
         conn.Dispose();
     }
 

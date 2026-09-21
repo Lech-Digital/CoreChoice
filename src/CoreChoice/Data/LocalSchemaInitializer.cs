@@ -40,6 +40,12 @@ internal static class LocalSchemaInitializer
         // written" distinguishable from "classified as none".
         AddColumnIfMissing(db, "RelationshipContext", "TEXT NOT NULL DEFAULT ''");
 
+        // A free revision replaces a row's answer in place rather than adding a second — see
+        // IDecisionHistory.ReviseAsync's own doc. A database that already has the Decisions table
+        // gains this column, defaulted to 0/false so every row already on disk reads back as
+        // "never revised", which is exactly what was true of it before this column existed.
+        AddColumnIfMissing(db, "Revised", "INTEGER NOT NULL DEFAULT 0");
+
         // The Framings table is new, not a column on an existing table: EnsureCreated above will
         // create it for a brand-new database from the current model, but does nothing for a
         // database that already exists (it already found a Decisions table and considers the
