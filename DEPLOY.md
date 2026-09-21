@@ -19,7 +19,7 @@ There is no git remote, so the source is rsynced, exactly as PurePrep does it:
 ssh coldstart-prod 'mkdir -p /opt/corechoice/src /opt/corechoice/deploy'
 rsync -az --delete --exclude 'bin/' --exclude 'obj/' --exclude '.git/' \
   src/CoreChoice.Core src/CoreChoice.Server coldstart-prod:/opt/corechoice/src/
-rsync -az Dockerfile NuGet.config coldstart-prod:/opt/corechoice/
+rsync -az Dockerfile .dockerignore NuGet.config coldstart-prod:/opt/corechoice/
 rsync -az deploy/docker-compose.prod.yml coldstart-prod:/opt/corechoice/deploy/
 ```
 
@@ -63,7 +63,7 @@ permissions are still propagating means buy buttons that charge people and grant
 ./deploy/verify-play-access.py
 ```
 
-Wait for `READY`. Then install the key:
+Wait for `READY`. Then install the key (never in the repo, never in an image layer):
 
 ```sh
 ssh coldstart-prod 'umask 077 && mkdir -p /opt/corechoice/secrets'
