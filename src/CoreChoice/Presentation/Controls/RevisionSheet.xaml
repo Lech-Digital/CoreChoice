@@ -53,11 +53,18 @@
                                     <Label Text="{Binding Question}"
                                            FontFamily="DMSansMedium" FontSize="13.5" LineHeight="1.4"
                                            TextColor="{DynamicResource InkSoft}" LineBreakMode="WordWrap" />
-                                    <Entry Text="{Binding Answer}"
-                                           PlaceholderColor="{DynamicResource Faint}"
-                                           FontFamily="DMSans" FontSize="15"
-                                           TextColor="{DynamicResource Ink}" BackgroundColor="Transparent"
-                                           HeightRequest="40" />
+                                    <!-- Editor, not Entry: these answers are sentences ("About 400
+                                         euros a month more to live alone"), not single words, so
+                                         the field needs to be comfortably multi-line rather than
+                                         one scrolling line — the reported defect. AutoSize grows it
+                                         with what is typed, the same pattern DilemmaPage's own
+                                         Editors already use; MinimumHeightRequest guarantees room
+                                         for a couple of lines before anything is typed at all. -->
+                                    <Editor Text="{Binding Answer}"
+                                            PlaceholderColor="{DynamicResource Faint}"
+                                            FontFamily="DMSans" FontSize="15"
+                                            TextColor="{DynamicResource Ink}" BackgroundColor="Transparent"
+                                            AutoSize="TextChanges" MinimumHeightRequest="72" />
                                     <BoxView Color="{DynamicResource LineSoft}" HeightRequest="1" HorizontalOptions="Fill" />
                                 </VerticalStackLayout>
                             </DataTemplate>
