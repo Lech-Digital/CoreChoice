@@ -170,6 +170,32 @@ A release-signed APK cannot replace a debug-signed install: `adb install -r` ans
 its local database. Pull `files/corechoice.db` with `adb shell run-as` beforehand if the
 device holds anything worth keeping (`run-as` works only against a debuggable build).
 
+## Native debug symbols (clears the Play "no debug symbols" warning)
+
+The `.aab` bundles native code — the .NET/Mono runtime plus the AOT images a Release build
+produces — so Play shows:
+
+> This App Bundle contains native code, and you've not uploaded debug symbols.
+
+It is informational and never blocks a release. Build the symbols file from the signed AAB; nothing
+needs rebuilding, because `AndroidStripNativeLibraries=false` is already set in the csproj:
+
+```sh
+deploy/make-native-symbols.sh
+# -> src/CoreChoice/bin/Release/net10.0-android/native-debug-symbols.zip
+```
+
+Upload once per release: **Release → App bundle explorer → (pick the version) → Downloads →
+Native debug symbols → Upload.**
+
+**What it actually buys you, measured on 1.4.0:** of the native libraries shipped, only
+`libmonodroid.so` still carries a `.symtab` (~124 KB of it). `libmonosgen-2.0.so`,
+`libSystem.Native.so`, `libxamarin-app.so` and every `libaot-*.so` are stripped by the AOT/link
+step regardless of `AndroidStripNativeLibraries`, and carry only a tiny `.dynsym`. So the upload
+clears the warning and gives real function names for runtime-glue frames, and little beyond that.
+Legible stack traces for this app's *own* code come from `AndroidManagedSymbols=true`, which is a
+separate mechanism and already on.
+
 ## Before each Play upload
 
 Bump `<ApplicationVersion>` in `src/CoreChoice/CoreChoice.csproj` — it must be unique
