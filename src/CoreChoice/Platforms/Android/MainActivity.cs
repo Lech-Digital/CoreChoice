@@ -210,7 +210,25 @@ public class MainActivity : MauiAppCompatActivity
             // navigation bar; consuming the result below stops Material's BottomNavigationView
             // applying that same bottom inset a second time to its own height.
             var bars = insets.GetInsets(WindowInsetsCompat.Type.SystemBars());
-            v.SetPadding(v.PaddingLeft, bars?.Top ?? 0, v.PaddingRight, bars?.Bottom ?? 0);
+
+            // The keyboard is padded for HERE, not by the window, and this is the only place it
+            // can be. Calling SetDecorFitsSystemWindows(window, false) in OnCreate — which
+            // edge-to-edge requires — also switches off the platform's own adjustResize handling:
+            // from that point Android stops shrinking the window when the soft keyboard opens and
+            // hands the app an Ime() inset instead, on the understanding that the app will apply
+            // it. Nothing did. The keyboard simply painted over a content view that still believed
+            // it was full height, so every ScrollView kept its full-height viewport and every
+            // control the keyboard covered measured as perfectly visible — which is why
+            // CoinsPage's ScrollToAsync(RedeemRow, MakeVisible) had nothing to scroll and the
+            // Redeem button stayed behind the keyboard however long the call was delayed.
+            //
+            // Max, not sum: the IME inset is measured from the bottom of the screen and so already
+            // contains the navigation bar's height, which the keyboard sits underneath. Adding
+            // them would push the content up by the navigation bar twice.
+            var ime = insets.GetInsets(WindowInsetsCompat.Type.Ime());
+            var bottom = Math.Max(bars?.Bottom ?? 0, ime?.Bottom ?? 0);
+
+            v.SetPadding(v.PaddingLeft, bars?.Top ?? 0, v.PaddingRight, bottom);
 
             // Consumed, not the original insets: this view already turned the bottom system-bar
             // inset into padding above, and Shell's native bottom tab bar (a Material

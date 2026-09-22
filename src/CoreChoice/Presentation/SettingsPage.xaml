@@ -214,6 +214,15 @@
 
                 </VerticalStackLayout>
 
+                <!-- Directly under the palette list, not in PageShell's Footer where it started.
+                     A footer is pinned to the bottom of the page at every scroll position, so this
+                     sentence about palettes came to rest immediately below the About paragraph and
+                     the version number and read as the closing line of About — which is what it
+                     looked like on the device. It belongs to the list it describes. -->
+                <Label Text="More palettes will appear here over time. Nothing else changes when you switch — the words, the spacing and the type stay exactly as they are."
+                       FontFamily="DMSans" FontSize="12.5" LineHeight="1.55" TextColor="{DynamicResource Faint}"
+                       LineBreakMode="WordWrap" Margin="0,14,0,0" />
+
                 <!-- ===== The test ===== -->
                 <!-- The one way back into onboarding once it has already been seen — see this
                      page's own OnAppearing, which loads OnboardingEntryLabel fresh every time this
@@ -266,10 +275,5 @@
             </VerticalStackLayout>
         </controls:PageShell.MainContent>
 
-        <controls:PageShell.Footer>
-        <Label Text="More palettes will appear here over time. Nothing else changes when you switch — the words, the spacing and the type stay exactly as they are."
-               FontFamily="DMSans" FontSize="12.5" LineHeight="1.55" TextColor="{DynamicResource Faint}"
-               LineBreakMode="WordWrap" Margin="0,16,0,0" />
-        </controls:PageShell.Footer>
     </controls:PageShell>
 </ContentPage>

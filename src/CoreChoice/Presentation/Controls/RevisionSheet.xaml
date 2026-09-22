@@ -16,8 +16,9 @@
       Unlike those two, the body is a variable-length list (two or three questions), so it is a
       BindableLayout over Entries rather than fixed named controls — each entry pairs a question
       with the answer typed for it, two-way bound so ShowAsync can read every answer back off the
-      same list it built. The card sits in a ScrollView, following InfoDialog's own reasoning: a
-      three-question sheet with the on-screen keyboard up can run past a small screen's height.
+      same list it built. That list is the part that scrolls, inside a card laid out as a Grid so
+      the buttons cannot be pushed off it — see the Grid's own comment: a three-question sheet with
+      the on-screen keyboard up runs well past a small screen's height.
     -->
     <Grid>
 
@@ -31,12 +32,20 @@
 
         <Border BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Line}"
                 StrokeThickness="1" StrokeShape="RoundRectangle 16"
-                Padding="24,26,24,24" Margin="28,48"
+                Padding="24,26,24,24" Margin="28,20"
                 HorizontalOptions="Fill" VerticalOptions="Center"
                 MaximumWidthRequest="420">
-            <VerticalStackLayout Spacing="18" BindingContext="{x:Reference Root}">
+            <!-- A Grid, not a VerticalStackLayout: a stack hands every child its full desired
+                 height and simply overflows the card when the card is short, which is exactly what
+                 happened once the keyboard started shrinking the page (see MainActivity's IME
+                 inset) — the question list kept its full height and pushed both buttons off the
+                 bottom edge, so the sheet could be typed into but not submitted or dismissed. In a
+                 Grid the star row absorbs the squeeze: the heading and the buttons keep their
+                 measured heights whatever happens, and the questions are the only thing that gives,
+                 scrolling inside whatever is left. -->
+            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="18" BindingContext="{x:Reference Root}">
 
-                <VerticalStackLayout Spacing="8">
+                <VerticalStackLayout x:Name="HeadingBlock" Grid.Row="0" Spacing="8">
                     <Label Text="{x:Static presentation:AskCopy.ReviseSheetHeading}"
                            FontFamily="LoraSemiBold" FontSize="21" LineHeight="1.25"
                            TextColor="{DynamicResource Ink}" LineBreakMode="WordWrap" />
@@ -45,7 +54,14 @@
                            TextColor="{DynamicResource Muted}" LineBreakMode="WordWrap" />
                 </VerticalStackLayout>
 
-                <ScrollView MaximumHeightRequest="320">
+                <!-- Height set from code-behind, not here. A ScrollView asks for almost no
+                     height of its own — it can always scroll, so it reports nothing to measure
+                     against — which makes it useless as the flexible row of a content-sized card:
+                     with the keyboard up it collapsed to a sliver, and neither MinimumHeightRequest
+                     nor a star row moved it. MeasureQuestionViewport below gives it an explicit
+                     height computed from what the card actually has left, which is the one number
+                     that is genuinely known at that point. -->
+                <ScrollView x:Name="QuestionScroll" Grid.Row="1">
                     <VerticalStackLayout Spacing="16" BindableLayout.ItemsSource="{Binding Entries}">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="presentation:RevisionAnswerEntry">
@@ -72,14 +88,14 @@
                     </VerticalStackLayout>
                 </ScrollView>
 
-                <VerticalStackLayout Spacing="10">
+                <VerticalStackLayout x:Name="ButtonBlock" Grid.Row="2" Spacing="10">
                     <Button x:Name="SubmitButton" Text="{x:Static presentation:AskCopy.ReviseSubmitAction}"
                             Style="{StaticResource PrimaryButton}" MinimumHeightRequest="44" Clicked="OnSubmitClicked" />
                     <Button Text="{x:Static presentation:AskCopy.ReviseCancelAction}"
                             Style="{StaticResource SecondaryButton}" MinimumHeightRequest="44" Clicked="OnCancelClicked" />
                 </VerticalStackLayout>
 
-            </VerticalStackLayout>
+            </Grid>
         </Border>
 
     </Grid>

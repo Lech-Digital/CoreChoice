@@ -51,14 +51,21 @@ public partial class CoinsPage : ContentPage
     /// the reported defect: the button sits directly under the promo-code entry, low enough on the
     /// page that the keyboard covered it entirely, with nothing on screen suggesting it was still
     /// there. Same control this reaches through (<c>PageShell.Scroller</c>) as <c>AnalysisPage</c>'s
-    /// "Both sides" toggle. The short delay is deliberate, unlike that case: <c>Entry.Focused</c>
-    /// fires the instant focus changes, before the platform's keyboard-show animation has actually
-    /// shrunk the visible viewport, so scrolling immediately can measure <c>RedeemRow</c> as already
-    /// visible against the still-tall pre-keyboard height and do nothing.
+    /// "Both sides" toggle.
+    ///
+    /// This scroll only became capable of moving anything once <c>MainActivity</c>'s window-insets
+    /// listener started applying the <c>Ime()</c> inset (see its own comment). Before that the
+    /// keyboard painted over a content view that kept its full height, so the ScrollView's viewport
+    /// never shrank and <c>MakeVisible</c> measured <c>RedeemRow</c> as already on screen — the
+    /// call ran on every focus and did nothing, at any delay.
+    ///
+    /// The delay stays, for the reason the delay was always for: <c>Entry.Focused</c> fires the
+    /// instant focus changes, and the inset arrives with the keyboard's show animation rather than
+    /// before it. Scrolling immediately would still measure against the pre-keyboard height.
     /// </summary>
     private async void OnPromoCodeFocused(object? sender, FocusEventArgs e)
     {
-        await Task.Delay(250);
+        await Task.Delay(300);
         await CoinsShell.Scroller.ScrollToAsync(RedeemRow, ScrollToPosition.MakeVisible, true);
     }
 }
