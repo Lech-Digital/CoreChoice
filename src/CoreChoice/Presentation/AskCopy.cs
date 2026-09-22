@@ -78,6 +78,10 @@ public static class AskCopy
     /// <summary>The dictation button over the Describe screen's free-text box.</summary>
     public static string SpeakAction => "Speak";
 
+    /// <summary>Replaces <see cref="SpeakAction"/> on the button while the microphone is open.
+    /// Present tense and an ellipsis, because it is a state, not an action to take.</summary>
+    public static string ListeningLabel => "Listening…";
+
     /// <summary>Headline over the post-skip strip's own progress label
     /// (<c>DilemmaViewModel.SkipStripLabel</c>) — shown only once, while no profile exists yet
     /// and the strip has not been dismissed. First person, on purpose (the owner's own direction):

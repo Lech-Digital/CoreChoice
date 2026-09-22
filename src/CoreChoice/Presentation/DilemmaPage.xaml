@@ -60,11 +60,16 @@
                                 <Label Grid.Column="0" Text="{x:Static presentation:AskCopy.DescribeSectionLabel}"
                                        Style="{StaticResource MicroLabel}"
                                        TextColor="{DynamicResource Accent}" FontSize="11.5" VerticalOptions="Center" />
-                                <Button Grid.Column="1" Text="{x:Static presentation:AskCopy.SpeakAction}" Clicked="OnSpeakDescriptionClicked"
+                                <!-- Text is bound, not static: it swaps to "Listening…" while the
+                                     microphone is open, which is the only signal on this screen
+                                     that a recording is in progress. WidthRequest is sized for
+                                     that longer label rather than for "Speak". -->
+                                <Button Grid.Column="1" Text="{Binding DictationActionLabel}" Clicked="OnSpeakDescriptionClicked"
                                         IsVisible="{Binding IsDictationAvailable}"
                                         BackgroundColor="Transparent" TextColor="{DynamicResource Accent}"
                                         FontFamily="DMSansMedium" FontSize="12"
-                                        WidthRequest="64" HeightRequest="44" Padding="0" BorderWidth="0" />
+                                        WidthRequest="96" HeightRequest="44" Padding="0" BorderWidth="0"
+                                        HorizontalOptions="End" />
                             </Grid>
                             <Editor Text="{Binding Description}"
                                     Placeholder="{x:Static presentation:AskCopy.DescribePlaceholder}"

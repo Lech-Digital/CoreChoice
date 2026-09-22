@@ -287,6 +287,24 @@ public sealed partial class DilemmaViewModel : ObservableObject
     public bool IsDictationAvailable => _dictation.IsAvailable;
 
     /// <summary>
+    /// Whether a dictation session is open right now. The recogniser this reaches
+    /// (<c>AndroidVoiceDictation</c>) has no UI of its own — it opens the microphone silently —
+    /// so without this the button was tapped, the microphone genuinely started recording (device
+    /// logs confirm <c>RecognitionService#onStartListening</c>), and absolutely nothing on screen
+    /// changed. Nobody could tell it was on, or that it had given up having heard nothing.
+    ///
+    /// Also the re-entrancy guard: a second tap while a session is open would start a second
+    /// recogniser against the same microphone.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DictationActionLabel))]
+    private bool _isListening;
+
+    /// <summary>The mic button's label — the only thing on this screen that says a recording is
+    /// in progress.</summary>
+    public string DictationActionLabel => IsListening ? AskCopy.ListeningLabel : AskCopy.SpeakAction;
+
+    /// <summary>
     /// What the footer names as the answerer: the explicitly chosen persona once there is one,
     /// otherwise the locally-computed suggestion. The design calls for a pre-made, visible,
     /// changeable suggestion rather than an empty "choose who answers" prompt — a suggestion that
@@ -405,10 +423,20 @@ public sealed partial class DilemmaViewModel : ObservableObject
     /// </summary>
     public async Task DictateAsync(DilemmaField field, CancellationToken ct = default)
     {
-        if (!_dictation.IsAvailable)
+        if (!_dictation.IsAvailable || IsListening)
             return;
 
-        var heard = await _dictation.ListenAsync(ct);
+        IsListening = true;
+        string? heard;
+        try
+        {
+            heard = await _dictation.ListenAsync(ct);
+        }
+        finally
+        {
+            IsListening = false;
+        }
+
         if (heard is null)
             return;
 
