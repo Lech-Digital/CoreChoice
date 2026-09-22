@@ -22,10 +22,14 @@ public partial class OnboardingShell : Shell
 
         Items.Add(new ShellContent { Content = page });
 
-        // Both outcomes swap the root over to AppShell identically — see App.OnOnboardingCompleted
-        // — so the outcome OnboardingPage.Completed now carries is dropped here on purpose.
-        page.Completed += (_, _) => Completed?.Invoke(this, EventArgs.Empty);
+        // The outcome is forwarded, not dropped. It used to be discarded here on the grounds that
+        // both outcomes swap the root to AppShell identically — true, but it meant the last
+        // screen's "Take the test" button landed a brand-new person on the Ask tab with the test
+        // never opened. That is the same defect OnboardingCompletionRouting was written to fix for
+        // Settings' re-entry; first launch simply never got it. App.OnOnboardingCompleted now asks
+        // that same helper what to do.
+        page.Completed += (_, outcome) => Completed?.Invoke(this, outcome);
     }
 
-    public event EventHandler? Completed;
+    public event EventHandler<OnboardingOutcome>? Completed;
 }

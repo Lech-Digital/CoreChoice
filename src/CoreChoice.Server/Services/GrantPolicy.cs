@@ -32,8 +32,24 @@ internal sealed class SqliteGrantPolicy(
         if (alreadySeeded)
             return await coins.GetBalanceAsync(deviceId, ct);
 
-        var capped = await IsOriginCappedAsync(db, ipHash, ct);
-        var amount = capped ? 0 : _options.FirstContactGrant;
+        // A capped origin records NOTHING — not the seed marker, not a zero-balance coin row.
+        //
+        // It used to write the marker with amount 0, which made the welcome grant unrecoverable:
+        // the `alreadySeeded` check above short-circuits for the life of the device, so an install
+        // that happened to land while its address was busy could never receive its coins, not even
+        // after the window rolled off a week later. Writing a zero coin row would do the same
+        // damage by a second route, because EnsureDeviceAsync returns the existing balance rather
+        // than topping it up.
+        //
+        // TryGrantProfileCompletionAsync has always returned before writing its own marker for
+        // exactly this reason; this is the same rule, applied to the grant that was missing it.
+        // Leaving both rows unwritten means the device simply asks again next launch, and is paid
+        // the moment the origin has room — the profile bonus's proven behaviour.
+        //
+        // It also stops the cap ratcheting against itself: an attempt that is refused no longer
+        // adds a row to the very count that refused it.
+        if (await IsOriginCappedAsync(db, ipHash, ct))
+            return await coins.GetBalanceAsync(deviceId, ct);
 
         db.DeviceSeeds.Add(new DeviceSeed
         {
@@ -57,7 +73,7 @@ internal sealed class SqliteGrantPolicy(
         // coins, and every retry short-circuits on the `alreadySeeded` check above and returns the
         // unchanged (zero) balance forever. CancellationToken.None guarantees the credit that the
         // marker row promises actually lands, regardless of what the caller's connection is doing.
-        return await coins.EnsureDeviceAsync(deviceId, amount, CancellationToken.None);
+        return await coins.EnsureDeviceAsync(deviceId, _options.FirstContactGrant, CancellationToken.None);
     }
 
     public async Task<GrantOutcome> TryGrantProfileCompletionAsync(

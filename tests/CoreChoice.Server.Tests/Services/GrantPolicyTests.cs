@@ -55,6 +55,43 @@ public class GrantPolicyTests
     }
 
     [Fact]
+    public async Task EnsureSeededAsync_AfterTheOriginCapRefusedIt_ShouldStillGrantOnceThereIsRoom()
+    {
+        // Arrange — the origin is full, so this device's first contact is refused. Found on a real
+        // device: an install that landed while its address was busy showed a balance of zero and
+        // could never recover it, because the refusal still wrote the seed marker and every later
+        // call short-circuited on it.
+        var (policy, _) = await BuildAsync(new CoinOptions { MaxGrantsPerOrigin = 2 });
+        await policy.EnsureSeededAsync(Guid.NewGuid(), "busy-origin");
+        await policy.EnsureSeededAsync(Guid.NewGuid(), "busy-origin");
+        var device = Guid.NewGuid();
+        (await policy.EnsureSeededAsync(device, "busy-origin")).Should().Be(0);
+
+        // Act — the same device asks again from an origin with room.
+        var balance = await policy.EnsureSeededAsync(device, "quiet-origin");
+
+        // Assert — the welcome grant was deferred, never destroyed.
+        balance.Should().Be(5);
+    }
+
+    [Fact]
+    public async Task EnsureSeededAsync_WhenTheOriginCapIsReached_ShouldNotRecordASeed()
+    {
+        // Arrange
+        var (policy, _, factory) = await BuildWithFactoryAsync(new CoinOptions { MaxGrantsPerOrigin = 1 });
+        await policy.EnsureSeededAsync(Guid.NewGuid(), "shared-origin");
+
+        // Act
+        var refused = Guid.NewGuid();
+        await policy.EnsureSeededAsync(refused, "shared-origin");
+
+        // Assert — nothing recorded, so the refusal neither blocks the device for ever nor adds to
+        // the very count that refused it.
+        await using var db = await factory.CreateDbContextAsync();
+        db.DeviceSeeds.Any(x => x.DeviceId == refused).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task EnsureSeededAsync_ForADifferentOrigin_ShouldNotBeAffectedByAnotherOriginsCap()
     {
         // Arrange

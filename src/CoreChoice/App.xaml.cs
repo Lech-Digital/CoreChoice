@@ -48,13 +48,25 @@ public partial class App : Microsoft.Maui.Controls.Application
     /// modally over an already-running <see cref="AppShell"/> and pops it back off itself — see
     /// that page's own doc comment.
     /// </summary>
-    private void OnOnboardingCompleted(object? sender, EventArgs e)
+    private async void OnOnboardingCompleted(object? sender, Presentation.OnboardingOutcome outcome)
     {
         if (sender is OnboardingShell shell)
             shell.Completed -= OnOnboardingCompleted;
 
-        if (Windows.Count > 0)
-            Windows[0].Page = CreateAppShell();
+        if (Windows.Count == 0)
+            return;
+
+        Windows[0].Page = CreateAppShell();
+
+        // "Take the test" on the last screen has to actually open the test. Skipping leaves the
+        // person on whichever tab AppShell opens on, which is what they asked for by skipping.
+        // Same helper, and same reasoning, as SettingsPage's re-entry — see its own handler.
+        if (!Presentation.OnboardingCompletionRouting.ShouldOpenTest(outcome))
+            return;
+
+        // After the root swap, so Shell.Current is the AppShell just installed rather than the
+        // OnboardingShell being torn down.
+        await Shell.Current.GoToAsync($"//{nameof(Presentation.TestIntroPage)}");
     }
 
     // The five tab-root pages are resolved from the container (rather than left for AppShell.xaml's
