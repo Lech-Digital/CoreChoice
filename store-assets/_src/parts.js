@@ -149,3 +149,32 @@ export const coinPile = (analyses) => `
   </defs>
   ${PILES[analyses].join('')}
 </svg>`;
+
+/**
+ * A real captured app screen, framed as a device and bled off the bottom of the canvas.
+ *
+ * The listing used to be five typographic posters with no interface in them at all — handsome,
+ * but a visitor could not tell what they would actually be using. These put the shipped UI in
+ * front of them. The screen is a genuine capture (see `shots/`), cropped only to drop Android's
+ * status and navigation bars, which are the phone's chrome rather than this app's.
+ *
+ * Bleeding off the bottom rather than fitting the whole screen is what keeps the type inside it
+ * legible at carousel size: fitting all 2162 captured pixels into the space under a headline
+ * would scale the UI to about 70%, and the answer text is the thing people need to be able to
+ * read.
+ */
+export const deviceShot = (dataUri, { width = 880, top = 360 } = {}) => `
+<div style="position:absolute;left:50%;transform:translateX(-50%);top:${top}px;width:${width}px;
+     border-radius:46px;border:2px solid ${T.line};overflow:hidden;
+     box-shadow:0 40px 90px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.03);">
+  <img src="${dataUri}" style="display:block;width:100%;">
+</div>`;
+
+/** Headline plus one supporting line, the layout every phone screenshot now shares. */
+export const heading = (line1, line2, sub = '') => `
+<div style="padding:0 78px;">
+  <div class="serif" style="font-size:62px;line-height:1.14;letter-spacing:-.02em;color:${T.ink};">
+    ${line1}${line2 ? `<br><span style="color:${T.accent};">${line2}</span>` : ''}
+  </div>
+  ${sub ? `<div style="margin-top:22px;font-size:28px;line-height:1.5;color:${T.muted};">${sub}</div>` : ''}
+</div>`;

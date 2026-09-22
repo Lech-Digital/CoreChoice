@@ -26,8 +26,25 @@ Screenshot rules met: min side ≥ 320 px, max side ≤ 3840 px, max ≤ 2× min
 The feature graphic is exactly 1024×500, which is its own fixed spec — the 2× rule
 applies to screenshots, not to it.
 
-The five screenshots tell the flow in order: the promise → the test → your profile
-→ the dilemma → the answer.
+The five screenshots are a headline over a **real captured app screen** in a device frame, not
+typography alone — a visitor could not previously tell what the app looked like. The captures live
+in `_src/shots/`, cropped only to drop Android's own status and navigation bars; everything inside
+the frame is the shipped UI in the Considered palette, which is what the icon and feature graphic
+use.
+
+Order follows the listing's positioning — the free result first, because it is the strongest thing
+this app offers a stranger, then what produces it, then what it is for:
+
+1. `phone-1-result` — your Big Five result, free
+2. `phone-2-test` — the fifty questions
+3. `phone-3-ask` — bringing it a decision
+4. `phone-4-answer` — the answer, written for you
+5. `phone-5-followup` — the questions that would change it
+
+**Re-capturing:** drive the app to the screen, `adb exec-out screencap -p > shot.png`, crop
+`(0, 240)` to `(1080, 2292)`, and drop it in `_src/shots/`. Check the capture for Android system
+chrome before using it — an "Used for 15m" usage pill leaked into one of these and had to be
+re-shot.
 
 ## In-app product icons (Play Console → Monetise → In-app products)
 
@@ -42,45 +59,86 @@ Play's rule for these: a unique and accurate image per product, 1:1, each side b
 carried by how many coins are in the frame and nothing else. `product-icons/PRODUCTS.md`
 has the product IDs, names, tags and descriptions to paste into the Console.
 
-## Suggested listing text
+## Listing text
 
-**App name (30 chars max):**
-CoreChoice — Decide Clearly
+Positioned **personality test first**. The decision engine is what the app is really for, but
+"decision maker" is a thin, vague search category, while people genuinely search for the Big Five —
+and CoreChoice's free full result is a real advantage over the tests that paywall the scores. The
+short description carries the decision promise so the install intent is still set correctly.
 
-**Short description (80 chars max):**
-Take the Big Five test free. Get advice shaped by how you actually decide.
+**App name (30 chars max) — 25:**
+```
+CoreChoice: Big Five Test
+```
+
+**Short description (80 chars max) — 70:**
+```
+Your full Big Five result, free. Then advice shaped by how you decide.
+```
 
 **Full description:**
-CoreChoice is for the decision you have been turning over for days. Not because it
-is hard, but because you have run out of ways to think about it alone.
+```
+Your full Big Five result, free. Then advice written for how you actually decide.
 
-It starts with the Big Five (IPIP-50) personality test — the real one, fifty
-questions, about ten minutes. Then, when you bring it a decision, the advice is
-written for how you actually decide: the traits that will pull you toward one
-option, and the ones that will quietly talk you out of the other.
+CoreChoice starts with the real inventory — IPIP-50, fifty statements, about ten
+minutes. At the end you get every trait and every score, permanently. No paywall, no
+email, no account. If the result is all you came for, take it and keep it.
 
-• Your full result is free, permanently. Every trait, no paywall at the end. We are
-  not going to make you finish a ten-minute test and then ask for money to see it.
-• Finishing your profile adds five analyses to your account, free.
-• Six advisors — from a devil's advocate to the long view. One is suggested for your
-  decision; the rest are one tap away.
-• Weigh the decision. A five-point slider tells CoreChoice whether this is a small
-  call or one you will live with for years.
-• Say it out loud. Voice input, for when a dilemma is easier spoken than typed.
-• Your answers stay on your phone. The test result is stored locally; nothing you
-  type is kept on our servers after your answer comes back.
-• Every question you ask and every answer you get is kept on your phone too,
-  indefinitely, so you can look back on it later — and it is never sent anywhere.
-• Three colour themes, dark and light, so the app can feel the way you need it to.
+Most personality apps stop there. This one uses it.
 
-Analyses beyond the free five are paid for with coins, bought in-app. No
-subscription, no account, no tracking, no ads.
+Bring CoreChoice a decision you have been turning over — not because it is hard, but
+because you have run out of ways to think about it alone. The answer comes back written
+for you: the traits that will pull you toward one option, and the ones that will quietly
+talk you out of the other.
+
+WHAT YOU GET
+
+• The full Big Five (OCEAN) result — openness, conscientiousness, extraversion,
+  agreeableness, neuroticism — free and permanent, with what the research does and does
+  not actually support for each score.
+• A straight answer. One recommendation, how strong the case is, and why — not a wall of
+  considerations to weigh up yourself.
+• Six advisors. A pragmatist, a devil's advocate, warm support, pure logic, the long
+  view, and a gut check. One is suggested for your decision; the rest are a tap away.
+• It tells you what would change its mind. Every answer ends with the questions it could
+  not answer for you — and you can answer them and have it reconsider, free.
+• Both sides, on request: the strengths and risks of each option, in full.
+• Weigh it. A five-point slider tells CoreChoice whether this is a small call or one you
+  will live with for years — and that changes who answers.
+• Say it out loud, if a dilemma is easier spoken than typed.
+• Three colour palettes, dark and light.
+
+WHAT IT DOES NOT DO
+
+• No account. No email address. No ads. No tracking.
+• Your fifty answers, your profile and every decision you have ever asked about stay on
+  your phone. They are never sent anywhere, and device backup is switched off so they are
+  not copied to the cloud either.
+• Nothing you type is kept on the server once your answer comes back.
+• It only knows what you tell it. When someone else is involved, it has still only heard
+  one side — yours — and it says so rather than pretending otherwise.
+• When a decision is about someone's safety, it stops advising and offers real support
+  lines instead. That is never charged for.
+
+Five analyses to start, and five more the first time you finish the test. After that,
+analyses are paid for with coins bought in the app. No subscription. Nothing renews.
 
 Privacy policy: https://lechdigital.nl/projects/corechoice/privacy/
+```
 
-That page is live. The `corechoice.lechdigital.nl` subdomain does NOT resolve — only
-`api.corechoice.lechdigital.nl` was ever pointed at the server — so the policy URL given
-to Play must be the lechdigital.nl path above, which is the one that answers 200.
+That policy page is live. The `corechoice.lechdigital.nl` subdomain does NOT resolve — only
+`api.corechoice.lechdigital.nl` was ever pointed at the server — so the policy URL given to Play
+must be the `lechdigital.nl` path above, which is the one that answers 200.
+
+### Claims checked against the shipped app
+
+Every claim above was verified in 1.4.0 rather than carried over: six advisors
+(`PersonaDisplayNames`), three palettes, `allowBackup=false` in the built manifest, the free
+revision (`ReviseEndpoint` consumes a single-use token and charges nothing), and the safety path.
+
+The free-coin line is deliberately worded "the first time you finish the test": the server grants
+that bonus **once per device**, so the old unconditional "finishing adds five analyses" was untrue
+for anyone retaking.
 
 ## Release notes
 
