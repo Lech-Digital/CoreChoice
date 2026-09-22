@@ -69,7 +69,7 @@ const feature = doc(1024, 500, `
     <div class="eyebrow">CoreChoice</div>
     <div class="serif" style="font-size:66px;line-height:1.06;letter-spacing:-.025em;margin:18px 0 20px;">Decide without<br>deciding alone.</div>
     <div style="color:${T.muted};font-size:20px;line-height:1.55;max-width:470px;">
-      Take the Big Five test once. Then get advice shaped by how you actually decide — free result, always.
+      Take the real Big Five test, free — every trait, every score, kept. Then get advice shaped by how you actually decide.
     </div>
   </div>
   <div style="opacity:.96;">${mark(190)}</div>
