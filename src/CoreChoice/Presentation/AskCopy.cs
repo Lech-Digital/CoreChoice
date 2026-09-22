@@ -52,7 +52,7 @@ public static class AskCopy
     /// shown above the drafted options on Confirm so it is obvious where they came from — the same
     /// text whether the section is collapsed or expanded, since only the disclosure indicator
     /// changes state.</summary>
-    public static string DescriptionRecapHeading => "What you told it";
+    public static string DescriptionRecapHeading => "What you told me";
 
     /// <summary>Micro-label over the Describe screen's free-text box.</summary>
     public static string DescribeSectionLabel => "YOUR SITUATION";

@@ -196,7 +196,7 @@
                         </FormattedString>
                     </Label.FormattedText>
                 </Label>
-                <Button Text="Ask it something" Style="{StaticResource PrimaryButton}" Clicked="OnAskClicked" />
+                <Button Text="Ask me something" Style="{StaticResource PrimaryButton}" Clicked="OnAskClicked" />
             </VerticalStackLayout>
         </controls:PageShell.Footer>
     </controls:PageShell>

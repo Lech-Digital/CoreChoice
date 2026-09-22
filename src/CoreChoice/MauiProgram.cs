@@ -136,6 +136,10 @@ public static class MauiProgram
         // SettingsPage. PreferencesOnboardingStore touches Preferences, so — like ThemeService —
         // it is registered only behind its MAUI-free interface, never as its own concrete type.
         builder.Services.AddSingleton<IOnboardingStore, PreferencesOnboardingStore>();
+
+        // Same reasoning as the line above — Preferences is a MAUI static. See IProfileGrantStore
+        // for why the test's intro needs to know whether the completion bonus is still claimable.
+        builder.Services.AddSingleton<IProfileGrantStore, PreferencesProfileGrantStore>();
         builder.Services.AddSingleton<IReducedMotionPreference, AndroidReducedMotionPreference>();
         builder.Services.AddTransient<OnboardingViewModel>();
         builder.Services.AddTransient<OnboardingPage>();

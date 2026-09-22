@@ -1,5 +1,6 @@
 using CoreChoice.Domain;
 using CoreChoice.Presentation;
+using CoreChoice.Services;
 using FluentAssertions;
 
 namespace CoreChoice.App.Tests.Presentation;
@@ -10,7 +11,7 @@ public class TestIntroViewModelTests
     public async Task LoadAsync_OnAFreshInstall_ShouldReportNeitherResumingNorAnExistingProfile()
     {
         // Arrange
-        var vm = new TestIntroViewModel(new FakeProfileRepository());
+        var vm = new TestIntroViewModel(new FakeProfileRepository(), new FakeProfileGrantStore());
 
         // Act
         await vm.LoadAsync();
@@ -27,7 +28,7 @@ public class TestIntroViewModelTests
         // Arrange
         var repository = new FakeProfileRepository();
         repository.SeedAnswers(Enumerable.Range(1, 12).Select(n => new KeyValuePair<int, int>(n, 3)));
-        var vm = new TestIntroViewModel(repository);
+        var vm = new TestIntroViewModel(repository, new FakeProfileGrantStore());
 
         // Act
         await vm.LoadAsync();
@@ -47,7 +48,7 @@ public class TestIntroViewModelTests
         await repository.SaveProfileAsync(new OceanProfile(
             TraitScore.From(50), TraitScore.From(50), TraitScore.From(50),
             TraitScore.From(50), TraitScore.From(50)));
-        var vm = new TestIntroViewModel(repository);
+        var vm = new TestIntroViewModel(repository, new FakeProfileGrantStore());
 
         // Act
         await vm.LoadAsync();
@@ -66,7 +67,7 @@ public class TestIntroViewModelTests
         // never speculatively on ProfilePage.
         var repository = new FakeProfileRepository();
         repository.SeedAnswers(IpipItemBank.Items.Select(i => new KeyValuePair<int, int>(i.Number, 3)));
-        var vm = new TestIntroViewModel(repository);
+        var vm = new TestIntroViewModel(repository, new FakeProfileGrantStore());
 
         // Act
         await vm.LoadAsync();
@@ -79,7 +80,7 @@ public class TestIntroViewModelTests
     public async Task LoadAsync_OnAFreshInstall_ShouldNotShowProfile()
     {
         // Arrange
-        var vm = new TestIntroViewModel(new FakeProfileRepository());
+        var vm = new TestIntroViewModel(new FakeProfileRepository(), new FakeProfileGrantStore());
 
         // Act
         await vm.LoadAsync();
@@ -100,7 +101,7 @@ public class TestIntroViewModelTests
         await repository.SaveProfileAsync(new OceanProfile(
             TraitScore.From(50), TraitScore.From(50), TraitScore.From(50),
             TraitScore.From(50), TraitScore.From(50)));
-        var vm = new TestIntroViewModel(repository);
+        var vm = new TestIntroViewModel(repository, new FakeProfileGrantStore());
         await vm.LoadAsync();
 
         // Act — the person explicitly asked to retake (Settings → onboarding → finish).
@@ -121,7 +122,7 @@ public class TestIntroViewModelTests
         await repository.SaveProfileAsync(new OceanProfile(
             TraitScore.From(50), TraitScore.From(50), TraitScore.From(50),
             TraitScore.From(50), TraitScore.From(50)));
-        var vm = new TestIntroViewModel(repository);
+        var vm = new TestIntroViewModel(repository, new FakeProfileGrantStore());
 
         // Act
         await vm.LoadAsync();
@@ -137,7 +138,7 @@ public class TestIntroViewModelTests
         // Arrange
         var repository = new FakeProfileRepository();
         repository.SeedAnswers(IpipItemBank.Items.Select(i => new KeyValuePair<int, int>(i.Number, 3)));
-        var vm = new TestIntroViewModel(repository);
+        var vm = new TestIntroViewModel(repository, new FakeProfileGrantStore());
 
         // Act
         await vm.RetakeAsync();
@@ -157,12 +158,60 @@ public class TestIntroViewModelTests
             TraitScore.From(40), TraitScore.From(30));
         await repository.SaveProfileAsync(existing);
         repository.SeedAnswers(IpipItemBank.Items.Select(i => new KeyValuePair<int, int>(i.Number, 3)));
-        var vm = new TestIntroViewModel(repository);
+        var vm = new TestIntroViewModel(repository, new FakeProfileGrantStore());
 
         // Act
         await vm.RetakeAsync();
 
         // Assert
         (await repository.LoadProfileAsync()).Should().Be(existing);
+    }
+
+    // --- The completion bonus the intro promises. The server pays it once per device, so the
+    // promise has to disappear once it is spent (see IProfileGrantStore). ---
+
+    [Fact]
+    public void ShowsCompletionBonus_WhenTheBonusHasNotBeenSettled_ShouldBeTrue()
+    {
+        // Arrange
+        var grants = new FakeProfileGrantStore { CompletionBonusSettled = false };
+
+        // Act
+        var vm = new TestIntroViewModel(new FakeProfileRepository(), grants);
+
+        // Assert
+        vm.ShowsCompletionBonus.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task LoadAsync_WhenTheBonusWasSettledAfterThisPageWasBuilt_ShouldRaiseChangeForIt()
+    {
+        // Arrange — the flag is set by ProfileViewModel, not here, and this page is a cached Shell
+        // tab root: without a change notification the row keeps promising a spent bonus forever.
+        var grants = new FakeProfileGrantStore { CompletionBonusSettled = false };
+        var vm = new TestIntroViewModel(new FakeProfileRepository(), grants);
+        var raised = new List<string?>();
+        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        grants.CompletionBonusSettled = true;
+
+        // Act
+        await vm.LoadAsync();
+
+        // Assert
+        raised.Should().Contain(nameof(TestIntroViewModel.ShowsCompletionBonus));
+        vm.ShowsCompletionBonus.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ShowsCompletionBonus_WhenTheBonusHasAlreadyBeenSettled_ShouldBeFalse()
+    {
+        // Arrange
+        var grants = new FakeProfileGrantStore { CompletionBonusSettled = true };
+
+        // Act
+        var vm = new TestIntroViewModel(new FakeProfileRepository(), grants);
+
+        // Assert
+        vm.ShowsCompletionBonus.Should().BeFalse();
     }
 }

@@ -9,7 +9,9 @@ namespace CoreChoice.Presentation;
 /// someone resuming a partly answered test or retaking a finished one — the copy and the "start"
 /// control that react to that are the page's concern, not this view model's.
 /// </summary>
-public sealed partial class TestIntroViewModel(IProfileRepository repository) : ObservableObject
+public sealed partial class TestIntroViewModel(
+    IProfileRepository repository,
+    Services.IProfileGrantStore grantStore) : ObservableObject
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsResuming))]
@@ -29,6 +31,11 @@ public sealed partial class TestIntroViewModel(IProfileRepository repository) : 
     private bool retakeRequested;
 
     public int TotalCount => IpipItemBank.ItemCount;
+
+    /// <summary>Whether to show the intro's "finishing adds five more analyses" promise. The
+    /// server pays that bonus once per device, so for anyone retaking it is not true — and it was
+    /// being stated in bold regardless. See <see cref="Services.IProfileGrantStore"/>.</summary>
+    public bool ShowsCompletionBonus => !grantStore.CompletionBonusSettled;
 
     /// <summary>True when some but not all items are answered — distinct from a fresh install
     /// (zero answered) and a finished test (<see cref="TotalCount"/> answered).</summary>
@@ -50,6 +57,14 @@ public sealed partial class TestIntroViewModel(IProfileRepository repository) : 
 
         var profile = await repository.LoadProfileAsync(ct);
         HasExistingProfile = profile.IsPresent;
+
+        // ShowsCompletionBonus reads a device flag that something ELSE sets — ProfileViewModel,
+        // the moment the server tells it the bonus is spent. Nothing about this view model changes
+        // when that happens, and this page is a Shell tab root, so it is constructed once and its
+        // bindings are evaluated once: without this the row kept promising the bonus for the rest
+        // of the app's life, which is exactly what the device showed. LoadAsync runs on every
+        // appearance, so re-reading it here is what makes the promise disappear.
+        OnPropertyChanged(nameof(ShowsCompletionBonus));
     }
 
     /// <summary>Clears the fifty stored answers so the test can be retaken — the same

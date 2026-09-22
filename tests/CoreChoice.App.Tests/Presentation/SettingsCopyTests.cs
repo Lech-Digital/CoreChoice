@@ -17,14 +17,18 @@ public class SettingsCopyTests
     }
 
     [Fact]
-    public void AboutBody_Always_ShouldSayWhatItIsAndWhoMakesIt()
+    public void AboutBody_Always_ShouldSayWhatItIsAndNotClaimWhoMakesIt()
     {
         // Arrange & Act
         var copy = SettingsCopy.AboutBody;
 
-        // Assert — a real About, not just the caveat.
+        // Assert — a real About, not just the caveat. It used to add "built by adziusmaster, one
+        // person, not a company", which the owner removed as untrue: they are a solo developer,
+        // but there is a company. Nothing replaced it, so this asserts the claim stays gone rather
+        // than asserting some other wording that was never asked for.
         copy.Should().Contain("CoreChoice");
-        copy.Should().Contain("adziusmaster");
+        copy.Should().NotContainEquivalentOf("not a company");
+        copy.Should().NotContain("adziusmaster");
     }
 
     [Fact]

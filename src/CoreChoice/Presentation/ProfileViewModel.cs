@@ -11,7 +11,10 @@ namespace CoreChoice.Presentation;
 /// ledger being reachable at all, because a person who just spent ten minutes on this may be
 /// holding a phone with no signal.
 /// </summary>
-public sealed partial class ProfileViewModel(IProfileRepository repository, ICoinLedgerClient coinLedger)
+public sealed partial class ProfileViewModel(
+    IProfileRepository repository,
+    ICoinLedgerClient coinLedger,
+    Services.IProfileGrantStore grantStore)
     : ObservableObject
 {
     [ObservableProperty]
@@ -124,6 +127,14 @@ public sealed partial class ProfileViewModel(IProfileRepository repository, ICoi
             var grant = await coinLedger.ClaimProfileGrantAsync(ct);
             Balance = grant.Balance;
             GrantMessage = grant.Granted ? "You earned coins for finishing your profile." : null;
+
+            // This is the only place the app is ever told whether the once-per-device bonus is
+            // still there. Granted means it was just spent; "already-granted" means it was spent
+            // before. Either way the test's intro must stop promising it — see IProfileGrantStore.
+            // Any other refusal (an origin cap, say) is deliberately NOT recorded: that one can
+            // stop applying later, and the promise is still good.
+            if (grant.Granted || grant.Reason == "already-granted")
+                grantStore.CompletionBonusSettled = true;
         }
         catch (Exception) when (!ct.IsCancellationRequested)
         {

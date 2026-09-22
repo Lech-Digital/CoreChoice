@@ -32,7 +32,7 @@
                        FontFamily="LoraMedium" FontSize="27" LineHeight="1.28" CharacterSpacing="-0.2"
                        TextColor="{DynamicResource Ink}" Margin="0,0,0,8" />
 
-                <Label Text="Chosen for you from what you told us. Change it if it does not fit."
+                <Label Text="Chosen from what you told me. Change it if it does not fit."
                        FontFamily="DMSans" FontSize="14" LineHeight="1.55"
                        TextColor="{DynamicResource Muted}" Margin="0,0,0,18" />
 

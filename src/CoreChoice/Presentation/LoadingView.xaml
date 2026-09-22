@@ -22,7 +22,7 @@
                 <Label Text="{Binding WaitingLine}"
                        FontFamily="Lora" FontSize="26" LineHeight="1.36" CharacterSpacing="-0.15"
                        TextColor="{DynamicResource Ink}" LineBreakMode="WordWrap" />
-                <Label Text="It is reading who you are, not only what you asked."
+                <Label Text="I'm reading who you are, not only what you asked."
                        FontFamily="DMSans" FontSize="14" LineHeight="1.6"
                        TextColor="{DynamicResource Muted}" LineBreakMode="WordWrap" MaximumWidthRequest="290" />
             </VerticalStackLayout>

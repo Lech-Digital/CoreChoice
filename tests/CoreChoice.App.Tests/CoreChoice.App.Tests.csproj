@@ -38,6 +38,7 @@
     <Compile Include="..\..\src\CoreChoice\Services\ApiOptions.cs" Link="Linked\ApiOptions.cs" />
     <Compile Include="..\..\src\CoreChoice\Services\CoreChoiceApiClient.cs" Link="Linked\CoreChoiceApiClient.cs" />
     <Compile Include="..\..\src\CoreChoice\Services\VerdictLabel.cs" Link="Linked\VerdictLabel.cs" />
+    <Compile Include="..\..\src\CoreChoice\Services\IProfileGrantStore.cs" Link="Linked\IProfileGrantStore.cs" />
     <!-- Task 7: the personality test's view models. -->
     <Compile Include="..\..\src\CoreChoice\Presentation\TestIntroViewModel.cs" Link="Linked\TestIntroViewModel.cs" />
     <Compile Include="..\..\src\CoreChoice\Presentation\TestViewModel.cs" Link="Linked\TestViewModel.cs" />

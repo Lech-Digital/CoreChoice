@@ -21,9 +21,8 @@ public static class SettingsCopy
     /// </summary>
     public static string AboutBody =>
         "CoreChoice helps you decide between two options — not by predicting which is right, but by "
-        + "weighing what actually matters to you against how you tend to choose. It's built by "
-        + "adziusmaster, one person, not a company. It only knows what you tell it, so when someone "
-        + "else is involved, it has still only heard one side — yours.";
+        + "weighing what actually matters to you against how you tend to choose. It only knows what "
+        + "you tell it, so when someone else is involved, it has still only heard one side — yours.";
 
     /// <summary>Formats the version line from whatever the build actually produced — never a
     /// literal here, so this can't drift from the csproj's <c>ApplicationDisplayVersion</c>. The

@@ -100,6 +100,6 @@ public partial class TestPage : ContentPage
             "Nothing here is graded, and there is no right response, only an honest one.\n\n" +
             "Answer for how you usually are, not how you feel today and not how you would like to be.\n\n" +
             "Go with your first instinct. It tends to read truer than a considered one.\n\n" +
-            "You can stop anywhere; it remembers exactly which question you were on.",
+            "You can stop anywhere; I remember exactly which question you were on.",
             "Got it");
 }

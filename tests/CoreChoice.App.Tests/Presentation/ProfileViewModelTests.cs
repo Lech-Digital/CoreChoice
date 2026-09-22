@@ -1,6 +1,7 @@
 using CoreChoice.Application;
 using CoreChoice.Domain;
 using CoreChoice.Presentation;
+using CoreChoice.Services;
 using FluentAssertions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -20,7 +21,7 @@ public class ProfileViewModelTests
         repository.SeedAnswers(AllFiftyAnswered());
         var ledger = Substitute.For<ICoinLedgerClient>();
         ledger.ClaimProfileGrantAsync(default).ReturnsForAnyArgs(new GrantResult(true, 50, null));
-        var vm = new ProfileViewModel(repository, ledger);
+        var vm = new ProfileViewModel(repository, ledger, new FakeProfileGrantStore());
 
         // Act
         await vm.LoadAsync();
@@ -44,7 +45,7 @@ public class ProfileViewModelTests
             TraitScore.From(90), TraitScore.From(10)));
         var ledger = Substitute.For<ICoinLedgerClient>();
         ledger.ClaimProfileGrantAsync(default).ReturnsForAnyArgs(new GrantResult(false, 10, null));
-        var vm = new ProfileViewModel(repository, ledger);
+        var vm = new ProfileViewModel(repository, ledger, new FakeProfileGrantStore());
 
         // Act
         await vm.LoadAsync();
@@ -71,7 +72,7 @@ public class ProfileViewModelTests
             TraitScore.From(50), TraitScore.From(50)));
         var ledger = Substitute.For<ICoinLedgerClient>();
         ledger.ClaimProfileGrantAsync(default).ReturnsForAnyArgs(new GrantResult(false, 10, null));
-        var vm = new ProfileViewModel(repository, ledger);
+        var vm = new ProfileViewModel(repository, ledger, new FakeProfileGrantStore());
 
         // Act
         await vm.LoadAsync();
@@ -95,7 +96,7 @@ public class ProfileViewModelTests
         var saveCallsBefore = repository.SaveProfileCallCount;
         var ledger = Substitute.For<ICoinLedgerClient>();
         ledger.ClaimProfileGrantAsync(default).ReturnsForAnyArgs(new GrantResult(false, 50, "already-granted"));
-        var vm = new ProfileViewModel(repository, ledger);
+        var vm = new ProfileViewModel(repository, ledger, new FakeProfileGrantStore());
 
         // Act
         await vm.LoadAsync();
@@ -113,7 +114,7 @@ public class ProfileViewModelTests
         var repository = new FakeProfileRepository();
         repository.SeedAnswers(IpipItemBank.Items.Take(30).ToDictionary(i => i.Number, _ => 3));
         var ledger = Substitute.For<ICoinLedgerClient>();
-        var vm = new ProfileViewModel(repository, ledger);
+        var vm = new ProfileViewModel(repository, ledger, new FakeProfileGrantStore());
 
         // Act
         Func<Task> act = async () => await vm.LoadAsync();
@@ -131,7 +132,7 @@ public class ProfileViewModelTests
         repository.SeedAnswers(AllFiftyAnswered());
         var ledger = Substitute.For<ICoinLedgerClient>();
         ledger.ClaimProfileGrantAsync(default).ThrowsForAnyArgs(new HttpRequestException("offline"));
-        var vm = new ProfileViewModel(repository, ledger);
+        var vm = new ProfileViewModel(repository, ledger, new FakeProfileGrantStore());
 
         // Act
         await vm.LoadAsync();
@@ -149,7 +150,7 @@ public class ProfileViewModelTests
         // here cannot silently reintroduce a paywall on a ten-minute result.
         var repository = new FakeProfileRepository();
         repository.SeedAnswers(AllFiftyAnswered());
-        var vm = new ProfileViewModel(repository, new AlwaysThrowingCoinLedgerClient());
+        var vm = new ProfileViewModel(repository, new AlwaysThrowingCoinLedgerClient(), new FakeProfileGrantStore());
 
         // Act
         await vm.LoadAsync();
@@ -183,7 +184,7 @@ public class ProfileViewModelTests
 
         var ledger = Substitute.For<ICoinLedgerClient>();
         ledger.ClaimProfileGrantAsync(default).ThrowsForAnyArgs(failure);
-        var vm = new ProfileViewModel(repository, ledger);
+        var vm = new ProfileViewModel(repository, ledger, new FakeProfileGrantStore());
 
         // Act
         await vm.LoadAsync();
@@ -211,7 +212,7 @@ public class ProfileViewModelTests
             cts.Cancel();
             return new OperationCanceledException(cts.Token);
         });
-        var vm = new ProfileViewModel(repository, ledger);
+        var vm = new ProfileViewModel(repository, ledger, new FakeProfileGrantStore());
 
         // Act
         Func<Task> act = async () => await vm.LoadAsync(cts.Token);
@@ -229,7 +230,7 @@ public class ProfileViewModelTests
         var repository = new FakeProfileRepository();
         repository.SeedAnswers(AllFiftyAnswered());
         var ledger = Substitute.For<ICoinLedgerClient>();
-        var vm = new ProfileViewModel(repository, ledger);
+        var vm = new ProfileViewModel(repository, ledger, new FakeProfileGrantStore());
 
         // Act
         await vm.RetakeAsync();
@@ -257,7 +258,7 @@ public class ProfileViewModelTests
         var saveCallsBefore = repository.SaveProfileCallCount;
         var ledger = Substitute.For<ICoinLedgerClient>();
         ledger.ClaimProfileGrantAsync(default).ReturnsForAnyArgs(new GrantResult(false, 50, "already-granted"));
-        var vm = new ProfileViewModel(repository, ledger);
+        var vm = new ProfileViewModel(repository, ledger, new FakeProfileGrantStore());
 
         // Act
         await vm.LoadAsync();
@@ -283,7 +284,7 @@ public class ProfileViewModelTests
         var saveCallsBefore = repository.SaveProfileCallCount;
         var ledger = Substitute.For<ICoinLedgerClient>();
         ledger.ClaimProfileGrantAsync(default).ReturnsForAnyArgs(new GrantResult(false, 50, "already-granted"));
-        var vm = new ProfileViewModel(repository, ledger);
+        var vm = new ProfileViewModel(repository, ledger, new FakeProfileGrantStore());
 
         // Act
         await vm.LoadAsync();
@@ -306,7 +307,7 @@ public class ProfileViewModelTests
         var saveCallsBefore = repository.SaveProfileCallCount;
         var ledger = Substitute.For<ICoinLedgerClient>();
         ledger.ClaimProfileGrantAsync(default).ReturnsForAnyArgs(new GrantResult(false, 50, "already-granted"));
-        var vm = new ProfileViewModel(repository, ledger);
+        var vm = new ProfileViewModel(repository, ledger, new FakeProfileGrantStore());
 
         // Act
         await vm.LoadAsync();
@@ -328,7 +329,7 @@ public class ProfileViewModelTests
         await repository.SaveProfileAsync(existing);
         repository.SeedAnswers(AllFiftyAnswered());
         var ledger = Substitute.For<ICoinLedgerClient>();
-        var vm = new ProfileViewModel(repository, ledger);
+        var vm = new ProfileViewModel(repository, ledger, new FakeProfileGrantStore());
 
         // Act
         await vm.RetakeAsync();
@@ -337,4 +338,88 @@ public class ProfileViewModelTests
         (await repository.LoadProfileAsync()).Should().Be(existing);
         repository.SavedProfile.Should().Be(existing);
     }
+
+    // --- Recording that the once-per-device completion bonus is spent. This is the only moment
+    // the app is told, so getting the condition wrong either keeps promising coins that will
+    // never arrive, or silently withdraws a promise that is still good. ---
+
+    [Fact]
+    public async Task LoadAsync_WhenTheGrantIsAwarded_ShouldRecordTheBonusAsSettled()
+    {
+        // Arrange
+        var repository = new FakeProfileRepository();
+        repository.SeedAnswers(AllFiftyAnswered());
+        var ledger = Substitute.For<ICoinLedgerClient>();
+        ledger.ClaimProfileGrantAsync(Arg.Any<CancellationToken>())
+            .Returns(new GrantResult(true, 12, null));
+        var grants = new FakeProfileGrantStore();
+        var vm = new ProfileViewModel(repository, ledger, grants);
+
+        // Act
+        await vm.LoadAsync();
+
+        // Assert
+        grants.CompletionBonusSettled.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task LoadAsync_WhenTheGrantWasAlreadyClaimed_ShouldRecordTheBonusAsSettled()
+    {
+        // Arrange
+        var repository = new FakeProfileRepository();
+        repository.SeedAnswers(AllFiftyAnswered());
+        var ledger = Substitute.For<ICoinLedgerClient>();
+        ledger.ClaimProfileGrantAsync(Arg.Any<CancellationToken>())
+            .Returns(new GrantResult(false, 7, "already-granted"));
+        var grants = new FakeProfileGrantStore();
+        var vm = new ProfileViewModel(repository, ledger, grants);
+
+        // Act
+        await vm.LoadAsync();
+
+        // Assert
+        grants.CompletionBonusSettled.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task LoadAsync_WhenTheGrantIsRefusedForAnotherReason_ShouldLeaveTheBonusUnsettled()
+    {
+        // Arrange — an origin cap can stop applying later, so the promise is still good.
+        var repository = new FakeProfileRepository();
+        repository.SeedAnswers(AllFiftyAnswered());
+        var ledger = Substitute.For<ICoinLedgerClient>();
+        ledger.ClaimProfileGrantAsync(Arg.Any<CancellationToken>())
+            .Returns(new GrantResult(false, 3, "origin-cap"));
+        var grants = new FakeProfileGrantStore();
+        var vm = new ProfileViewModel(repository, ledger, grants);
+
+        // Act
+        await vm.LoadAsync();
+
+        // Assert
+        grants.CompletionBonusSettled.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task LoadAsync_WhenTheLedgerThrows_ShouldLeaveTheBonusUnsettled()
+    {
+        // Arrange
+        var repository = new FakeProfileRepository();
+        repository.SeedAnswers(AllFiftyAnswered());
+        var grants = new FakeProfileGrantStore();
+        var vm = new ProfileViewModel(repository, new AlwaysThrowingCoinLedgerClient(), grants);
+
+        // Act
+        await vm.LoadAsync();
+
+        // Assert
+        grants.CompletionBonusSettled.Should().BeFalse();
+    }
+}
+
+/// <summary>In-memory <see cref="IProfileGrantStore"/> — the completion bonus is a device flag,
+/// so a test needs to set it, read it back, and start from "not yet settled".</summary>
+internal sealed class FakeProfileGrantStore : IProfileGrantStore
+{
+    public bool CompletionBonusSettled { get; set; }
 }
