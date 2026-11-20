@@ -121,7 +121,8 @@ The keystore lives at `~/keystores/corechoice-upload.jks` with its password in
 `~/keystores/corechoice-upload.pass.txt` (mode 600), both OUTSIDE the repo. The csproj's
 signing block activates only for a Release Android build with `CORECHOICE_KEYSTORE_PASS`
 set, so a Debug build is unaffected and a Release build without the password fails loudly
-rather than quietly shipping an unsigned artifact.
+rather than quietly shipping an unsigned artifact. On the Linux dev box `~/keystores` links to `~/dev/secrets/keystores` (mode 700),
+so the same commands work there.
 
 ```sh
 export CORECHOICE_KEYSTORE_PASS=$(cat ~/keystores/corechoice-upload.pass.txt)
