@@ -36,7 +36,8 @@ internal static class EvalHarness
         string? context,
         string persona,
         RelationshipContext relationshipContext,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? language = null)
     {
         var apiKey = Environment.GetEnvironmentVariable(ApiKeyVariable);
         if (string.IsNullOrWhiteSpace(apiKey))
@@ -62,7 +63,7 @@ internal static class EvalHarness
             ?? throw new InvalidOperationException($"No active prompt for persona '{persona}'.");
 
         var assembled = PromptAssembler.Assemble(
-            prompt.Template, OceanProfile.None, DecisionWeight.From(3), dilemma, relationshipContext);
+            prompt.Template, OceanProfile.None, DecisionWeight.From(3), dilemma, relationshipContext, language);
 
         using var http = new HttpClient
         {
