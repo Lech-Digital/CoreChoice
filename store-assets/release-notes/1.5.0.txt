@@ -1,0 +1,14 @@
+<en-US>
+CoreChoice now speaks Polish. The whole app — the test, your result, the advisors and every answer — follows your phone's language, or choose one yourself in Settings → Language.
+
+Answers come back in the language you chose, whatever language you ask in. Your options keep exactly the words you gave them.
+
+Dates, plurals and the personality test's fifty statements read naturally in Polish, not word for word.
+</en-US>
+<pl-PL>
+CoreChoice mówi teraz po polsku. Cała aplikacja — test, twój wynik, doradcy i każda odpowiedź — działa w języku telefonu, a w Ustawieniach → Język możesz wybrać inny.
+
+Odpowiedzi dostajesz w wybranym języku, niezależnie od tego, w jakim pytasz. Twoje opcje zostają dokładnie w takich słowach, w jakich je zapisujesz.
+
+Daty, liczby i pięćdziesiąt stwierdzeń testu brzmią po polsku naturalnie, a nie jak tłumaczenie słowo w słowo.
+</pl-PL>
