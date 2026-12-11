@@ -68,13 +68,12 @@ public sealed partial class AnswerDetailViewModel(IDecisionHistory history) : Ob
     /// third option once a three-option analysis is reopened. <see cref="OptionA"/> and
     /// <see cref="OptionB"/> above are kept for whatever else still reads them, but this is the
     /// one that never drops an option to fit a fixed pair.</summary>
-    public string OptionsSummary => Decision is null ? string.Empty : string.Join(" vs ", Decision.Dilemma.Options);
+    public string OptionsSummary => Decision is null ? string.Empty : DateLabels.JoinOptions(Decision.Dilemma.Options);
 
     public string Context => Decision?.Dilemma.Context ?? string.Empty;
 
     public bool HasContext => !string.IsNullOrEmpty(Context);
 
-    private const string AskedAtPattern = "MMM d, yyyy 'at' h:mm tt";
 
     /// <summary>Converts to the person's own local time before formatting — see
     /// <see cref="PastDecisionRow"/>'s own doc for why: <see cref="PastDecision.AskedAt"/> is
@@ -88,7 +87,7 @@ public sealed partial class AnswerDetailViewModel(IDecisionHistory history) : Ob
     /// asserting against <see cref="TimeZoneInfo.Local"/> would not catch this bug on a test
     /// runner that happens to sit in UTC.</summary>
     internal static string FormatAskedAt(DateTimeOffset askedAt, TimeZoneInfo timeZone) =>
-        TimeZoneInfo.ConvertTime(askedAt, timeZone).ToString(AskedAtPattern, System.Globalization.CultureInfo.InvariantCulture);
+        DateLabels.Format(askedAt, timeZone, withYear: true);
 
     public async Task LoadAsync(long id, CancellationToken ct = default)
     {

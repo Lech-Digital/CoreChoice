@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="clr-namespace:CoreChoice.Localization"
              xmlns:presentation="clr-namespace:CoreChoice.Presentation"
              xmlns:controls="clr-namespace:CoreChoice.Presentation.Controls"
              x:Class="CoreChoice.Presentation.TestPage"
@@ -31,7 +32,7 @@
 
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,2">
                     <Label x:Name="BackLabel" Grid.Column="0"
-                           Text="‹ Back"
+                           Text="{loc:Translate TestBack}"
                            IsVisible="{Binding CanGoBack}"
                            FontFamily="DMSans" FontSize="13" TextColor="{DynamicResource Faint}"
                            MinimumHeightRequest="44" MinimumWidthRequest="44"
@@ -54,7 +55,7 @@
                         </Label.GestureRecognizers>
                     </Label>
                     <Label x:Name="PauseLabel" Grid.Column="3"
-                           Text="Pause"
+                           Text="{loc:Translate TestPause}"
                            FontFamily="DMSans" FontSize="13" TextColor="{DynamicResource Faint}"
                            MinimumHeightRequest="44" MinimumWidthRequest="44"
                            VerticalTextAlignment="Center" HorizontalTextAlignment="End">
@@ -75,7 +76,7 @@
                     </Grid>
                 </Grid>
 
-                <Label Text="How accurately does each describe you?"
+                <Label Text="{loc:Translate TestInstruction}"
                        FontFamily="DMSans" FontSize="12" TextColor="{DynamicResource Faint}"
                        Margin="0,0,0,24" />
 
@@ -143,8 +144,8 @@
                 </VerticalStackLayout>
 
                 <Grid ColumnDefinitions="*,*" Margin="0,12,0,0">
-                    <Label Grid.Column="0" Text="Very inaccurate" FontFamily="DMSans" FontSize="11.5" TextColor="{DynamicResource Muted}" />
-                    <Label Grid.Column="1" Text="Very accurate" FontFamily="DMSans" FontSize="11.5" TextColor="{DynamicResource Muted}" HorizontalTextAlignment="End" />
+                    <Label Grid.Column="0" Text="{loc:Translate TestVeryInaccurate}" FontFamily="DMSans" FontSize="11.5" TextColor="{DynamicResource Muted}" />
+                    <Label Grid.Column="1" Text="{loc:Translate TestVeryAccurate}" FontFamily="DMSans" FontSize="11.5" TextColor="{DynamicResource Muted}" HorizontalTextAlignment="End" />
                 </Grid>
 
             </VerticalStackLayout>
@@ -153,7 +154,7 @@
         <controls:PageShell.Footer>
             <Button x:Name="AdvanceButton"
                     Style="{StaticResource PrimaryButton}"
-                    Text="Next three"
+                    Text="{loc:Translate TestNextThree}"
                     IsEnabled="{Binding CanAdvance}"
                     Clicked="OnAdvanceClicked"
                     Margin="0,12,0,0" />

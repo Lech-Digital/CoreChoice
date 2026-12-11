@@ -1,4 +1,5 @@
 using CoreChoice.Domain;
+using CoreChoice.Localization;
 
 namespace CoreChoice.Presentation;
 
@@ -74,7 +75,7 @@ public static class ProfileTraitSummaryComposer
         Trait.Openness, Trait.Conscientiousness, Trait.Extraversion, Trait.Agreeableness, Trait.Neuroticism,
     ];
 
-    public static string Compose(Trait trait, TraitScore score) => Passages[trait][LevelOf(score)].Text;
+    public static string Compose(Trait trait, TraitScore score) => TextOf(trait, LevelOf(score));
 
     public static PassageTier TierOf(Trait trait, TraitScore score) => Passages[trait][LevelOf(score)].Tier;
 
@@ -87,15 +88,20 @@ public static class ProfileTraitSummaryComposer
         {
             var level = LevelOf(profile[trait]);
             var passage = Passages[trait][level];
-            return new TraitPassage(trait, trait.ToString(), level, passage.Tier, passage.Text);
+            return new TraitPassage(trait, TraitNames.Display(trait), level, passage.Tier, TextOf(trait, level));
         }).ToArray();
 
-    private static TraitLevel LevelOf(TraitScore score) => score.DisplayBand() switch
+    // The same cut-points as TraitDisplayBand.DisplayBand ("Very low"/"Low" up to 35, "Moderate"
+    // up to 65), read from the number rather than from the label, which is now in two languages.
+    private static TraitLevel LevelOf(TraitScore score) => score.Value switch
     {
-        "Very low" or "Low" => TraitLevel.Low,
-        "Moderate" => TraitLevel.Moderate,
-        _ => TraitLevel.High, // "High" or "Very high"
+        <= 35 => TraitLevel.Low,
+        <= 65 => TraitLevel.Moderate,
+        _ => TraitLevel.High,
     };
+
+    private static string TextOf(Trait trait, TraitLevel level) =>
+        Lang.IsPolish ? PolishTexts[trait][level] : Passages[trait][level].Text;
 
     private sealed record Passage(PassageTier Tier, string Text);
 
@@ -220,6 +226,57 @@ public static class ProfileTraitSummaryComposer
                 "to settle. The study that found it also found its own limit: how indecisive you " +
                 "feel predicts that difficulty better than this score does. It is not a predictor " +
                 "of putting things off, despite the intuition that it would be."),
+        },
+    };
+
+    // Polish texts for the same fifteen passages. The tier (established or interpretation) comes
+    // from the English table above, so a translation can never move a passage between headings.
+    private static readonly Dictionary<Trait, Dictionary<TraitLevel, string>> PolishTexts = new()
+    {
+        [Trait.Openness] = new()
+        {
+            [TraitLevel.Low] =
+                "Niski wynik w tej skali idzie w parze z nieco mniejszym apetytem na ryzyko. To jedno odkrycie odczytane od drugiej strony, z tą samą umiarkowaną siłą, i nic więcej o tym, jak podejmujesz decyzje, nie ustalono na tym krańcu skali.",
+            [TraitLevel.Moderate] =
+                "Wynik środkowy oznacza, że test nie umieszcza cię ani bliżej nowego, ani bliżej znanego, i nic tu nie jest ustalone. Każde odkrycie w tej skali mierzy się od jednego krańca do drugiego, więc samego środka nigdy nie badano jako takiego.",
+            [TraitLevel.High] =
+                "Wysoki wynik w tej skali idzie w parze z nieco większym apetytem na ryzyko. To najwyraźniejszy związek między którąkolwiek z tych pięciu cech a gotowością do ryzyka, ustalony na 69 125 osobach — i wciąż umiarkowany: korelacja 0,30, a wszystkie pięć cech razem wyjaśnia 22% różnic w apetycie na ryzyko między ludźmi. To skłonność, którą warto sprawdzić na sobie, a nie opis ciebie.",
+        },
+        [Trait.Conscientiousness] = new()
+        {
+            [TraitLevel.Low] =
+                "Niski wynik w tej skali idzie w parze z odkładaniem decyzji — to samo odkrycie odczytane od drugiej strony i jedno z najsilniejszych w tej dziedzinie. Obie jego strony opierają się na samoopisie, więc część tego, co mierzy, to dwa sposoby zadania tego samego pytania, a nie przyczyna i skutek. Nie mówi nic o tym, czy decyzje, które podejmujesz, są dobre, a popularne twierdzenia o kosztach utopionych i impulsywności nie mają żadnych dowodów.",
+            [TraitLevel.Moderate] =
+                "Mocne odkrycie w tej skali to korelacja mierzona od krańca do krańca, więc wynik środkowy leży poza nim i nie ma tu nic ustalonego do powiedzenia. Taki wynik najłatwiej też zmienia się przy powtórce testu, więc lepiej czytać go jako brak wyraźnego umiejscowienia niż jako sposób podejmowania decyzji.",
+            [TraitLevel.High] =
+                "Wysoki wynik w tej skali idzie w parze z nieodkładaniem decyzji i w 691 korelacjach to najsilniejszy i najstabilniejszy związek w całym tym obszarze badań. Nie znaczy to, że decydujesz lepiej: to, jak rozważnie ktoś myśli, przewiduje jakość jego decyzji tylko w niewielkim stopniu, przy korelacji 0,11. Przewiduje natomiast, że decyzja w ogóle zapadnie.",
+        },
+        [Trait.Extraversion] = new()
+        {
+            [TraitLevel.Low] =
+                "Na tym krańcu skali nic nie zostało ustalone. Jedno z możliwych odczytań, bez dowodów: spór ze sobą może toczyć się, zanim ktokolwiek inny usłyszy o wyborze, więc do innych trafia już decyzja, a nie pytanie.",
+            [TraitLevel.Moderate] =
+                "Na żadnym krańcu tej skali nic nie jest ustalone, a wynik środkowy ma za sobą jeszcze mniej niż krańce. Ani badania, ani ten test nie mówią nic o tym, jak omawiasz decyzje z innymi.",
+            [TraitLevel.High] =
+                "Na tym krańcu skali nie ustalono żadnego wzorca decyzyjnego. Szybsze decyzje, pewniejsze, bardziej towarzyski sposób wybierania: każdej z tych rzeczy szukano i żadna się nie potwierdziła. Jedno z możliwych odczytań mimo to, bez żadnych podstaw: wybór może nie wydawać się do końca prawdziwy, dopóki nie padnie na głos przy kimś.",
+        },
+        [Trait.Agreeableness] = new()
+        {
+            [TraitLevel.Low] =
+                "Na tym krańcu również nic nie jest ustalone, a odwrotne twierdzenie — że niski wynik oznacza lekceważenie tego, czego chcą inni — upada z tego samego powodu co twierdzenie o wysokim wyniku. To, ile cudzej rady ktoś przyjmuje, zmierzone na 17 296 osobach, zależy od tego, co myśli o doradcy, a nie od cech, które ma.",
+            [TraitLevel.Moderate] =
+                "Wynik środkowy leży tu w najmniej wiarygodnej części skali, na cesze, która najmniej mówi o podejmowaniu decyzji. Nie ma nic ustalonego do przekazania i nic, co warto by wymyślać.",
+            [TraitLevel.High] =
+                "Oczywiste byłoby powiedzieć tu, że chętniej przyjmujesz rady innych — ale właśnie to jedno twierdzenie badania wykluczają. Największe badanie przyjmowania rad, obejmujące 17 296 osób, nie znalazło żadnej cechy, która by na to wpływała. Ludzie przesuwają swoje zdanie średnio o około 39% w stronę otrzymanej rady, a tę liczbę zmienia to, jak dobrze oceniają doradcę.",
+        },
+        [Trait.Neuroticism] = new()
+        {
+            [TraitLevel.Low] =
+                "Odkrycie dotyczące niezdecydowania mierzy się na drugim krańcu tej skali, a na tym nic nie zostało ustalone. Jedno z możliwych odczytań, bez dowodów: podjęta decyzja może po prostu przestać zaprzątać ci głowę, co jest spokojniejsze od alternatywy, choć wcale nie bardziej słuszne.",
+            [TraitLevel.Moderate] =
+                "Jedyne odkrycie w tej skali biegnie od krańca do krańca i nie mówi nic szczególnego o jej środku. Taki wynik może przy powtórce przesunąć się w każdą stronę, więc to wątła podstawa do jakichkolwiek odczytań.",
+            [TraitLevel.High] =
+                "Wysoki wynik w tej skali to najsilniejszy związek osobowości z trudnością w podejmowaniu decyzji. Badanie, które go wykazało, wskazało też jego granicę: to, jak niezdecydowanie się czujesz, przewiduje tę trudność lepiej niż ten wynik. Wbrew intuicji nie przewiduje on odkładania spraw na później.",
         },
     };
 }

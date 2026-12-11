@@ -938,4 +938,84 @@ public class ApiClientTests
         // Assert
         await act.Should().ThrowAsync<DecisionUnavailableException>();
     }
+
+    // ===== Language (1.5.0) =====
+    //
+    // Every request that makes the model write something carries the app's language; the persona
+    // list asks for it as a query parameter. Older servers ignore both, which is why each is
+    // optional on the server side.
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("pl")]
+    public async Task AnalyseAsync_ShouldSendTheAppLanguage(string code)
+    {
+        using var _ = CoreChoice.Localization.Lang.Use(code);
+        var handler = new StubHttpMessageHandler(StubHttpMessageHandler.Json(DecisionResponseJson));
+
+        await Build(handler).AnalyseAsync(RequestWith(ScoredProfile));
+
+        using var body = JsonDocument.Parse(handler.RequestBodies.Single());
+        body.RootElement.GetProperty("language").GetString().Should().Be(code);
+    }
+
+    [Fact]
+    public async Task ReviseAsync_ShouldSendTheAppLanguage()
+    {
+        using var _ = CoreChoice.Localization.Lang.Use("pl");
+        var handler = new StubHttpMessageHandler(StubHttpMessageHandler.Json(DecisionResponseJson));
+
+        await Build(handler).ReviseAsync(ReviseRequestWith(Guid.NewGuid()));
+
+        using var body = JsonDocument.Parse(handler.RequestBodies.Single());
+        body.RootElement.GetProperty("language").GetString().Should().Be("pl");
+    }
+
+    [Fact]
+    public async Task FrameAsync_ShouldSendTheAppLanguage()
+    {
+        using var _ = CoreChoice.Localization.Lang.Use("pl");
+        var handler = new StubHttpMessageHandler(StubHttpMessageHandler.Json(
+            """{"framingId":"11111111-1111-1111-1111-111111111111","options":["Opcja A","Opcja B"],"interpersonal":false,"contextThin":false,"contextPrompt":null,"balance":4}"""));
+
+        await Build(handler).FrameAsync("Nie wiem, co zrobić.");
+
+        using var body = JsonDocument.Parse(handler.RequestBodies.Single());
+        body.RootElement.GetProperty("language").GetString().Should().Be("pl");
+    }
+
+    [Fact]
+    public async Task GetPersonasAsync_ShouldAskForTheAppLanguage()
+    {
+        using var _ = CoreChoice.Localization.Lang.Use("pl");
+        var handler = new StubHttpMessageHandler(StubHttpMessageHandler.Json("""[]"""));
+
+        await Build(handler).GetPersonasAsync();
+
+        handler.Requests.Single().RequestUri!.Query.Should().Be("?lang=pl");
+    }
+
+    [Fact]
+    public async Task GetPersonasAsync_InPolish_FromAServerThatOnlySpeaksEnglish_ShouldUseTheLocalPolishName()
+    {
+        using var _ = CoreChoice.Localization.Lang.Use("pl");
+        var handler = new StubHttpMessageHandler(StubHttpMessageHandler.Json(
+            """[{"id":"devils-advocate","displayName":"Devil's Advocate","description":"Argues the other side."}]"""));
+
+        var personas = await Build(handler).GetPersonasAsync();
+
+        personas.Single().DisplayName.Should().Be("Adwokat diabła");
+    }
+
+    [Fact]
+    public async Task GetPersonasAsync_InPolish_FromAServerThatTranslates_ShouldKeepTheServerName()
+    {
+        using var _ = CoreChoice.Localization.Lang.Use("pl");
+        var handler = new StubHttpMessageHandler(StubHttpMessageHandler.Json(
+            """[{"id":"devils-advocate","displayName":"Adwokat diabła (serwer)","description":"Opis."}]"""));
+
+        var personas = await Build(handler).GetPersonasAsync();
+
+        personas.Single().DisplayName.Should().Be("Adwokat diabła (serwer)");
+    }
 }

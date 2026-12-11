@@ -1,4 +1,5 @@
 using CoreChoice.Domain;
+using CoreChoice.Localization;
 
 namespace CoreChoice.Presentation;
 
@@ -34,7 +35,46 @@ public static class WaitingLineComposer
     ];
 
     /// <summary>Shown when there is no profile to draw a trait from at all.</summary>
-    private const string NeutralLine = "Weighing this from a few different angles.";
+    private static string NeutralLine => Lang.Pick(
+        "Weighing this from a few different angles.", "Rozważam to z kilku różnych stron.");
+
+    // Polish needs each phrase in the grammatical case its slot in the sentence takes, so it has
+    // its own three tables rather than translations of the English ones.
+    private static readonly Dictionary<Trait, string> PolishTraitAccusative = new()
+    {
+        [Trait.Openness] = "twoją otwartość",
+        [Trait.Conscientiousness] = "twoją sumienność",
+        [Trait.Extraversion] = "twoją ekstrawersję",
+        [Trait.Agreeableness] = "twoją ugodowość",
+        [Trait.Neuroticism] = "twoją neurotyczność",
+    };
+
+    private static readonly Dictionary<Trait, string> PolishHighPullAccusative = new()
+    {
+        [Trait.Openness] = "pokusę stałej pensji",
+        [Trait.Conscientiousness] = "pokusę, by odejść, póki jeszcze można",
+        [Trait.Extraversion] = "urok cichego pokoju",
+        [Trait.Agreeableness] = "pokusę, by postawić siebie na pierwszym miejscu",
+        [Trait.Neuroticism] = "pokusę, by podejść do tego spokojnie",
+    };
+
+    private static readonly Dictionary<Trait, string> PolishHighPullInstrumental = new()
+    {
+        [Trait.Openness] = "z pokusą stałej pensji",
+        [Trait.Conscientiousness] = "z pokusą, by odejść, póki jeszcze można",
+        [Trait.Extraversion] = "z urokiem cichego pokoju",
+        [Trait.Agreeableness] = "z pokusą, by postawić siebie na pierwszym miejscu",
+        [Trait.Neuroticism] = "z pokusą, by podejść do tego spokojnie",
+    };
+
+    private static readonly Dictionary<Trait, string> PolishLowPullInstrumental = new()
+    {
+        [Trait.Openness] = "z tym, ile może być warta nowa szansa",
+        [Trait.Conscientiousness] = "z wysiłkiem dokończenia tego, co masz",
+        [Trait.Extraversion] = "z tym, co może ci dać pokój pełen ludzi",
+        [Trait.Agreeableness] = "z wygodą zachowania spokoju",
+        [Trait.Neuroticism] = "z sygnałem, że coś naprawdę jest nie tak",
+    };
 
     private static readonly Dictionary<Trait, string> TraitName = new()
     {
@@ -91,6 +131,13 @@ public static class WaitingLineComposer
         // case): naming it "your {trait}" would credit the person with a quality they are short
         // on, so the low pole's own pull (HighCounterPull, from the other direction's point of
         // view) becomes the force, weighed against what the high pole would have valued.
+        if (Lang.IsPolish)
+        {
+            return dominant.Dev > 0
+                ? $"Zestawiam {PolishTraitAccusative[trait]} {PolishHighPullInstrumental[trait]}."
+                : $"Zestawiam {PolishHighPullAccusative[trait]} {PolishLowPullInstrumental[trait]}.";
+        }
+
         return dominant.Dev > 0
             ? $"Weighing your {TraitName[trait]} against {HighCounterPull[trait]}."
             : $"Weighing {HighCounterPull[trait]} against {LowCounterPull[trait]}.";

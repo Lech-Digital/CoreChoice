@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CoreChoice.Application;
+using CoreChoice.Localization;
 
 namespace CoreChoice.Presentation;
 
@@ -52,6 +53,9 @@ public sealed partial class CoinsViewModel(IBillingService billing, ICoinLedgerC
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanBuy))]
     [NotifyPropertyChangedFor(nameof(TenAnalysesCount))]
+    [NotifyPropertyChangedFor(nameof(TenAnalysesLabel))]
+    [NotifyPropertyChangedFor(nameof(ThirtyAnalysesLabel))]
+    [NotifyPropertyChangedFor(nameof(HundredAnalysesLabel))]
     [NotifyPropertyChangedFor(nameof(TenDisplayPrice))]
     [NotifyPropertyChangedFor(nameof(ThirtyAnalysesCount))]
     [NotifyPropertyChangedFor(nameof(ThirtyDisplayPrice))]
@@ -75,6 +79,12 @@ public sealed partial class CoinsViewModel(IBillingService billing, ICoinLedgerC
     public string ThirtyDisplayPrice => FindPack(ThirtyAnalysesProductId)?.DisplayPrice ?? string.Empty;
     public int HundredAnalysesCount => FindPack(HundredAnalysesProductId)?.Analyses ?? 100;
     public string HundredDisplayPrice => FindPack(HundredAnalysesProductId)?.DisplayPrice ?? string.Empty;
+
+    /// <summary>"10 analyses" / "10 analiz": counted nouns go through <see cref="CountedNoun"/>,
+    /// never a StringFormat, because Polish has three plural forms.</summary>
+    public string TenAnalysesLabel => CountedNoun.Analyses(TenAnalysesCount, Lang.Code);
+    public string ThirtyAnalysesLabel => CountedNoun.Analyses(ThirtyAnalysesCount, Lang.Code);
+    public string HundredAnalysesLabel => CountedNoun.Analyses(HundredAnalysesCount, Lang.Code);
 
     private AnalysisPack? FindPack(string productId) =>
         Packs.FirstOrDefault(p => p.ProductId == productId);
@@ -196,7 +206,7 @@ public sealed partial class CoinsViewModel(IBillingService billing, ICoinLedgerC
         }
         catch (Exception)
         {
-            Message = "The purchase could not be started.";
+            Message = AppResources.Get("CoinsPurchaseNotStarted");
             return;
         }
 
@@ -214,7 +224,7 @@ public sealed partial class CoinsViewModel(IBillingService billing, ICoinLedgerC
         }
         catch (Exception)
         {
-            Message = "That could not be completed. If you were charged, it will be refunded automatically.";
+            Message = AppResources.Get("CoinsPurchaseFailed");
             return;
         }
 
@@ -276,7 +286,7 @@ public sealed partial class CoinsViewModel(IBillingService billing, ICoinLedgerC
             }
             catch (Exception)
             {
-                RedeemMessage = "That could not be checked right now. Please try again in a moment.";
+                RedeemMessage = AppResources.Get("CoinsRedeemUnavailable");
                 return;
             }
 
@@ -318,30 +328,32 @@ public sealed partial class CoinsViewModel(IBillingService billing, ICoinLedgerC
     /// </summary>
     private static string DescribePurchaseRefusal(string? reason) => reason switch
     {
-        "purchase-not-found" =>
-            "We could not verify that purchase. If you were charged, it will be refunded automatically.",
-        "purchase-cancelled" => "That purchase was cancelled, so nothing was charged.",
-        "purchase-pending" =>
-            "Your payment has not gone through yet. Some payment methods take a while, and some need " +
-            "one last step from you to finish — check your payment app if you're not sure. The " +
-            "analyses will be added as soon as it completes.",
-        "purchase-already-consumed" => "That purchase has already been claimed and cannot be redeemed again.",
-        "already-redeemed" => "That purchase has already been redeemed on a different device.",
-        "unknown-product" =>
-            "That item isn't available from us yet. Please try again later.",
-        _ => "That could not be completed.",
+        "purchase-not-found" => AppResources.Get("PurchaseNotFound"),
+        "purchase-cancelled" => AppResources.Get("PurchaseCancelled"),
+        "purchase-pending" => AppResources.Get("PurchasePending"),
+        "purchase-already-consumed" => AppResources.Get("PurchaseAlreadyConsumed"),
+        "already-redeemed" => AppResources.Get("PurchaseAlreadyRedeemed"),
+        "unknown-product" => AppResources.Get("PurchaseUnknownProduct"),
+        _ => AppResources.Get("PurchaseGenericFailure"),
     };
 
     private static string DescribeRedemption(PromoRedemptionResult result) => result.Outcome switch
     {
-        PromoRedemptionOutcome.Redeemed => result.CoinsGranted == 1
-            ? $"Added 1 analysis. Balance is now {result.Balance}."
-            : $"Added {result.CoinsGranted} analyses. Balance is now {result.Balance}.",
-        PromoRedemptionOutcome.InvalidCode => "That code was not recognised.",
-        PromoRedemptionOutcome.RevokedCode => "That code has been revoked and can no longer be used.",
-        PromoRedemptionOutcome.ExpiredCode => "That code has expired.",
-        PromoRedemptionOutcome.AlreadyRedeemed => "That code has already been used on this device.",
-        PromoRedemptionOutcome.Malformed => result.Detail ?? "That code is not valid.",
-        _ => "That code could not be redeemed.",
+        PromoRedemptionOutcome.Redeemed => AppResources.Format(
+            "PromoAdded", AddedAnalyses(result.CoinsGranted), result.Balance),
+        PromoRedemptionOutcome.InvalidCode => AppResources.Get("PromoInvalid"),
+        PromoRedemptionOutcome.RevokedCode => AppResources.Get("PromoRevoked"),
+        PromoRedemptionOutcome.ExpiredCode => AppResources.Get("PromoExpired"),
+        PromoRedemptionOutcome.AlreadyRedeemed => AppResources.Get("PromoAlreadyUsed"),
+        // The server's own detail is English prose; a Polish reader gets the fixed sentence.
+        PromoRedemptionOutcome.Malformed => Lang.IsPolish || result.Detail is null
+            ? AppResources.Get("PromoMalformed")
+            : result.Detail,
+        _ => AppResources.Get("PromoGenericFailure"),
     };
+
+    /// <summary>The object of "Added …": Polish puts a single analysis in the accusative
+    /// ("Dodano 1 analizę"), which the nominative counted form does not give.</summary>
+    private static string AddedAnalyses(int count) =>
+        $"{count} {CountedNoun.Pick(count, Lang.Code, en: ("analysis", "analyses"), pl: ("analizę", "analizy", "analiz"))}";
 }

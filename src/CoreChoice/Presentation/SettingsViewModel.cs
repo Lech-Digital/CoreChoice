@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CoreChoice.Application;
 using CoreChoice.Domain;
 using CoreChoice.Services;
+using CoreChoice.Localization;
 
 namespace CoreChoice.Presentation;
 
@@ -25,15 +26,16 @@ public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly IThemeStore _themeStore;
     private readonly IProfileRepository _repository;
+    private readonly ILanguageStore _languageStore;
 
     /// <summary>The three palettes offered today, in display order. Copy is approved verbatim;
     /// the hex pair is each palette's own dark-form ground and accent, used only to paint its
     /// swatch — see <see cref="PaletteOption"/>'s own doc.</summary>
     public IReadOnlyList<PaletteOption> Palettes { get; } =
     [
-        new(Palette.Considered, "Considered", "Clear and awake", "#0A0D0D", "#4FD1C5"),
-        new(Palette.Composed, "Composed", "Cool and quiet", "#0E1114", "#82A9DC"),
-        new(Palette.Still, "Still", "Soft and low-contrast", "#101017", "#B7A6E9"),
+        new(Palette.Considered, Lang.Pick("Considered", "Rozważna"), Lang.Pick("Clear and awake", "Wyraźna i rześka"), "#0A0D0D", "#4FD1C5"),
+        new(Palette.Composed, Lang.Pick("Composed", "Opanowana"), Lang.Pick("Cool and quiet", "Chłodna i spokojna"), "#0E1114", "#82A9DC"),
+        new(Palette.Still, Lang.Pick("Still", "Wyciszona"), Lang.Pick("Soft and low-contrast", "Miękka, o niskim kontraście"), "#101017", "#B7A6E9"),
     ];
 
     // Named accessors rather than indexer bindings ("Palettes[0]") on the page: this project
@@ -49,6 +51,15 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private ThemeMode selectedMode;
+
+    /// <summary>The stored language choice: "" (follow the phone), "en" or "pl".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLanguageSystem), nameof(IsLanguageEnglish), nameof(IsLanguagePolish))]
+    private string selectedLanguage;
+
+    public bool IsLanguageSystem => SelectedLanguage.Length == 0;
+    public bool IsLanguageEnglish => SelectedLanguage == "en";
+    public bool IsLanguagePolish => SelectedLanguage == "pl";
 
     /// <summary>The label for the row that opens onboarding back up — "Take the test" with
     /// nothing answered, "Resume · N of Total" partway through, "Retake the test" once a profile
@@ -69,10 +80,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Reads whatever <paramref name="themeStore"/> already holds, so the screen opens
     /// with the correct row and mode already marked — never a blank or default-looking picker for
     /// someone who chose something else last time.</summary>
-    public SettingsViewModel(IThemeStore themeStore, IProfileRepository repository)
+    public SettingsViewModel(IThemeStore themeStore, IProfileRepository repository, ILanguageStore languageStore)
     {
         _themeStore = themeStore;
         _repository = repository;
+        _languageStore = languageStore;
+        selectedLanguage = languageStore.StoredCode;
         selectedPalette = themeStore.Current.Palette;
         selectedMode = themeStore.Current.Mode;
     }
@@ -91,6 +104,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         SelectedMode = mode;
         _themeStore.Set(new AppearanceChoice(SelectedPalette, mode));
+    }
+
+    /// <summary>Chooses the app's language ("" follows the phone). The store rebuilds every
+    /// screen in it, so nothing else here needs to change.</summary>
+    public void SelectLanguage(string code)
+    {
+        if (code == SelectedLanguage) return;
+        SelectedLanguage = code;
+        _languageStore.Set(code);
     }
 
     /// <summary>

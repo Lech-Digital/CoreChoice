@@ -24,6 +24,8 @@ public partial class SettingsPage : ContentPage
         // Read from the csproj-generated manifest, not a literal here, so this can't drift from
         // ApplicationDisplayVersion — see SettingsCopy.AboutVersionLabel's own doc.
         VersionLabel.Text = SettingsCopy.AboutVersionLabel(AppInfo.Current.VersionString);
+        AboutHeadlineLabel.Text = SettingsCopy.AboutHeadline;
+        AboutBodyLabel.Text = SettingsCopy.AboutBody;
     }
 
     protected override async void OnAppearing()
@@ -101,4 +103,10 @@ public partial class SettingsPage : ContentPage
     private void OnComposedTapped(object? sender, EventArgs e) => _viewModel.Select(Palette.Composed);
 
     private void OnStillTapped(object? sender, EventArgs e) => _viewModel.Select(Palette.Still);
+
+    private void OnLanguageSystemTapped(object? sender, EventArgs e) => _viewModel.SelectLanguage(string.Empty);
+
+    private void OnLanguageEnglishTapped(object? sender, EventArgs e) => _viewModel.SelectLanguage("en");
+
+    private void OnLanguagePolishTapped(object? sender, EventArgs e) => _viewModel.SelectLanguage("pl");
 }

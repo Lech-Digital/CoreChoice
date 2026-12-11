@@ -3,6 +3,7 @@ using Android.OS;
 using Android.Runtime;
 using Android.Speech;
 using CoreChoice.Application;
+using CoreChoice.Localization;
 
 namespace CoreChoice.Platforms.Android;
 
@@ -106,7 +107,7 @@ public sealed class AndroidVoiceDictation : Java.Lang.Object, IVoiceDictation
 
                 var intent = new Intent(RecognizerIntent.ActionRecognizeSpeech);
                 intent.PutExtra(RecognizerIntent.ExtraLanguageModel, RecognizerIntent.LanguageModelFreeForm);
-                intent.PutExtra(RecognizerIntent.ExtraLanguage, Java.Util.Locale.Default.ToLanguageTag());
+                intent.PutExtra(RecognizerIntent.ExtraLanguage, DictationTag());
 
                 recognizer.StartListening(intent);
             }
@@ -204,5 +205,18 @@ public sealed class AndroidVoiceDictation : Java.Lang.Object, IVoiceDictation
         public void OnBufferReceived(byte[]? buffer) { }
         public void OnEndOfSpeech() { }
         public void OnEvent(int eventType, Bundle? @params) { }
+    }
+
+    /// <summary>
+    /// The phone's own locale when the app speaks the phone's language (keeping its region, say
+    /// en-US), otherwise the app's chosen language — someone who set the app to Polski on an
+    /// English phone is expected to speak Polish to it.
+    /// </summary>
+    private static string DictationTag()
+    {
+        var phone = Java.Util.Locale.Default;
+        return string.Equals(phone.Language, Lang.Code, StringComparison.OrdinalIgnoreCase)
+            ? phone.ToLanguageTag()
+            : LanguageChoice.ToSpeechTag(Lang.Code);
     }
 }

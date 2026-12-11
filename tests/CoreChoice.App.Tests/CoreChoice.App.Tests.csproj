@@ -112,5 +112,13 @@
     <!-- Device UX fix round 5: the pure sizing arithmetic behind InfoDialog's scrolling message
          area, MAUI-free by design like BackNavigation.cs above. -->
     <Compile Include="..\..\src\CoreChoice\Presentation\Controls\InfoDialogSizing.cs" Link="Linked\InfoDialogSizing.cs" />
+    <!-- 1.5.0: English and Polish. The language switch, the string tables and the language
+         store's MAUI-free surface; the tables are embedded under the app's own resource name. -->
+    <Compile Include="..\..\src\CoreChoice\Localization\Lang.cs" Link="Linked\Lang.cs" />
+    <Compile Include="..\..\src\CoreChoice\Localization\AppResources.cs" Link="Linked\AppResources.cs" />
+    <Compile Include="..\..\src\CoreChoice\Services\ILanguageStore.cs" Link="Linked\ILanguageStore.cs" />
+    <Compile Include="..\..\src\CoreChoice\Presentation\CurrentLanguage.cs" Link="Linked\CurrentLanguage.cs" />
+    <EmbeddedResource Include="..\..\src\CoreChoice\Resources\Localization\AppResources.resx" Link="Localization\AppResources.resx" LogicalName="CoreChoice.Resources.Localization.AppResources.resources" />
+    <EmbeddedResource Include="..\..\src\CoreChoice\Resources\Localization\AppResources.pl.resx" Link="Localization\AppResources.pl.resx" LogicalName="CoreChoice.Resources.Localization.AppResources.pl.resources" />
   </ItemGroup>
 </Project>

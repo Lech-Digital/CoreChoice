@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CoreChoice.Application;
 using CoreChoice.Domain;
+using CoreChoice.Localization;
 
 namespace CoreChoice.Presentation;
 
@@ -163,7 +164,7 @@ public sealed partial class TestViewModel(IProfileRepository repository) : Obser
             .Where(i => !responses.ContainsKey(i.Number))
             .OrderBy(i => i.Number)
             .Take(PageSize)
-            .Select(i => new TestItem(i.Number, Phrase(i.Text), null))
+            .Select(i => new TestItem(i.Number, Phrase(i), null))
             .ToList();
 
         frontierIndex = page.Count > 0 ? (page[0].Number - 1) / PageSize : TotalPages;
@@ -180,12 +181,13 @@ public sealed partial class TestViewModel(IProfileRepository repository) : Obser
         return IpipItemBank.Items
             .Where(i => i.Number >= start && i.Number < end)
             .OrderBy(i => i.Number)
-            .Select(i => new TestItem(i.Number, Phrase(i.Text),
+            .Select(i => new TestItem(i.Number, Phrase(i),
                 responses.TryGetValue(i.Number, out var response) ? response : null))
             .ToList();
     }
 
-    /// <summary>Prefixes the bank's bare stem with "I", lower-casing its first letter so
-    /// "Am the life of the party." reads as "I am the life of the party."</summary>
-    private static string Phrase(string stem) => $"I {char.ToLowerInvariant(stem[0])}{stem[1..]}";
+    /// <summary>The item as a sentence in the language in effect: the bank's English stem with "I"
+    /// in front ("I am the life of the party."), or its Polish translation. Only the words change;
+    /// the item number, and with it the trait and the keying, never does.</summary>
+    private static string Phrase(IpipItem item) => IpipItemBank.Statement(item.Number, Lang.Code);
 }

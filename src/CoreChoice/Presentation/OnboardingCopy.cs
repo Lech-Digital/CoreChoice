@@ -1,3 +1,5 @@
+using CoreChoice.Localization;
+
 namespace CoreChoice.Presentation;
 
 /// <summary>One onboarding screen's text: a micro-label, a serif headline, a supporting line.</summary>
@@ -14,7 +16,11 @@ public sealed record OnboardingScreen(string Label, string Headline, string Body
 /// </summary>
 public static class OnboardingCopy
 {
-    public static IReadOnlyList<OnboardingScreen> Screens { get; } =
+    // Computed on every read, not stored: a language switch rebuilds the pages, and a list
+    // captured once at type initialisation would keep the first language forever.
+    public static IReadOnlyList<OnboardingScreen> Screens => Lang.IsPolish ? Polish : English;
+
+    private static readonly IReadOnlyList<OnboardingScreen> English =
     [
         new("What this is",
             "You are not short of options",
@@ -32,7 +38,25 @@ public static class OnboardingCopy
             + "matters, and say how much rides on it. Then pick who answers."),
     ];
 
-    public static string SkipAction => "Skip for now";
-    public static string NextAction => "Next";
-    public static string StartTestAction => "Take the test";
+    private static readonly IReadOnlyList<OnboardingScreen> Polish =
+    [
+        new("Czym to jest",
+            "Opcji ci nie brakuje",
+            "Opinie przeczytane, lista spisana, trzech znajomych zapytanych i trzy różne odpowiedzi. "
+            + "Brakuje nie kolejnych informacji, tylko sposobu, żeby przestać się wahać."),
+
+        new("Po co profil",
+            "Pięćdziesiąt pytań, wynik zostaje u ciebie",
+            "Test osobowości jest bezpłatny i taki zostanie — wynik należy do ciebie, niezależnie od "
+            + "tego, czy kiedykolwiek o coś zapytasz. Zmienia to, jak ci doradzam, a nie to, czy w ogóle doradzam."),
+
+        new("Jak pytać",
+            "Nazwij dwie rzeczy, między którymi wybierasz",
+            "Zapisz obie opcje tak, jak mówisz o nich na głos, dodaj, co ważne, "
+            + "i określ, ile od tego zależy. Potem wybierz, kto ma odpowiedzieć."),
+    ];
+
+    public static string SkipAction => Lang.Pick("Skip for now", "Na razie pomiń");
+    public static string NextAction => Lang.Pick("Next", "Dalej");
+    public static string StartTestAction => Lang.Pick("Take the test", "Zrób test");
 }

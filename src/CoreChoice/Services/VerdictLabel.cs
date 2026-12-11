@@ -1,3 +1,5 @@
+using CoreChoice.Localization;
+
 namespace CoreChoice.Services;
 
 /// <summary>
@@ -16,10 +18,10 @@ public static class VerdictLabel
     /// </summary>
     public static string For(int confidence) => confidence switch
     {
-        >= 80 => "Clear direction",
-        >= 65 => "Strong case",
-        >= 50 => "Slight edge",
-        _ => "Genuinely close",
+        >= 80 => Lang.Pick("Clear direction", "Wyraźny kierunek"),
+        >= 65 => Lang.Pick("Strong case", "Mocne argumenty"),
+        >= 50 => Lang.Pick("Slight edge", "Lekka przewaga"),
+        _ => Lang.Pick("Genuinely close", "Naprawdę blisko"),
     };
 
     /// <summary>

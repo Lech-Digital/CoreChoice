@@ -1,4 +1,5 @@
 using CoreChoice.Domain;
+using CoreChoice.Localization;
 
 namespace CoreChoice.Presentation;
 
@@ -38,12 +39,18 @@ public static class ProfileNoteComposer
 
         if (Math.Abs(primary.Dev) < SalientDeviation)
         {
-            return "No trait here pulls far from the middle. That is an even profile, which tends "
-                + "to make you adaptable rather than predictable in any one direction.";
+            return Lang.Pick(
+                "No trait here pulls far from the middle. That is an even profile, which tends "
+                + "to make you adaptable rather than predictable in any one direction.",
+                "Żadna cecha nie odbiega tu daleko od środka. To wyrównany profil, dzięki któremu "
+                + "łatwiej się dostosowujesz, zamiast reagować przewidywalnie w jedną stronę.");
         }
 
         var primaryIsHigh = primary.Dev > 0;
-        var lead = primaryIsHigh ? HighLead[primary.Trait] : LowLead[primary.Trait];
+        var polish = Lang.IsPolish;
+        var lead = primaryIsHigh
+            ? (polish ? PlHighLead : HighLead)[primary.Trait]
+            : (polish ? PlLowLead : LowLead)[primary.Trait];
 
         var secondary = deviations
             .Skip(1)
@@ -51,11 +58,17 @@ public static class ProfileNoteComposer
             .FirstOrDefault();
 
         if (secondary == default)
-            return $"{lead}. The rest of your profile stays close to the middle.";
+            return polish
+                ? $"{lead}. Reszta twojego profilu pozostaje blisko środka."
+                : $"{lead}. The rest of your profile stays close to the middle.";
 
         var secondaryIsHigh = secondary.Dev > 0;
-        var trail = secondaryIsHigh ? HighTrail[secondary.Trait] : LowTrail[secondary.Trait];
-        var consequence = primaryIsHigh ? HighConsequence[primary.Trait] : LowConsequence[primary.Trait];
+        var trail = secondaryIsHigh
+            ? (polish ? PlHighTrail : HighTrail)[secondary.Trait]
+            : (polish ? PlLowTrail : LowTrail)[secondary.Trait];
+        var consequence = primaryIsHigh
+            ? (polish ? PlHighConsequence : HighConsequence)[primary.Trait]
+            : (polish ? PlLowConsequence : LowConsequence)[primary.Trait];
 
         return $"{lead}, {trail}. {consequence}";
     }
@@ -119,5 +132,61 @@ public static class ProfileNoteComposer
         [Trait.Extraversion] = "That combination tends to produce depth in a few places rather than reach across many.",
         [Trait.Agreeableness] = "That combination tends to clear the air faster than it wins people over.",
         [Trait.Neuroticism] = "That combination tends to miss the early signal that something needs attention.",
+    };
+
+    // Polish: the same slots, written so that no word agrees with the reader's gender — the
+    // sentence frame has no past-tense verb or adjective describing "you".
+    private static readonly Dictionary<Trait, string> PlHighLead = new()
+    {
+        [Trait.Openness] = "Ciągnie cię do tego, co nowe i możliwe",
+        [Trait.Conscientiousness] = "Lubisz kończyć to, co zaczynasz",
+        [Trait.Extraversion] = "Ludzie i gwar dodają ci energii",
+        [Trait.Agreeableness] = "Łatwo dajesz innym kredyt zaufania",
+        [Trait.Neuroticism] = "Mocno przeżywasz to, co się dzieje",
+    };
+
+    private static readonly Dictionary<Trait, string> PlLowLead = new()
+    {
+        [Trait.Openness] = "Wolisz to, co sprawdzone i już zrozumiałe",
+        [Trait.Conscientiousness] = "Więcej zaczynasz, niż kończysz",
+        [Trait.Extraversion] = "Dobrze ci we własnym towarzystwie",
+        [Trait.Agreeableness] = "Mówisz, co myślisz, nawet gdy zraża to innych",
+        [Trait.Neuroticism] = "Pod presją zachowujesz spokój",
+    };
+
+    private static readonly Dictionary<Trait, string> PlHighTrail = new()
+    {
+        [Trait.Openness] = "a przy tym poważnie traktujesz pomysły, które jeszcze się nie sprawdziły",
+        [Trait.Conscientiousness] = "a przy tym trudno ci zostawić sprawy niedomknięte",
+        [Trait.Extraversion] = "a przy tym trudniej ci znieść długie okresy samotności",
+        [Trait.Agreeableness] = "a przy tym wolniej przychodzi ci powiedzieć coś prosto z mostu, gdy sytuacja tego wymaga",
+        [Trait.Neuroticism] = "a przy tym trudniej ci otrząsnąć się po porażce i iść dalej",
+    };
+
+    private static readonly Dictionary<Trait, string> PlLowTrail = new()
+    {
+        [Trait.Openness] = "a przy tym mniej ciągnie cię do tego, co niesprawdzone i dziwne",
+        [Trait.Conscientiousness] = "a przy tym mniej pociągają cię systemy, dzięki którym nowe rzeczy przetrwają",
+        [Trait.Extraversion] = "a przy tym rzadziej szukasz pokoju pełnego ludzi",
+        [Trait.Agreeableness] = "a przy tym rzadziej oszczędzasz czyjeś uczucia dla świętego spokoju",
+        [Trait.Neuroticism] = "a przy tym wolniej zauważasz, że coś jest naprawdę nie tak",
+    };
+
+    private static readonly Dictionary<Trait, string> PlHighConsequence = new()
+    {
+        [Trait.Openness] = "Takie połączenie zwykle daje mnóstwo początków.",
+        [Trait.Conscientiousness] = "Takie połączenie zwykle daje pracę, która przetrwa swojego autora.",
+        [Trait.Extraversion] = "Takie połączenie zwykle szybciej rozkręca towarzystwo, niż je uspokaja.",
+        [Trait.Agreeableness] = "Takie połączenie zwykle utrzymuje spokój kosztem trudnych słów, które nie padają.",
+        [Trait.Neuroticism] = "Takie połączenie zwykle zamienia drobne porażki w długie powroty do równowagi.",
+    };
+
+    private static readonly Dictionary<Trait, string> PlLowConsequence = new()
+    {
+        [Trait.Openness] = "Takie połączenie zwykle daje stabilny grunt i niewiele niespodzianek.",
+        [Trait.Conscientiousness] = "Takie połączenie zwykle zostawia dobre pomysły w połowie drogi.",
+        [Trait.Extraversion] = "Takie połączenie zwykle daje głębię w kilku miejscach zamiast zasięgu w wielu.",
+        [Trait.Agreeableness] = "Takie połączenie zwykle szybciej oczyszcza atmosferę, niż zjednuje ludzi.",
+        [Trait.Neuroticism] = "Takie połączenie zwykle przeocza wczesny sygnał, że coś wymaga uwagi.",
     };
 }

@@ -41,6 +41,11 @@ public static class MauiProgram
             (handler, _) => handler.PlatformView.Background = null);
 #endif
 
+        // The app's language: follows the phone unless Settings says otherwise. Registered behind
+        // its MAUI-free interface for SettingsViewModel, like ThemeService below.
+        builder.Services.AddSingleton<LanguageService>();
+        builder.Services.AddSingleton<ILanguageStore>(sp => sp.GetRequiredService<LanguageService>());
+
         builder.Services.AddSingleton<ThemeService>();
         builder.Services.AddSingleton<IThemeStore>(sp => sp.GetRequiredService<ThemeService>());
 

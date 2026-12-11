@@ -1,5 +1,6 @@
 using CoreChoice.Application;
 using CoreChoice.Services;
+using CoreChoice.Localization;
 
 namespace CoreChoice.Presentation;
 
@@ -17,7 +18,6 @@ public sealed record PastDecisionRow(
     long Id, string OptionA, string OptionB, string OptionsSummary, string AskedAtDisplay, string Verdict,
     bool IsRevised = false)
 {
-    private const string AskedAtPattern = "MMM d, yyyy 'at' h:mm tt";
 
     public static PastDecisionRow From(PastDecision decision) => From(decision, TimeZoneInfo.Local);
 
@@ -28,7 +28,7 @@ public sealed record PastDecisionRow(
         decision.Id,
         decision.Dilemma.Options[0],
         decision.Dilemma.Options[1],
-        string.Join(" vs ", decision.Dilemma.Options),
+        DateLabels.JoinOptions(decision.Dilemma.Options),
         FormatAskedAt(decision.AskedAt, timeZone),
         VerdictLabel.For(decision.Analysis.Confidence),
         decision.IsRevised);
@@ -41,5 +41,25 @@ public sealed record PastDecisionRow(
     /// hours in the past for anyone east of UTC.
     /// </summary>
     private static string FormatAskedAt(DateTimeOffset askedAt, TimeZoneInfo timeZone) =>
-        TimeZoneInfo.ConvertTime(askedAt, timeZone).ToString(AskedAtPattern, System.Globalization.CultureInfo.InvariantCulture);
+        DateLabels.Format(askedAt, timeZone, withYear: true);
+}
+
+/// <summary>
+/// When something was asked or saved, and the "A vs B" line, in the language in effect. English
+/// keeps its fixed US-style pattern ("Sep 17, 2026 at 1:46 PM") on the invariant culture, exactly
+/// as before; Polish uses Polish month names and a 24-hour clock ("17 wrz 2026 o 13:46").
+/// </summary>
+public static class DateLabels
+{
+    public static string Format(DateTimeOffset at, TimeZoneInfo timeZone, bool withYear)
+    {
+        var local = TimeZoneInfo.ConvertTime(at, timeZone);
+        return Lang.IsPolish
+            ? local.ToString(withYear ? "d MMM yyyy 'o' HH:mm" : "d MMM 'o' HH:mm", Lang.Culture)
+            : local.ToString(withYear ? "MMM d, yyyy 'at' h:mm tt" : "MMM d 'at' h:mm tt",
+                System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    public static string JoinOptions(IEnumerable<string> options) =>
+        string.Join(Lang.Pick(" vs ", " czy "), options);
 }

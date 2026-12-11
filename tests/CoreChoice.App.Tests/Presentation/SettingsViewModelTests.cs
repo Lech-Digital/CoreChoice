@@ -1,5 +1,6 @@
 using CoreChoice.Application;
 using CoreChoice.Domain;
+using CoreChoice.Localization;
 using CoreChoice.Presentation;
 using CoreChoice.Services;
 using FluentAssertions;
@@ -9,13 +10,20 @@ namespace CoreChoice.App.Tests.Presentation;
 
 public class SettingsViewModelTests
 {
-    private static SettingsViewModel BuildVm(IThemeStore? store = null, IProfileRepository? repository = null)
+    private static SettingsViewModel BuildVm(
+        IThemeStore? store = null, IProfileRepository? repository = null, ILanguageStore? languages = null)
     {
         store ??= Substitute.For<IThemeStore>();
         if (store.Current == default)
             store.Current.Returns(AppearanceChoice.Default);
 
-        return new SettingsViewModel(store, repository ?? new FakeProfileRepository());
+        if (languages is null)
+        {
+            languages = Substitute.For<ILanguageStore>();
+            languages.StoredCode.Returns(string.Empty);
+        }
+
+        return new SettingsViewModel(store, repository ?? new FakeProfileRepository(), languages);
     }
 
     [Fact]
@@ -199,5 +207,69 @@ public class SettingsViewModelTests
 
         // Assert
         vm.HasCompletedProfile.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Constructor_ShouldMarkTheStoredLanguage()
+    {
+        // Arrange
+        var languages = Substitute.For<ILanguageStore>();
+        languages.StoredCode.Returns("pl");
+
+        // Act
+        var vm = BuildVm(languages: languages);
+
+        // Assert
+        vm.IsLanguagePolish.Should().BeTrue();
+        vm.IsLanguageEnglish.Should().BeFalse();
+        vm.IsLanguageSystem.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Constructor_WithNothingStored_ShouldMarkSystem()
+    {
+        var vm = BuildVm();
+
+        vm.IsLanguageSystem.Should().BeTrue();
+    }
+
+    [Fact]
+    public void SelectLanguage_ShouldPersistThroughTheLanguageStoreAndMoveTheMark()
+    {
+        // Arrange
+        var languages = Substitute.For<ILanguageStore>();
+        languages.StoredCode.Returns(string.Empty);
+        var vm = BuildVm(languages: languages);
+
+        // Act
+        vm.SelectLanguage("pl");
+
+        // Assert
+        languages.Received(1).Set("pl");
+        vm.IsLanguagePolish.Should().BeTrue();
+        vm.IsLanguageSystem.Should().BeFalse();
+    }
+
+    [Fact]
+    public void SelectLanguage_TheSameChoiceAgain_ShouldNotRebuildAnything()
+    {
+        var languages = Substitute.For<ILanguageStore>();
+        languages.StoredCode.Returns("en");
+        var vm = BuildVm(languages: languages);
+
+        vm.SelectLanguage("en");
+
+        languages.DidNotReceive().Set(Arg.Any<string>());
+    }
+
+    [Fact]
+    public void Palettes_InPolish_ShouldUsePolishNames()
+    {
+        using (Lang.Use("pl"))
+        {
+            var vm = BuildVm();
+
+            vm.Palettes.Select(p => p.Name).Should().Equal("Rozważna", "Opanowana", "Wyciszona");
+        }
     }
 }

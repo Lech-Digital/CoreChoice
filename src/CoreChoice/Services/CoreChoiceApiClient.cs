@@ -3,6 +3,8 @@ using System.Text.Json;
 using CoreChoice.Application;
 using CoreChoice.Domain;
 using Microsoft.Extensions.Options;
+using CoreChoice.Localization;
+using CoreChoice.Presentation;
 
 namespace CoreChoice.Services;
 
@@ -117,7 +119,11 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
     public async Task<FramingResult> FrameAsync(string description, CancellationToken ct = default)
     {
         var deviceId = await deviceIdentity.GetOrCreateAsync(ct);
-        var response = await SendAsync(HttpMethod.Post, "api/dilemma/frame", new { deviceId, description }, ct);
+        // The app's language travels with every request that makes the model write something, so
+        // the answer comes back in the language the person reads the app in — whatever language
+        // they typed in. Older servers ignore the extra field.
+        var response = await SendAsync(
+            HttpMethod.Post, "api/dilemma/frame", new { deviceId, description, language = Lang.Code }, ct);
         var dto = await ReadAsync<FramingResponseDto>(response, ct);
 
         // The cheap short-circuit: refused before the person has even picked a persona. Routed
@@ -145,9 +151,20 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
 
     public async Task<IReadOnlyList<PersonaSummary>> GetPersonasAsync(CancellationToken ct = default)
     {
-        var response = await SendAsync(HttpMethod.Get, "api/personas", body: null, ct);
+        var language = Lang.Code;
+        var response = await SendAsync(HttpMethod.Get, $"api/personas?lang={language}", body: null, ct);
         var dtos = await ReadAsync<List<PersonaDto>>(response, ct);
-        return dtos.Select(d => new PersonaSummary(d.Id, d.DisplayName, d.Description)).ToList();
+
+        // A server that predates persona translations answers in English whatever was asked. The
+        // names are the one part of that answer the app can put right on its own, so an English
+        // name in a Polish app is replaced by the local Polish one rather than shown as is.
+        return dtos.Select(d => new PersonaSummary(
+                d.Id,
+                language != "en" && PersonaDisplayNames.IsEnglishName(d.Id, d.DisplayName)
+                    ? PersonaDisplayNames.DisplayName(d.Id)
+                    : d.DisplayName,
+                d.Description))
+            .ToList();
     }
 
     public async Task<AnalysedDecision> AnalyseAsync(
@@ -176,6 +193,7 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
             // it having been extended by a follow-up.
             framingId,
             followUpAnswered,
+            language = Lang.Code,
         };
 
         var response = await SendAsync(HttpMethod.Post, "api/decisions", body, ct);
@@ -206,6 +224,7 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
             profile = BuildProfileDto(request.Request.Profile),
             originalRecommendation = request.OriginalRecommendation,
             answers = request.Answers.Select(a => new { question = a.Question, answer = a.Answer }),
+            language = Lang.Code,
         };
 
         var response = await SendRawAsync(HttpMethod.Post, "api/decisions/revise", body, ct);
@@ -331,7 +350,7 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
         }
         catch (HttpRequestException ex)
         {
-            throw new DecisionUnavailableException("The server could not be reached.", ex);
+            throw new DecisionUnavailableException(AppResources.Get("ErrorServerUnreachable"), ex);
         }
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
         {
@@ -339,7 +358,7 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
             // TimeoutException), not the caller's token — a genuine failure, not a cancellation.
             // When ct itself was cancelled (the caller navigated away, etc.) this filter is false
             // and the exception propagates unchanged as the cancellation it is.
-            throw new DecisionUnavailableException("The request timed out.", ex);
+            throw new DecisionUnavailableException(AppResources.Get("ErrorTimedOut"), ex);
         }
     }
 
@@ -362,11 +381,10 @@ internal sealed class CoreChoiceApiClient(HttpClient http, IDeviceIdentity devic
                     $"the server rejected the advisor's response: {await SafeReadBodyAsync(response, ct)}");
 
             case 503:
-                throw new DecisionUnavailableException("The advisor is temporarily unavailable. Please try again.");
+                throw new DecisionUnavailableException(AppResources.Get("ErrorAdvisorUnavailable"));
 
             case 429:
-                throw new DecisionUnavailableException(
-                    "Too many requests right now. Please wait a moment and try again.");
+                throw new DecisionUnavailableException(AppResources.Get("ErrorTooManyRequests"));
 
             default:
                 // A status code with no dedicated case above (a 400 validation failure is the

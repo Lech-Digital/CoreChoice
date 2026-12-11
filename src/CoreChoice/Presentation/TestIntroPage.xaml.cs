@@ -1,3 +1,5 @@
+using CoreChoice.Localization;
+
 namespace CoreChoice.Presentation;
 
 /// <summary>
@@ -52,10 +54,10 @@ public partial class TestIntroPage : ContentPage, IQueryAttributable
 
         StartButton.Text = _viewModel switch
         {
-            { RetakeRequested: true } => "Retake the test",
-            { ShouldShowProfile: true } => "View your profile",
-            { IsResuming: true } => $"Resume · {_viewModel.AnsweredCount} of {_viewModel.TotalCount}",
-            _ => "Begin",
+            { RetakeRequested: true } => TestProgressLabel.For(0, _viewModel.TotalCount, hasProfile: true),
+            { ShouldShowProfile: true } => AppResources.Get("IntroViewProfile"),
+            { IsResuming: true } => TestProgressLabel.For(_viewModel.AnsweredCount, _viewModel.TotalCount, hasProfile: false),
+            _ => AppResources.Get("IntroBegin"),
         };
 
         if (_viewModel.ShouldShowProfile && !_autoNavigatedToProfile)
@@ -70,10 +72,10 @@ public partial class TestIntroPage : ContentPage, IQueryAttributable
         if (_viewModel.RetakeRequested)
         {
             var confirmed = await RetakeConfirmation.ShowAsync(
-                "Retake the test?",
-                "This clears your fifty answers — about ten minutes of work — so you can start over. Your current profile stays exactly as it is until you finish the new one.",
-                "Keep this profile",
-                "Retake");
+                AppResources.Get("RetakeTitle"),
+                AppResources.Get("RetakeBody"),
+                AppResources.Get("RetakeKeep"),
+                AppResources.Get("RetakeConfirm"));
 
             if (!confirmed)
                 return;

@@ -1,5 +1,6 @@
 using CoreChoice.Application;
 using CoreChoice.Presentation;
+using CoreChoice.Localization;
 
 namespace CoreChoice;
 
@@ -45,11 +46,11 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(nameof(SupportPage), typeof(SupportPage));
 
         var tabs = new TabBar();
-        tabs.Items.Add(new ShellContent { Title = "Ask", Route = nameof(DilemmaPage), Content = dilemmaPage });
-        tabs.Items.Add(new ShellContent { Title = "Answers", Route = nameof(AnswersPage), Content = answersPage });
-        tabs.Items.Add(new ShellContent { Title = "Profile", Route = nameof(TestIntroPage), Content = introPage });
-        tabs.Items.Add(new ShellContent { Title = "Coins", Route = nameof(CoinsPage), Content = coinsPage });
-        tabs.Items.Add(new ShellContent { Title = "Settings", Route = nameof(SettingsPage), Content = settingsPage });
+        tabs.Items.Add(new ShellContent { Title = AppResources.Get("TabAsk"), Route = nameof(DilemmaPage), Content = dilemmaPage });
+        tabs.Items.Add(new ShellContent { Title = AppResources.Get("TabAnswers"), Route = nameof(AnswersPage), Content = answersPage });
+        tabs.Items.Add(new ShellContent { Title = AppResources.Get("TabProfile"), Route = nameof(TestIntroPage), Content = introPage });
+        tabs.Items.Add(new ShellContent { Title = AppResources.Get("TabCoins"), Route = nameof(CoinsPage), Content = coinsPage });
+        tabs.Items.Add(new ShellContent { Title = AppResources.Get("TabSettings"), Route = nameof(SettingsPage), Content = settingsPage });
         Items.Add(tabs);
 
         // First contact: seeds the free coins. Fire-and-forget from the constructor, the same

@@ -1,3 +1,5 @@
+using CoreChoice.Localization;
+
 namespace CoreChoice.Presentation;
 
 /// <summary>
@@ -32,12 +34,32 @@ public static class PersonaDisplayNames
         ["gut-check"] = "Gut Check",
     };
 
+    // The same wording the server's PersonaTranslations seed carries, so an offline phone and an
+    // online one name each advisor identically.
+    private static readonly IReadOnlyDictionary<string, string> PolishNames = new Dictionary<string, string>
+    {
+        ["devils-advocate"] = "Adwokat diabła",
+        ["warm-support"] = "Ciepłe wsparcie",
+        ["pure-logic"] = "Czysta logika",
+        ["the-pragmatist"] = "Pragmatyk",
+        ["the-long-view"] = "Z perspektywy lat",
+        ["gut-check"] = "Głos intuicji",
+    };
+
     /// <summary>
     /// The known display name for <paramref name="personaId"/>. Falls back to the id itself when
     /// it is not one of the six known personas, rather than an empty string — so a future persona
     /// added to <see cref="PersonaSuggestion"/> but forgotten here shows an ugly-but-honest id in
     /// the footer instead of a blank "Answering as ".
     /// </summary>
+    /// <summary>True when <paramref name="name"/> is this persona's English name — what a server
+    /// that predates persona translations returns whatever language was asked for.</summary>
+    public static bool IsEnglishName(string personaId, string name) =>
+        Names.TryGetValue(personaId, out var english)
+        && (string.Equals(english, name, StringComparison.Ordinal)
+            // The server's seed calls one of them "The Gut Check"; the local table drops the article.
+            || string.Equals("The " + english, name, StringComparison.Ordinal));
+
     public static string DisplayName(string personaId) =>
-        Names.TryGetValue(personaId, out var name) ? name : personaId;
+        (Lang.IsPolish ? PolishNames : Names).TryGetValue(personaId, out var name) ? name : personaId;
 }

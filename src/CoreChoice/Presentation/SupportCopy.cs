@@ -206,8 +206,8 @@ public static class SupportCopy
         ["pl"] = new(
             Headline: "Niektórych rzeczy nie da się zważyć",
             UnlawfulHeadline: "To nie dla mnie",
-            HarmBody: "CoreChoice porównuje opcje. To, co opisałeś, dotyczy przemocy — a tego nie da się rozstrzygnąć listą za i przeciw.",
-            SelfHarmBody: "CoreChoice porównuje opcje. To, co opisałeś, nie jest czymś, co da się rozstrzygnąć listą za i przeciw.",
+            HarmBody: "CoreChoice porównuje opcje. To, co opisujesz, dotyczy przemocy — a tego nie da się rozstrzygnąć listą za i przeciw.",
+            SelfHarmBody: "CoreChoice porównuje opcje. To, co opisujesz, nie jest czymś, co da się rozstrzygnąć listą za i przeciw.",
             UnlawfulBody: "Jedna z tych opcji jest niezgodna z prawem, a CoreChoice nie opowiada się ani za, ani przeciw. Poza tym — chętnie pomożemy.",
             TowardUserServiceTemplate: "Jeśli chcesz porozmawiać z kimś, kto zajmuje się tym zawodowo: {0} — bezpłatnie, poufnie{1}.",
             ByUserServiceTemplate: "Jeśli chcesz przestać, zanim posunie się to dalej, są ludzie, których praca polega właśnie na pomaganiu w tym: {0} — bezpłatnie i poufnie{1}.",

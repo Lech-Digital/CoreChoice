@@ -727,7 +727,7 @@ public sealed partial class DilemmaViewModel : ObservableObject
     /// asserting against <see cref="TimeZoneInfo.Local"/> would not catch this bug on a test
     /// runner that happens to sit in UTC.</summary>
     internal static string FormatSavedAt(DateTimeOffset savedAt, TimeZoneInfo timeZone) =>
-        TimeZoneInfo.ConvertTime(savedAt, timeZone).ToString("MMM d 'at' h:mm tt", System.Globalization.CultureInfo.InvariantCulture);
+        DateLabels.Format(savedAt, timeZone, withYear: false);
 
     private void RefreshSuggestedDisplayName() => SuggestedDisplayName = SuggestedPersonaSummary(Weight, _profile).DisplayName;
 

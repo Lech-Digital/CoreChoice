@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="clr-namespace:CoreChoice.Localization"
              xmlns:presentation="clr-namespace:CoreChoice.Presentation"
              xmlns:controls="clr-namespace:CoreChoice.Presentation.Controls"
              x:Class="CoreChoice.Presentation.AnswerDetailPage"
@@ -11,7 +12,7 @@
     <Grid>
         <controls:PageShell IsVisible="{Binding HasDecision}">
             <controls:PageShell.Header>
-                <Label Text="&#8249;  Back" FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Muted}"
+                <Label Text="{loc:Translate BackLink}" FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Muted}"
                        MinimumHeightRequest="44" VerticalTextAlignment="Center" Margin="0,0,0,4">
                     <Label.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnBackTapped" />
@@ -57,9 +58,9 @@
 
             <controls:PageShell.Footer>
                 <VerticalStackLayout Spacing="10" Margin="0,16,0,0">
-                    <Button Text="Ask this again" Style="{StaticResource PrimaryButton}"
+                    <Button Text="{loc:Translate DetailAskAgain}" Style="{StaticResource PrimaryButton}"
                             Clicked="OnAskAgainClicked" />
-                    <Button Text="Delete this answer" Style="{StaticResource SecondaryButton}"
+                    <Button Text="{loc:Translate DetailDelete}" Style="{StaticResource SecondaryButton}"
                             Clicked="OnDeleteClicked" />
                 </VerticalStackLayout>
             </controls:PageShell.Footer>
@@ -70,11 +71,11 @@
              for why a short, centered message needs a Grid "*" row rather than a ScrollView. -->
         <Grid RowDefinitions="*,Auto" Padding="24,60,24,24" IsVisible="{Binding NotFound}">
             <VerticalStackLayout Grid.Row="0" Spacing="16" VerticalOptions="Center">
-                <Label Text="This answer is no longer here."
+                <Label Text="{loc:Translate DetailGone}"
                        FontFamily="Lora" FontSize="20" LineHeight="1.4"
                        TextColor="{DynamicResource Ink}" LineBreakMode="WordWrap" />
             </VerticalStackLayout>
-            <Button Grid.Row="1" Text="Back to your answers" Style="{StaticResource PrimaryButton}"
+            <Button Grid.Row="1" Text="{loc:Translate DetailBack}" Style="{StaticResource PrimaryButton}"
                     Clicked="OnBackTapped" />
         </Grid>
 

@@ -20,6 +20,28 @@ public partial class App : Microsoft.Maui.Controls.Application
         // every DynamicResource token unresolved. The base Application constructor has
         // already set Application.Current by the time this body runs.
         services.GetRequiredService<ThemeService>().Apply();
+
+        // Before any page is built: every localised string resolves when its page is created.
+        var language = services.GetRequiredService<LanguageService>();
+        language.Apply();
+        language.RootRebuildRequested += OnLanguageChanged;
+    }
+
+    /// <summary>
+    /// A new language only reaches pages built after it, so the whole tabbed root is rebuilt —
+    /// dispatched, so the Settings tap that asked for it finishes on the page being replaced
+    /// first. Lands on the Settings tab, where the person just was.
+    /// </summary>
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.Dispatch(async () =>
+        {
+            if (Windows.Count == 0 || Windows[0].Page is not AppShell)
+                return;
+
+            Windows[0].Page = CreateAppShell();
+            await Shell.Current.GoToAsync($"//{nameof(SettingsPage)}");
+        });
     }
 
     // First launch lands on OnboardingShell, a Shell with no tab bar of its own holding just the

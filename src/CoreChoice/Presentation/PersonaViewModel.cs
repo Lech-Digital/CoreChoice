@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CoreChoice.Application;
 using CoreChoice.Domain;
+using CoreChoice.Localization;
 
 namespace CoreChoice.Presentation;
 
@@ -48,14 +49,14 @@ public static class PersonaSuggestion
         var clamped = Math.Clamp(weight, DecisionWeight.Min, DecisionWeight.Max);
 
         if (clamped <= 3 && profile.IsPresent && profile.Neuroticism.Value >= NeuroticismHighThreshold)
-            return "this tends to sit heavy on you, so a warmer voice fits before anything more clinical.";
+            return Lang.Pick("this tends to sit heavy on you, so a warmer voice fits before anything more clinical.", "takie sprawy mocno cię obciążają, więc najpierw przyda się cieplejszy głos, a dopiero potem chłodna analiza.");
 
         return clamped switch
         {
-            5 => "you weighted this five out of five, and you are asking about years.",
-            4 => "you weighted this four out of five — this calls for a clear-eyed look at the trade-offs.",
-            3 => "you weighted this three out of five — a practical, grounded read fits.",
-            _ => "you weighted this a small thing — a quick, decisive take fits.",
+            5 => Lang.Pick("you weighted this five out of five, and you are asking about years.", "ta sprawa ma dla ciebie wagę pięć na pięć i dotyczy całych lat."),
+            4 => Lang.Pick("you weighted this four out of five — this calls for a clear-eyed look at the trade-offs.", "ta sprawa ma dla ciebie wagę cztery na pięć — trzeba trzeźwo spojrzeć na to, co zyskujesz, a co tracisz."),
+            3 => Lang.Pick("you weighted this three out of five — a practical, grounded read fits.", "ta sprawa ma dla ciebie wagę trzy na pięć — pasuje praktyczne, rzeczowe spojrzenie."),
+            _ => Lang.Pick("you weighted this a small thing — a quick, decisive take fits.", "to dla ciebie drobna sprawa — pasuje szybka, zdecydowana odpowiedź."),
         };
     }
 }

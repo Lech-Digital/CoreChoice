@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="clr-namespace:CoreChoice.Localization"
              xmlns:domain="clr-namespace:CoreChoice.Domain;assembly=CoreChoice.Core"
              x:Class="CoreChoice.Presentation.Controls.OptionAssessmentList"
              x:Name="Root">
@@ -19,7 +20,7 @@
             <DataTemplate x:DataType="domain:OptionAssessment">
                 <Border Style="{StaticResource CardBorder}" Padding="16">
                     <VerticalStackLayout Spacing="8">
-                        <Label Text="{Binding Option, StringFormat='{0} — strengths and risks'}"
+                        <Label Text="{Binding Option, StringFormat={loc:Translate OptionStrengthsRisksFormat}}"
                                Style="{StaticResource MicroLabel}"
                                TextColor="{DynamicResource Faint}" FontSize="11" LineBreakMode="TailTruncation" />
                         <VerticalStackLayout Spacing="4" BindableLayout.ItemsSource="{Binding Strengths}">

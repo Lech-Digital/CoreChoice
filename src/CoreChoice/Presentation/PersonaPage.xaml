@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="clr-namespace:CoreChoice.Localization"
              xmlns:presentation="clr-namespace:CoreChoice.Presentation"
              xmlns:application="clr-namespace:CoreChoice.Application;assembly=CoreChoice.Core"
              xmlns:controls="clr-namespace:CoreChoice.Presentation.Controls"
@@ -17,7 +18,7 @@
                  44 for the tap target, sitting above the scroll content rather than inside it.
                  Tapping it returns to DilemmaPage exactly as the system back button already does —
                  no SelectedPersona key is sent, so the persona and weight there are untouched. -->
-            <Label Text="&#8249;  Back" FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Muted}"
+            <Label Text="{loc:Translate BackLink}" FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Muted}"
                    MinimumHeightRequest="44" VerticalTextAlignment="Center" Margin="0,0,0,4">
                 <Label.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnBackTapped" />
@@ -28,11 +29,11 @@
         <controls:PageShell.MainContent>
             <VerticalStackLayout Spacing="0">
 
-                <Label Text="Who should answer this?"
+                <Label Text="{loc:Translate PersonaTitle}"
                        FontFamily="LoraMedium" FontSize="27" LineHeight="1.28" CharacterSpacing="-0.2"
                        TextColor="{DynamicResource Ink}" Margin="0,0,0,8" />
 
-                <Label Text="Chosen from what you told me. Change it if it does not fit."
+                <Label Text="{loc:Translate PersonaSubtitle}"
                        FontFamily="DMSans" FontSize="14" LineHeight="1.55"
                        TextColor="{DynamicResource Muted}" Margin="0,0,0,18" />
 
@@ -41,7 +42,7 @@
                     <VerticalStackLayout Spacing="10">
                         <Grid ColumnDefinitions="Auto,9,*">
                             <BoxView Grid.Column="0" Color="{DynamicResource Accent}" CornerRadius="3" WidthRequest="6" HeightRequest="6" VerticalOptions="Center" />
-                            <Label Grid.Column="2" Text="SUGGESTED" Style="{StaticResource MicroLabel}"
+                            <Label Grid.Column="2" Text="{loc:Translate PersonaSuggestedBadge}" Style="{StaticResource MicroLabel}"
                                    TextColor="{DynamicResource Accent}" FontSize="11.5" VerticalOptions="Center" />
                         </Grid>
                         <Label Text="{Binding Suggested.DisplayName}"
@@ -53,7 +54,7 @@
                                TextColor="{DynamicResource AccentDim}" LineBreakMode="WordWrap">
                             <Label.FormattedText>
                                 <FormattedString>
-                                    <Span Text="Suggested: " />
+                                    <Span Text="{loc:Translate PersonaSuggestedPrefix}" />
                                     <Span Text="{Binding SuggestionReason}" />
                                 </FormattedString>
                             </Label.FormattedText>
@@ -61,7 +62,7 @@
                     </VerticalStackLayout>
                 </Border>
 
-                <Label Text="OTHER VOICES" Style="{StaticResource MicroLabel}"
+                <Label Text="{loc:Translate PersonaOtherVoices}" Style="{StaticResource MicroLabel}"
                        TextColor="{DynamicResource Faint}" FontSize="12" Margin="0,0,0,4"
                        IsVisible="{Binding HasOthers}" />
 
@@ -94,7 +95,7 @@
         <controls:PageShell.Footer>
             <Button Style="{StaticResource PrimaryButton}" Margin="0,12,0,0"
                     IsVisible="{Binding HasSuggestion}"
-                    Text="{Binding Suggested.DisplayName, StringFormat='Ask {0}'}"
+                    Text="{Binding Suggested.DisplayName, StringFormat={loc:Translate PersonaAskFormat}}"
                     Clicked="OnAskSuggestedClicked" />
         </controls:PageShell.Footer>
     </controls:PageShell>

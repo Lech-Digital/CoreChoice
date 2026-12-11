@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="clr-namespace:CoreChoice.Localization"
              xmlns:controls="clr-namespace:CoreChoice.Presentation.Controls"
              xmlns:presentation="clr-namespace:CoreChoice.Presentation"
              x:Class="CoreChoice.Presentation.Controls.AnswerView"
@@ -65,7 +66,7 @@
         <Border Style="{StaticResource AccentCardBorder}" Padding="18,18,18,20" Margin="0,0,0,22"
                 IsVisible="{Binding Analysis.IsPersonalized}">
             <VerticalStackLayout Spacing="11">
-                <Label Text="BECAUSE IT IS YOU ASKING" Style="{StaticResource MicroLabel}"
+                <Label Text="{loc:Translate AnswerBecauseYou}" Style="{StaticResource MicroLabel}"
                        TextColor="{DynamicResource Accent}" FontSize="11" />
                 <Label Text="{Binding Analysis.PersonalityNote}"
                        FontFamily="Lora" FontSize="16" LineHeight="1.6"
@@ -82,7 +83,7 @@
         <Border Style="{StaticResource AccentCardBorder}" Padding="18,18,18,20" Margin="0,0,0,22"
                 IsVisible="{Binding HasWhatWouldChangeThisSection}">
             <VerticalStackLayout Spacing="14">
-                <Label Text="WHAT WOULD CHANGE THIS ANSWER" Style="{StaticResource MicroLabel}"
+                <Label Text="{loc:Translate AnswerWhatWouldChange}" Style="{StaticResource MicroLabel}"
                        TextColor="{DynamicResource Accent}" FontSize="11" />
                 <Label Text="{Binding Analysis.LimitsNote}"
                        IsVisible="{Binding Analysis.LimitsNote, Converter={StaticResource IsNotEmptyConverter}}"

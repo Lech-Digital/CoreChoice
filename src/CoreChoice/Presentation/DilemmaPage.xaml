@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="clr-namespace:CoreChoice.Localization"
              xmlns:presentation="clr-namespace:CoreChoice.Presentation"
              xmlns:controls="clr-namespace:CoreChoice.Presentation.Controls"
              x:Class="CoreChoice.Presentation.DilemmaPage"
@@ -153,7 +154,7 @@
                          target, above the scroll content. Tapping it returns to Describe exactly
                          as the hardware back button now does on this stage, keeping whatever was
                          typed — this is one page toggling which half is visible, not two pages. -->
-                    <Label Text="&#8249;  Back" FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Muted}"
+                    <Label Text="{loc:Translate BackLink}" FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Muted}"
                            MinimumHeightRequest="44" VerticalTextAlignment="Center" Margin="0,0,0,4">
                         <Label.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnBackToDescribeTapped" />

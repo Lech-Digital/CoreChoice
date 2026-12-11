@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="clr-namespace:CoreChoice.Localization"
              xmlns:presentation="clr-namespace:CoreChoice.Presentation"
              xmlns:controls="clr-namespace:CoreChoice.Presentation.Controls"
              x:Class="CoreChoice.Presentation.AnswersPage"
@@ -12,17 +13,17 @@
         <controls:PageShell.MainContent>
             <VerticalStackLayout Spacing="0">
 
-                <Label Text="Your answers"
+                <Label Text="{loc:Translate AnswersTitle}"
                        FontFamily="LoraMedium" FontSize="28" LineHeight="1.26" CharacterSpacing="-0.2"
                        TextColor="{DynamicResource Ink}" Margin="0,0,0,8" />
 
-                <Label Text="Every decision you have asked, kept on this phone."
+                <Label Text="{loc:Translate AnswersSubtitle}"
                        FontFamily="DMSans" FontSize="14" LineHeight="1.55"
                        TextColor="{DynamicResource Muted}" Margin="0,0,0,28" />
 
                 <!-- Empty state: better than a blank page for someone who has asked nothing yet. -->
                 <Border Style="{StaticResource CardBorder}" Padding="20" IsVisible="{Binding IsEmpty}">
-                    <Label Text="Answers you ask for will show up here, with the verdict and when you asked."
+                    <Label Text="{loc:Translate AnswersEmpty}"
                            FontFamily="Lora" FontSize="15" LineHeight="1.55"
                            TextColor="{DynamicResource Muted}" LineBreakMode="WordWrap" />
                 </Border>
@@ -51,7 +52,7 @@
                                                  decision — see IDecisionHistory.ReviseAsync's own doc. -->
                                             <Label Text="·" IsVisible="{Binding IsRevised}"
                                                    FontFamily="DMSans" FontSize="12.5" TextColor="{DynamicResource Faint}" />
-                                            <Label Text="Revised" IsVisible="{Binding IsRevised}"
+                                            <Label Text="{loc:Translate AnswersRevised}" IsVisible="{Binding IsRevised}"
                                                    FontFamily="DMSansMedium" FontSize="12.5" TextColor="{DynamicResource Faint}" />
                                         </HorizontalStackLayout>
                                     </VerticalStackLayout>

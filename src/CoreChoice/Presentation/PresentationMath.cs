@@ -1,5 +1,6 @@
 using System.Globalization;
 using CoreChoice.Services;
+using CoreChoice.Localization;
 
 namespace CoreChoice.Presentation;
 
@@ -56,7 +57,7 @@ public static class PresentationMath
     /// <paramref name="itemCount"/> so the header cannot read past the end once every item has an
     /// answer.</summary>
     public static string FormatTestPosition(int positionBasis, int itemCount) =>
-        $"{Math.Min(positionBasis + 1, itemCount)} of {itemCount}";
+        $"{Math.Min(positionBasis + 1, itemCount)} {Lang.Pick("of", "z")} {itemCount}";
 
     /// <summary>True for a non-null, non-empty string. Backs the coin-grant banner's visibility on
     /// the profile screen.</summary>

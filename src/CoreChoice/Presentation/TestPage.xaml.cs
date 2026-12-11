@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using CoreChoice.Domain;
+using CoreChoice.Localization;
 
 namespace CoreChoice.Presentation;
 
@@ -95,11 +96,7 @@ public partial class TestPage : ContentPage
     /// </summary>
     private async void OnHelpTapped(object? sender, EventArgs e) =>
         await HelpDialog.ShowAsync(
-            "How to answer",
-            "1 is very inaccurate, 5 is very accurate, and 3 is a genuine answer, not a dodge.\n\n" +
-            "Nothing here is graded, and there is no right response, only an honest one.\n\n" +
-            "Answer for how you usually are, not how you feel today and not how you would like to be.\n\n" +
-            "Go with your first instinct. It tends to read truer than a considered one.\n\n" +
-            "You can stop anywhere; I remember exactly which question you were on.",
-            "Got it");
+            AppResources.Get("TestHelpTitle"),
+            AppResources.Get("TestHelpBody"),
+            AppResources.Get("TestHelpDismiss"));
 }

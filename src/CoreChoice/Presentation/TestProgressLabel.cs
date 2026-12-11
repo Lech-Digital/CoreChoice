@@ -1,3 +1,5 @@
+using CoreChoice.Localization;
+
 namespace CoreChoice.Presentation;
 
 /// <summary>
@@ -24,10 +26,10 @@ public static class TestProgressLabel
     public static string For(int answeredCount, int totalCount, bool hasProfile)
     {
         if (hasProfile)
-            return "Retake the test";
+            return Lang.Pick("Retake the test", "Powtórz test");
 
         if (answeredCount > 0 && answeredCount < totalCount)
-            return $"Resume · {answeredCount} of {totalCount}";
+            return Lang.Pick($"Resume · {answeredCount} of {totalCount}", $"Wznów · {answeredCount} z {totalCount}");
 
         return OnboardingCopy.StartTestAction;
     }

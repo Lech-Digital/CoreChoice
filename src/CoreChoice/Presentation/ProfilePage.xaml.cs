@@ -1,3 +1,5 @@
+using CoreChoice.Localization;
+
 namespace CoreChoice.Presentation;
 
 /// <summary>
@@ -35,10 +37,10 @@ public partial class ProfilePage : ContentPage
     private async void OnRetakeClicked(object? sender, EventArgs e)
     {
         var confirmed = await RetakeConfirmation.ShowAsync(
-            "Retake the test?",
-            "This clears your fifty answers — about ten minutes of work — so you can start over. Your current profile stays exactly as it is until you finish the new one.",
-            "Keep this profile",
-            "Retake");
+            AppResources.Get("RetakeTitle"),
+            AppResources.Get("RetakeBody"),
+            AppResources.Get("RetakeKeep"),
+            AppResources.Get("RetakeConfirm"));
 
         if (!confirmed)
             return;

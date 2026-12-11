@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="clr-namespace:CoreChoice.Localization"
              xmlns:presentation="clr-namespace:CoreChoice.Presentation"
              xmlns:controls="clr-namespace:CoreChoice.Presentation.Controls"
              x:Class="CoreChoice.Presentation.ProfilePage"
@@ -13,7 +14,7 @@
         <controls:PageShell.MainContent>
             <VerticalStackLayout Spacing="0">
 
-                <Label Text="This is how you tend to decide."
+                <Label Text="{loc:Translate ProfileHeadline}"
                        FontFamily="LoraMedium" FontSize="28" LineHeight="1.28" CharacterSpacing="-0.2"
                        TextColor="{DynamicResource Ink}" Margin="0,0,0,20" />
 
@@ -21,7 +22,7 @@
 
                     <VerticalStackLayout Spacing="8">
                         <Grid ColumnDefinitions="*,Auto">
-                            <Label Grid.Column="0" Text="Openness" FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Ink}" />
+                            <Label Grid.Column="0" Text="{loc:Translate TraitOpenness}" FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Ink}" />
                             <Label Grid.Column="1" Text="{Binding Profile.Openness, Converter={StaticResource TraitBandLabelConverter}}" FontFamily="DMSans" FontSize="13" TextColor="{DynamicResource Muted}" />
                         </Grid>
                         <Grid HeightRequest="14">
@@ -37,7 +38,7 @@
 
                     <VerticalStackLayout Spacing="8">
                         <Grid ColumnDefinitions="*,Auto">
-                            <Label Grid.Column="0" Text="Conscientiousness" FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Ink}" />
+                            <Label Grid.Column="0" Text="{loc:Translate TraitConscientiousness}" FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Ink}" />
                             <Label Grid.Column="1" Text="{Binding Profile.Conscientiousness, Converter={StaticResource TraitBandLabelConverter}}" FontFamily="DMSans" FontSize="13" TextColor="{DynamicResource Muted}" />
                         </Grid>
                         <Grid HeightRequest="14">
@@ -53,7 +54,7 @@
 
                     <VerticalStackLayout Spacing="8">
                         <Grid ColumnDefinitions="*,Auto">
-                            <Label Grid.Column="0" Text="Extraversion" FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Ink}" />
+                            <Label Grid.Column="0" Text="{loc:Translate TraitExtraversion}" FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Ink}" />
                             <Label Grid.Column="1" Text="{Binding Profile.Extraversion, Converter={StaticResource TraitBandLabelConverter}}" FontFamily="DMSans" FontSize="13" TextColor="{DynamicResource Muted}" />
                         </Grid>
                         <Grid HeightRequest="14">
@@ -69,7 +70,7 @@
 
                     <VerticalStackLayout Spacing="8">
                         <Grid ColumnDefinitions="*,Auto">
-                            <Label Grid.Column="0" Text="Agreeableness" FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Ink}" />
+                            <Label Grid.Column="0" Text="{loc:Translate TraitAgreeableness}" FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Ink}" />
                             <Label Grid.Column="1" Text="{Binding Profile.Agreeableness, Converter={StaticResource TraitBandLabelConverter}}" FontFamily="DMSans" FontSize="13" TextColor="{DynamicResource Muted}" />
                         </Grid>
                         <Grid HeightRequest="14">
@@ -85,7 +86,7 @@
 
                     <VerticalStackLayout Spacing="8">
                         <Grid ColumnDefinitions="*,Auto">
-                            <Label Grid.Column="0" Text="Neuroticism" FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Ink}" />
+                            <Label Grid.Column="0" Text="{loc:Translate TraitNeuroticism}" FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Ink}" />
                             <Label Grid.Column="1" Text="{Binding Profile.Neuroticism, Converter={StaticResource TraitBandLabelConverter}}" FontFamily="DMSans" FontSize="13" TextColor="{DynamicResource Muted}" />
                         </Grid>
                         <Grid HeightRequest="14">
@@ -113,9 +114,9 @@
                      and the heading disappears with them rather than standing over nothing. -->
                 <VerticalStackLayout Spacing="10" Margin="0,0,0,18" IsVisible="{Binding HasEvidencePassages}">
 
-                    <Label Text="WHAT RESEARCH SUPPORTS" Style="{StaticResource MicroLabel}"
+                    <Label Text="{loc:Translate ProfileResearchHeading}" Style="{StaticResource MicroLabel}"
                            TextColor="{DynamicResource Accent}" />
-                    <Label Text="From large studies, at the strength those studies actually found."
+                    <Label Text="{loc:Translate ProfileResearchIntro}"
                            FontFamily="DMSans" FontSize="13" LineHeight="1.5"
                            TextColor="{DynamicResource Muted}" Margin="0,0,0,2" LineBreakMode="WordWrap" />
 
@@ -138,8 +139,8 @@
 
                 <VerticalStackLayout Spacing="10" Margin="0,0,0,14" IsVisible="{Binding HasInterpretedPassages}">
 
-                    <Label Text="ONE WAY TO READ THE REST" Style="{StaticResource MicroLabel}" />
-                    <Label Text="Nothing below is established. It is one reading of the score, or a fact about people in general — not something measured about you."
+                    <Label Text="{loc:Translate ProfileReadingHeading}" Style="{StaticResource MicroLabel}" />
+                    <Label Text="{loc:Translate ProfileReadingIntro}"
                            FontFamily="DMSans" FontSize="13" LineHeight="1.5"
                            TextColor="{DynamicResource Muted}" Margin="0,0,0,2" LineBreakMode="WordWrap" />
 
@@ -180,13 +181,13 @@
                        TextColor="{DynamicResource Faint}" Margin="0,0,0,16">
                     <Label.FormattedText>
                         <FormattedString>
-                            <Span Text="Kept on this phone. " />
+                            <Span Text="{loc:Translate ProfileKeptOnPhone}" />
                             <!-- Accent colour + underline: the only visual cue in this line that
                                  it is tappable (an inline Span has no way to grow its own hit
                                  target — everything past this comment is cosmetic, not a bigger
                                  hitbox), so it needs to read as a link rather than plain body
                                  text at a glance. -->
-                            <Span Text="Retake it whenever you like."
+                            <Span Text="{loc:Translate ProfileRetakeAnytime}"
                                   FontFamily="DMSansMedium" TextColor="{DynamicResource Accent}"
                                   TextDecorations="Underline">
                                 <Span.GestureRecognizers>
@@ -196,7 +197,7 @@
                         </FormattedString>
                     </Label.FormattedText>
                 </Label>
-                <Button Text="Ask me something" Style="{StaticResource PrimaryButton}" Clicked="OnAskClicked" />
+                <Button Text="{loc:Translate ProfileAskMe}" Style="{StaticResource PrimaryButton}" Clicked="OnAskClicked" />
             </VerticalStackLayout>
         </controls:PageShell.Footer>
     </controls:PageShell>

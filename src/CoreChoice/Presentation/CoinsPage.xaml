@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="clr-namespace:CoreChoice.Localization"
              xmlns:presentation="clr-namespace:CoreChoice.Presentation"
              xmlns:controls="clr-namespace:CoreChoice.Presentation.Controls"
              x:Class="CoreChoice.Presentation.CoinsPage"
@@ -12,11 +13,11 @@
         <controls:PageShell.MainContent>
             <VerticalStackLayout Spacing="0">
 
-                <Label Text="Coins"
+                <Label Text="{loc:Translate CoinsTitle}"
                        FontFamily="LoraMedium" FontSize="28" LineHeight="1.26" CharacterSpacing="-0.2"
                        TextColor="{DynamicResource Ink}" Margin="0,0,0,8" />
 
-                <Label Text="One per question you ask. The personality test is always free."
+                <Label Text="{loc:Translate CoinsSubtitle}"
                        FontFamily="DMSans" FontSize="14" LineHeight="1.55"
                        TextColor="{DynamicResource Muted}" Margin="0,0,0,28" />
 
@@ -25,13 +26,13 @@
                         <Label Text="{Binding Balance}"
                                FontFamily="Lora" FontSize="52" TextColor="{DynamicResource Accent}"
                                HorizontalTextAlignment="Center" />
-                        <Label Text="remaining"
+                        <Label Text="{loc:Translate CoinsRemaining}"
                                FontFamily="DMSans" FontSize="14" TextColor="{DynamicResource Muted}"
                                HorizontalTextAlignment="Center" />
                     </VerticalStackLayout>
                 </Border>
 
-                <Label Text="ADD MORE" Style="{StaticResource MicroLabel}"
+                <Label Text="{loc:Translate CoinsAddMore}" Style="{StaticResource MicroLabel}"
                        TextColor="{DynamicResource Faint}" FontSize="12" Margin="0,0,0,12" />
 
                 <!-- PricesAreFromStore drives this notice directly: a placeholder price must never
@@ -40,7 +41,7 @@
                 <Border BackgroundColor="{DynamicResource SurfaceSunken}" Stroke="{DynamicResource LineSoft}"
                         StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="14"
                         IsVisible="{Binding ShowsPlaceholderPrices}" Margin="0,0,0,14">
-                    <Label Text="These are placeholder prices — Google Play could not be reached, so they are not what checkout would actually charge."
+                    <Label Text="{loc:Translate CoinsPlaceholderPrices}"
                            FontFamily="DMSans" FontSize="12.5" LineHeight="1.5"
                            TextColor="{DynamicResource Faint}" LineBreakMode="WordWrap" />
                 </Border>
@@ -60,9 +61,9 @@
                         </Border.GestureRecognizers>
                         <Grid ColumnDefinitions="*,Auto">
                             <VerticalStackLayout Grid.Column="0" Spacing="3">
-                                <Label Text="{Binding TenAnalysesCount, StringFormat='{0} analyses'}"
+                                <Label Text="{Binding TenAnalysesLabel}"
                                        FontFamily="DMSans" FontSize="16" TextColor="{DynamicResource Ink}" />
-                                <Label Text="About a month of ordinary use"
+                                <Label Text="{loc:Translate CoinsTenNote}"
                                        FontFamily="DMSans" FontSize="12.5" TextColor="{DynamicResource Faint}" />
                             </VerticalStackLayout>
                             <Label Grid.Column="1" Text="{Binding TenDisplayPrice}"
@@ -84,9 +85,9 @@
                         </Border.GestureRecognizers>
                         <Grid ColumnDefinitions="*,Auto">
                             <VerticalStackLayout Grid.Column="0" Spacing="3">
-                                <Label Text="{Binding ThirtyAnalysesCount, StringFormat='{0} analyses'}"
+                                <Label Text="{Binding ThirtyAnalysesLabel}"
                                        FontFamily="DMSans" FontSize="16" TextColor="{DynamicResource Ink}" />
-                                <Label Text="Works out at a third less each"
+                                <Label Text="{loc:Translate CoinsThirtyNote}"
                                        FontFamily="DMSans" FontSize="12.5" TextColor="{DynamicResource AccentDim}" />
                             </VerticalStackLayout>
                             <Label Grid.Column="1" Text="{Binding ThirtyDisplayPrice}"
@@ -108,9 +109,9 @@
                         </Border.GestureRecognizers>
                         <Grid ColumnDefinitions="*,Auto">
                             <VerticalStackLayout Grid.Column="0" Spacing="3">
-                                <Label Text="{Binding HundredAnalysesCount, StringFormat='{0} analyses'}"
+                                <Label Text="{Binding HundredAnalysesLabel}"
                                        FontFamily="DMSans" FontSize="16" TextColor="{DynamicResource Ink}" />
-                                <Label Text="For a genuinely difficult year"
+                                <Label Text="{loc:Translate CoinsHundredNote}"
                                        FontFamily="DMSans" FontSize="12.5" TextColor="{DynamicResource Faint}" />
                             </VerticalStackLayout>
                             <Label Grid.Column="1" Text="{Binding HundredDisplayPrice}"
@@ -126,13 +127,13 @@
                        FontFamily="DMSans" FontSize="13" LineHeight="1.5" TextColor="{DynamicResource Muted}"
                        LineBreakMode="WordWrap" Margin="0,0,0,4" />
 
-                <Label Text="HAVE A CODE?" Style="{StaticResource MicroLabel}"
+                <Label Text="{loc:Translate CoinsHaveCode}" Style="{StaticResource MicroLabel}"
                        TextColor="{DynamicResource Faint}" FontSize="12" Margin="0,14,0,12" />
 
                 <Border Style="{StaticResource CardBorder}" Padding="18,16" Margin="0,0,0,4">
                     <VerticalStackLayout Spacing="14">
                         <Entry x:Name="PromoCodeEntry" Text="{Binding PromoCode}"
-                               Placeholder="5-character code"
+                               Placeholder="{loc:Translate CoinsCodePlaceholder}"
                                PlaceholderColor="{DynamicResource Faint}"
                                FontFamily="DMSansMedium" FontSize="17" CharacterSpacing="1.6"
                                TextColor="{DynamicResource Ink}" BackgroundColor="Transparent"
@@ -147,12 +148,12 @@
                              top, swallowing every tap while invisible (commit 8c77129: the submit
                              button looked enabled and was completely dead). -->
                         <Grid x:Name="RedeemRow" HeightRequest="44">
-                            <Button Text="Redeem" Style="{StaticResource PrimaryButton}"
+                            <Button Text="{loc:Translate CoinsRedeem}" Style="{StaticResource PrimaryButton}"
                                     HeightRequest="44" FontSize="14"
                                     BackgroundColor="{DynamicResource Surface}" TextColor="{DynamicResource Faint}"
                                     IsEnabled="False" InputTransparent="True"
                                     IsVisible="{Binding CanRedeem, Converter={StaticResource InvertedBoolConverter}}" />
-                            <Button Text="Redeem" Style="{StaticResource PrimaryButton}"
+                            <Button Text="{loc:Translate CoinsRedeem}" Style="{StaticResource PrimaryButton}"
                                     HeightRequest="44" FontSize="14"
                                     IsVisible="{Binding CanRedeem}" Clicked="OnRedeemTapped" />
                         </Grid>
@@ -191,7 +192,7 @@
                     <Label Text="i" FontFamily="DMSansBold" FontSize="11" TextColor="{DynamicResource Faint}"
                            HorizontalOptions="Center" VerticalOptions="Center" HorizontalTextAlignment="Center" />
                 </Border>
-                <Label Grid.Column="2" Text="No subscription. Nothing renews. What you buy sits there until you use it."
+                <Label Grid.Column="2" Text="{loc:Translate CoinsNoSubscription}"
                        FontFamily="DMSans" FontSize="12.5" LineHeight="1.55" TextColor="{DynamicResource Faint}"
                        LineBreakMode="WordWrap" />
             </Grid>

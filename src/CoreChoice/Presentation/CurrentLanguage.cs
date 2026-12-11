@@ -1,18 +1,13 @@
-using System.Globalization;
-using CoreChoice.Application;
+using CoreChoice.Localization;
 
 namespace CoreChoice.Presentation;
 
 /// <summary>
-/// The one place that reads <see cref="CultureInfo.CurrentUICulture"/> to resolve which of the
-/// seven shipped languages is in effect right now. <see cref="LanguageChoice"/> itself is
-/// deliberately ambient-free (see its own doc comment: "ambient culture cannot be varied reliably
-/// inside a test run"), so this thin wrapper — the only reader of ambient culture this feature
-/// needs — lives in the app project instead, for pages that need the effective language code
-/// (today, only <see cref="SupportPage"/>'s two callers).
+/// The effective language code ("en" or "pl") for callers that pass it on explicitly — the
+/// support screen, the API client. A thin alias of <see cref="Lang.Code"/>, kept so those callers
+/// read as what they are asking for.
 /// </summary>
 public static class CurrentLanguage
 {
-    public static string Code() =>
-        LanguageChoice.Resolve(storedCode: null, CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+    public static string Code() => Lang.Code;
 }

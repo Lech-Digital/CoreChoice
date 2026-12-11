@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CoreChoice.Application;
 using CoreChoice.Domain;
 using CoreChoice.Services;
+using CoreChoice.Localization;
 
 namespace CoreChoice.Presentation;
 
@@ -307,10 +308,9 @@ public sealed partial class AnalysisViewModel(
         }
         catch (InsufficientCoinsException ex)
         {
-            // ex.Message already carries both numbers ("This costs {required} coin(s); the
-            // balance is {available}.") — repeating them by hand here would risk drifting from
-            // what the exception actually carries.
-            ErrorMessage = $"{ex.Message} Get more coins to continue.";
+            // Composed here from the exception's two numbers rather than from its English
+            // message, so the sentence can be in the app's language.
+            ErrorMessage = AppResources.Format("ErrorInsufficientCoins", ex.Required, ex.Available);
             CanRetry = false;
             IsOutOfCoins = true;
         }
@@ -321,12 +321,12 @@ public sealed partial class AnalysisViewModel(
             // advisor being temporarily unavailable, or a rate limit) — using it here is what
             // lets this screen say which of those actually happened, instead of flattening all
             // of them into one guess.
-            ErrorMessage = $"{ex.Message} Your coin was not spent.";
+            ErrorMessage = $"{ex.Message} {AppResources.Get("ErrorCoinNotSpentSuffix")}";
             CanRetry = true;
         }
         catch (MalformedAdvisorResponseException)
         {
-            ErrorMessage = "That came back unusable. Your coin was not spent.";
+            ErrorMessage = AppResources.Get("ErrorUnusable");
             CanRetry = true;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -345,7 +345,7 @@ public sealed partial class AnalysisViewModel(
             // be cancelled fell through both arms and crashed the screen instead of showing the
             // reassurance. This arm now catches everything that is not the caller's own
             // cancellation, unconditionally.
-            ErrorMessage = "Something went wrong. Your coin was not spent.";
+            ErrorMessage = AppResources.Get("ErrorSomethingWrong");
             CanRetry = true;
         }
         finally
@@ -467,12 +467,5 @@ public sealed partial class AnalysisViewModel(
 
     /// <summary>Same "Openness low" style <see cref="ProfileViewModel.BuildSummary"/> uses for the
     /// free result screen — the coarse three-level band, never the raw score.</summary>
-    private static string BuildReadingSummary(OceanProfile profile) => string.Join(" · ",
-    [
-        $"Openness {profile.Openness.Band}",
-        $"Conscientiousness {profile.Conscientiousness.Band}",
-        $"Extraversion {profile.Extraversion.Band}",
-        $"Agreeableness {profile.Agreeableness.Band}",
-        $"Neuroticism {profile.Neuroticism.Band}",
-    ]);
+    private static string BuildReadingSummary(OceanProfile profile) => TraitNames.Summary(profile);
 }

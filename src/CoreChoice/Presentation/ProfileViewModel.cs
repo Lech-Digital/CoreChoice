@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CoreChoice.Application;
 using CoreChoice.Domain;
+using CoreChoice.Localization;
 
 namespace CoreChoice.Presentation;
 
@@ -126,7 +127,7 @@ public sealed partial class ProfileViewModel(
         {
             var grant = await coinLedger.ClaimProfileGrantAsync(ct);
             Balance = grant.Balance;
-            GrantMessage = grant.Granted ? "You earned coins for finishing your profile." : null;
+            GrantMessage = grant.Granted ? AppResources.Get("ProfileGrantMessage") : null;
 
             // This is the only place the app is ever told whether the once-per-device bonus is
             // still there. Granted means it was just spent; "already-granted" means it was spent
@@ -166,12 +167,5 @@ public sealed partial class ProfileViewModel(
     private static bool IsCompleteAnswerSet(IReadOnlyDictionary<int, int> responses) =>
         IpipItemBank.Items.All(item => responses.ContainsKey(item.Number));
 
-    private static string BuildSummary(OceanProfile profile) => string.Join(" · ",
-    [
-        $"Openness {profile.Openness.Band}",
-        $"Conscientiousness {profile.Conscientiousness.Band}",
-        $"Extraversion {profile.Extraversion.Band}",
-        $"Agreeableness {profile.Agreeableness.Band}",
-        $"Neuroticism {profile.Neuroticism.Band}",
-    ]);
+    private static string BuildSummary(OceanProfile profile) => TraitNames.Summary(profile);
 }

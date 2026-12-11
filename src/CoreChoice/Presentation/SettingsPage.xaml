@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="clr-namespace:CoreChoice.Localization"
              xmlns:presentation="clr-namespace:CoreChoice.Presentation"
              xmlns:controls="clr-namespace:CoreChoice.Presentation.Controls"
              x:Class="CoreChoice.Presentation.SettingsPage"
@@ -50,14 +51,14 @@
         <controls:PageShell.MainContent>
             <VerticalStackLayout Spacing="0">
 
-                <Label Text="Settings"
+                <Label Text="{loc:Translate SettingsTitle}"
                        FontFamily="LoraMedium" FontSize="28" LineHeight="1.26" CharacterSpacing="-0.2"
                        TextColor="{DynamicResource Ink}" Margin="0,0,0,28" />
 
                 <!-- ===== Appearance ===== -->
-                <Label Text="Appearance" Style="{StaticResource SectionHeading}" Margin="0,0,0,18" />
+                <Label Text="{loc:Translate SettingsAppearance}" Style="{StaticResource SectionHeading}" Margin="0,0,0,18" />
 
-                <Label Text="MODE" Style="{StaticResource MicroLabel}" FontSize="12" Margin="0,0,0,12" />
+                <Label Text="{loc:Translate SettingsMode}" Style="{StaticResource MicroLabel}" FontSize="12" Margin="0,0,0,12" />
 
                 <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" Margin="0,0,0,30">
 
@@ -74,13 +75,13 @@
                         </Grid.GestureRecognizers>
                         <Border Style="{StaticResource ModeOption}"
                                 IsVisible="{Binding SelectedMode, Converter={StaticResource ThemeModeSelectedConverter}, ConverterParameter=!Dark}">
-                            <Label Text="Dark" FontFamily="DMSansMedium" FontSize="14" TextColor="{DynamicResource Muted}"
+                            <Label Text="{loc:Translate SettingsDark}" FontFamily="DMSansMedium" FontSize="14" TextColor="{DynamicResource Muted}"
                                    HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                         </Border>
                         <Border Style="{StaticResource ModeOption}"
                                 BackgroundColor="{DynamicResource Accent}" Stroke="{DynamicResource Accent}"
                                 IsVisible="{Binding SelectedMode, Converter={StaticResource ThemeModeSelectedConverter}, ConverterParameter=Dark}">
-                            <Label Text="Dark" FontFamily="DMSansMedium" FontSize="14" TextColor="{DynamicResource AccentInk}"
+                            <Label Text="{loc:Translate SettingsDark}" FontFamily="DMSansMedium" FontSize="14" TextColor="{DynamicResource AccentInk}"
                                    HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                         </Border>
                     </Grid>
@@ -91,13 +92,13 @@
                         </Grid.GestureRecognizers>
                         <Border Style="{StaticResource ModeOption}"
                                 IsVisible="{Binding SelectedMode, Converter={StaticResource ThemeModeSelectedConverter}, ConverterParameter=!Light}">
-                            <Label Text="Light" FontFamily="DMSansMedium" FontSize="14" TextColor="{DynamicResource Muted}"
+                            <Label Text="{loc:Translate SettingsLight}" FontFamily="DMSansMedium" FontSize="14" TextColor="{DynamicResource Muted}"
                                    HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                         </Border>
                         <Border Style="{StaticResource ModeOption}"
                                 BackgroundColor="{DynamicResource Accent}" Stroke="{DynamicResource Accent}"
                                 IsVisible="{Binding SelectedMode, Converter={StaticResource ThemeModeSelectedConverter}, ConverterParameter=Light}">
-                            <Label Text="Light" FontFamily="DMSansMedium" FontSize="14" TextColor="{DynamicResource AccentInk}"
+                            <Label Text="{loc:Translate SettingsLight}" FontFamily="DMSansMedium" FontSize="14" TextColor="{DynamicResource AccentInk}"
                                    HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                         </Border>
                     </Grid>
@@ -108,20 +109,20 @@
                         </Grid.GestureRecognizers>
                         <Border Style="{StaticResource ModeOption}"
                                 IsVisible="{Binding SelectedMode, Converter={StaticResource ThemeModeSelectedConverter}, ConverterParameter=!System}">
-                            <Label Text="System" FontFamily="DMSansMedium" FontSize="14" TextColor="{DynamicResource Muted}"
+                            <Label Text="{loc:Translate SettingsSystem}" FontFamily="DMSansMedium" FontSize="14" TextColor="{DynamicResource Muted}"
                                    HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                         </Border>
                         <Border Style="{StaticResource ModeOption}"
                                 BackgroundColor="{DynamicResource Accent}" Stroke="{DynamicResource Accent}"
                                 IsVisible="{Binding SelectedMode, Converter={StaticResource ThemeModeSelectedConverter}, ConverterParameter=System}">
-                            <Label Text="System" FontFamily="DMSansMedium" FontSize="14" TextColor="{DynamicResource AccentInk}"
+                            <Label Text="{loc:Translate SettingsSystem}" FontFamily="DMSansMedium" FontSize="14" TextColor="{DynamicResource AccentInk}"
                                    HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                         </Border>
                     </Grid>
 
                 </Grid>
 
-                <Label Text="PALETTE" Style="{StaticResource MicroLabel}" FontSize="12" Margin="0,0,0,12" />
+                <Label Text="{loc:Translate SettingsPalette}" Style="{StaticResource MicroLabel}" FontSize="12" Margin="0,0,0,12" />
 
                 <VerticalStackLayout Spacing="10">
 
@@ -219,7 +220,68 @@
                      sentence about palettes came to rest immediately below the About paragraph and
                      the version number and read as the closing line of About — which is what it
                      looked like on the device. It belongs to the list it describes. -->
-                <Label Text="More palettes will appear here over time. Nothing else changes when you switch — the words, the spacing and the type stay exactly as they are."
+                <Label Text="{loc:Translate SettingsMorePalettes}"
+                       FontFamily="DMSans" FontSize="12.5" LineHeight="1.55" TextColor="{DynamicResource Faint}"
+                       LineBreakMode="WordWrap" Margin="0,14,0,0" />
+
+                <!-- ===== Language ===== -->
+                <!-- Same two-Border form as the mode options above. "English" and "Polski" are
+                     each written in their own language, never translated, so a person who picked
+                     the wrong one can always find their way back. -->
+                <Label Text="{loc:Translate SettingsLanguage}" Style="{StaticResource SectionHeading}" Margin="0,34,0,18" />
+
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                    <Grid Grid.Column="0" HeightRequest="46" MinimumWidthRequest="44" HorizontalOptions="Fill">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnLanguageSystemTapped" />
+                        </Grid.GestureRecognizers>
+                        <Border Style="{StaticResource ModeOption}"
+                                IsVisible="{Binding IsLanguageSystem, Converter={StaticResource InvertedBoolConverter}}">
+                            <Label Text="{loc:Translate SettingsLanguageSystem}" FontFamily="DMSansMedium" FontSize="14" TextColor="{DynamicResource Muted}"
+                                   HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                        </Border>
+                        <Border Style="{StaticResource ModeOption}"
+                                BackgroundColor="{DynamicResource Accent}" Stroke="{DynamicResource Accent}"
+                                IsVisible="{Binding IsLanguageSystem}">
+                            <Label Text="{loc:Translate SettingsLanguageSystem}" FontFamily="DMSansMedium" FontSize="14" TextColor="{DynamicResource AccentInk}"
+                                   HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                        </Border>
+                    </Grid>
+                    <Grid Grid.Column="1" HeightRequest="46" MinimumWidthRequest="44" HorizontalOptions="Fill">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnLanguageEnglishTapped" />
+                        </Grid.GestureRecognizers>
+                        <Border Style="{StaticResource ModeOption}"
+                                IsVisible="{Binding IsLanguageEnglish, Converter={StaticResource InvertedBoolConverter}}">
+                            <Label Text="English" FontFamily="DMSansMedium" FontSize="14" TextColor="{DynamicResource Muted}"
+                                   HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                        </Border>
+                        <Border Style="{StaticResource ModeOption}"
+                                BackgroundColor="{DynamicResource Accent}" Stroke="{DynamicResource Accent}"
+                                IsVisible="{Binding IsLanguageEnglish}">
+                            <Label Text="English" FontFamily="DMSansMedium" FontSize="14" TextColor="{DynamicResource AccentInk}"
+                                   HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                        </Border>
+                    </Grid>
+                    <Grid Grid.Column="2" HeightRequest="46" MinimumWidthRequest="44" HorizontalOptions="Fill">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnLanguagePolishTapped" />
+                        </Grid.GestureRecognizers>
+                        <Border Style="{StaticResource ModeOption}"
+                                IsVisible="{Binding IsLanguagePolish, Converter={StaticResource InvertedBoolConverter}}">
+                            <Label Text="Polski" FontFamily="DMSansMedium" FontSize="14" TextColor="{DynamicResource Muted}"
+                                   HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                        </Border>
+                        <Border Style="{StaticResource ModeOption}"
+                                BackgroundColor="{DynamicResource Accent}" Stroke="{DynamicResource Accent}"
+                                IsVisible="{Binding IsLanguagePolish}">
+                            <Label Text="Polski" FontFamily="DMSansMedium" FontSize="14" TextColor="{DynamicResource AccentInk}"
+                                   HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                        </Border>
+                    </Grid>
+                </Grid>
+
+                <Label Text="{loc:Translate SettingsLanguageNote}"
                        FontFamily="DMSans" FontSize="12.5" LineHeight="1.55" TextColor="{DynamicResource Faint}"
                        LineBreakMode="WordWrap" Margin="0,14,0,0" />
 
@@ -229,7 +291,7 @@
                      screen is opened, and OnOnboardingEntryTapped, which pushes OnboardingPage
                      MODALLY over AppShell rather than swapping the root page back: dismissing it
                      must always return here, never strand anyone outside the tab bar. -->
-                <Label Text="The test" Style="{StaticResource SectionHeading}" Margin="0,34,0,14" />
+                <Label Text="{loc:Translate SettingsTheTest}" Style="{StaticResource SectionHeading}" Margin="0,34,0,14" />
 
                 <Grid MinimumHeightRequest="44">
                     <Grid.GestureRecognizers>
@@ -256,13 +318,13 @@
                      label distinct sub-groups within one section, but this section has only the
                      one paragraph below, so a MicroLabel would just repeat "About" a second time in
                      a second style — the reported defect. -->
-                <Label Text="About" Style="{StaticResource SectionHeading}" Margin="0,34,0,18" />
+                <Label Text="{loc:Translate SettingsAbout}" Style="{StaticResource SectionHeading}" Margin="0,34,0,18" />
 
-                <Label Text="{x:Static presentation:SettingsCopy.AboutHeadline}"
+                <Label x:Name="AboutHeadlineLabel"
                        FontFamily="LoraMedium" FontSize="17" LineHeight="1.3" CharacterSpacing="-0.1"
                        TextColor="{DynamicResource Ink}" Margin="0,0,0,8" />
 
-                <Label Text="{x:Static presentation:SettingsCopy.AboutBody}"
+                <Label x:Name="AboutBodyLabel"
                        FontFamily="DMSans" FontSize="14" LineHeight="1.55" TextColor="{DynamicResource Faint}"
                        LineBreakMode="WordWrap" Margin="0,0,0,14" />
 

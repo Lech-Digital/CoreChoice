@@ -1,3 +1,5 @@
+using CoreChoice.Localization;
+
 namespace CoreChoice.Presentation;
 
 /// <summary>
@@ -57,10 +59,10 @@ public partial class AnswerDetailPage : ContentPage, IQueryAttributable
     private async void OnDeleteClicked(object? sender, EventArgs e)
     {
         var confirmed = await DeleteConfirmation.ShowAsync(
-            "Delete this answer?",
-            "This removes it from your answers for good. The rest of your history is untouched.",
-            "Keep it",
-            "Delete");
+            AppResources.Get("DetailDeleteTitle"),
+            AppResources.Get("DetailDeleteBody"),
+            AppResources.Get("DetailDeleteKeep"),
+            AppResources.Get("DetailDeleteConfirm"));
 
         if (!confirmed)
             return;

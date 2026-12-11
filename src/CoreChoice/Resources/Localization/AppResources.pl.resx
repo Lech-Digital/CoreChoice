@@ -1,0 +1,409 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AnalysisBothSides" xml:space="preserve">
+    <value>Obie strony</value>
+  </data>
+  <data name="AnalysisChangeQuestion" xml:space="preserve">
+    <value>Zmień pytanie</value>
+  </data>
+  <data name="AnalysisGetCoins" xml:space="preserve">
+    <value>Dokup monety</value>
+  </data>
+  <data name="AnalysisLeftFormat" xml:space="preserve">
+    <value>Zostało: {0}</value>
+  </data>
+  <data name="AnalysisSettled" xml:space="preserve">
+    <value>Sprawa jasna</value>
+  </data>
+  <data name="AnalysisSitWithIt" xml:space="preserve">
+    <value>Możesz to spokojnie przemyśleć. Ta odpowiedź będzie tu czekać, kiedy tylko wrócisz.</value>
+  </data>
+  <data name="AnalysisTryAgain" xml:space="preserve">
+    <value>Spróbuj ponownie</value>
+  </data>
+  <data name="AnswerBecauseYou" xml:space="preserve">
+    <value>BO TO TY PYTASZ</value>
+  </data>
+  <data name="AnswerWhatWouldChange" xml:space="preserve">
+    <value>CO ZMIENIŁOBY TĘ ODPOWIEDŹ</value>
+  </data>
+  <data name="AnswersEmpty" xml:space="preserve">
+    <value>Tu pojawią się odpowiedzi, o które poprosisz — z werdyktem i datą pytania.</value>
+  </data>
+  <data name="AnswersRevised" xml:space="preserve">
+    <value>Poprawiona</value>
+  </data>
+  <data name="AnswersSubtitle" xml:space="preserve">
+    <value>Każda decyzja, o którą pytasz, zostaje na tym telefonie.</value>
+  </data>
+  <data name="AnswersTitle" xml:space="preserve">
+    <value>Twoje odpowiedzi</value>
+  </data>
+  <data name="BackLink" xml:space="preserve">
+    <value>‹  Wstecz</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Zamknij</value>
+  </data>
+  <data name="CoinsAddMore" xml:space="preserve">
+    <value>DOKUP</value>
+  </data>
+  <data name="CoinsCodePlaceholder" xml:space="preserve">
+    <value>Kod z 5 znaków</value>
+  </data>
+  <data name="CoinsHaveCode" xml:space="preserve">
+    <value>MASZ KOD?</value>
+  </data>
+  <data name="CoinsHundredNote" xml:space="preserve">
+    <value>Na naprawdę trudny rok</value>
+  </data>
+  <data name="CoinsNoSubscription" xml:space="preserve">
+    <value>Bez subskrypcji. Nic się nie odnawia. To, co kupisz, czeka, aż tego użyjesz.</value>
+  </data>
+  <data name="CoinsPlaceholderPrices" xml:space="preserve">
+    <value>To przykładowe ceny — nie udało się połączyć z Google Play, więc nie są to kwoty, które naprawdę zostałyby pobrane.</value>
+  </data>
+  <data name="CoinsPurchaseFailed" xml:space="preserve">
+    <value>Nie udało się tego dokończyć. Jeśli pobrano opłatę, zostanie automatycznie zwrócona.</value>
+  </data>
+  <data name="CoinsPurchaseNotStarted" xml:space="preserve">
+    <value>Nie udało się rozpocząć zakupu.</value>
+  </data>
+  <data name="CoinsRedeem" xml:space="preserve">
+    <value>Wykorzystaj</value>
+  </data>
+  <data name="CoinsRedeemUnavailable" xml:space="preserve">
+    <value>Nie da się tego teraz sprawdzić. Spróbuj ponownie za chwilę.</value>
+  </data>
+  <data name="CoinsRemaining" xml:space="preserve">
+    <value>zostało</value>
+  </data>
+  <data name="CoinsSubtitle" xml:space="preserve">
+    <value>Jedna za każde pytanie. Test osobowości jest zawsze bezpłatny.</value>
+  </data>
+  <data name="CoinsTenNote" xml:space="preserve">
+    <value>Mniej więcej miesiąc zwykłego używania</value>
+  </data>
+  <data name="CoinsThirtyNote" xml:space="preserve">
+    <value>Każda wychodzi o jedną trzecią taniej</value>
+  </data>
+  <data name="CoinsTitle" xml:space="preserve">
+    <value>Monety</value>
+  </data>
+  <data name="DetailAskAgain" xml:space="preserve">
+    <value>Zapytaj jeszcze raz</value>
+  </data>
+  <data name="DetailBack" xml:space="preserve">
+    <value>Wróć do odpowiedzi</value>
+  </data>
+  <data name="DetailDelete" xml:space="preserve">
+    <value>Usuń tę odpowiedź</value>
+  </data>
+  <data name="DetailDeleteBody" xml:space="preserve">
+    <value>Zniknie z twoich odpowiedzi na dobre. Reszta historii zostaje bez zmian.</value>
+  </data>
+  <data name="DetailDeleteConfirm" xml:space="preserve">
+    <value>Usuń</value>
+  </data>
+  <data name="DetailDeleteKeep" xml:space="preserve">
+    <value>Zostaw</value>
+  </data>
+  <data name="DetailDeleteTitle" xml:space="preserve">
+    <value>Usunąć tę odpowiedź?</value>
+  </data>
+  <data name="DetailGone" xml:space="preserve">
+    <value>Tej odpowiedzi już tu nie ma.</value>
+  </data>
+  <data name="ErrorAdvisorUnavailable" xml:space="preserve">
+    <value>Doradca jest chwilowo niedostępny. Spróbuj ponownie.</value>
+  </data>
+  <data name="ErrorCoinNotSpentSuffix" xml:space="preserve">
+    <value>Moneta nie została pobrana.</value>
+  </data>
+  <data name="ErrorInsufficientCoins" xml:space="preserve">
+    <value>Potrzebne monety: {0}, a saldo wynosi {1}. Dokup monety, żeby kontynuować.</value>
+  </data>
+  <data name="ErrorServerUnreachable" xml:space="preserve">
+    <value>Nie udało się połączyć z serwerem.</value>
+  </data>
+  <data name="ErrorSomethingWrong" xml:space="preserve">
+    <value>Coś poszło nie tak. Moneta nie została pobrana.</value>
+  </data>
+  <data name="ErrorTimedOut" xml:space="preserve">
+    <value>Upłynął limit czasu odpowiedzi.</value>
+  </data>
+  <data name="ErrorTooManyRequests" xml:space="preserve">
+    <value>Za dużo zapytań naraz. Odczekaj chwilę i spróbuj ponownie.</value>
+  </data>
+  <data name="ErrorUnusable" xml:space="preserve">
+    <value>Odpowiedź przyszła w nieczytelnej formie. Moneta nie została pobrana.</value>
+  </data>
+  <data name="IntroBegin" xml:space="preserve">
+    <value>Zaczynamy</value>
+  </data>
+  <data name="IntroFreeBold" xml:space="preserve">
+    <value>Pełny wynik jest bezpłatny. </value>
+  </data>
+  <data name="IntroFreeRest" xml:space="preserve">
+    <value>Każda cecha, każdy wynik, na zawsze. Żadnej płatnej blokady na końcu.</value>
+  </data>
+  <data name="IntroGrantBold" xml:space="preserve">
+    <value>pięć dodatkowych analiz</value>
+  </data>
+  <data name="IntroGrantPrefix" xml:space="preserve">
+    <value>Ukończenie testu dodaje </value>
+  </data>
+  <data name="IntroGrantSuffix" xml:space="preserve">
+    <value> do twojego konta.</value>
+  </data>
+  <data name="IntroNotNow" xml:space="preserve">
+    <value>Nie teraz — najpierw zadam pytanie</value>
+  </data>
+  <data name="IntroPoint1" xml:space="preserve">
+    <value>Możesz przerwać w dowolnym momencie. Zapamiętam pytanie, na którym skończysz.</value>
+  </data>
+  <data name="IntroPoint2" xml:space="preserve">
+    <value>Twoje odpowiedzi zostają na tym telefonie. Nigdy nie są nigdzie wysyłane.</value>
+  </data>
+  <data name="IntroPoint3" xml:space="preserve">
+    <value>Odpowiadaj szybko. Pierwszy odruch jest trafniejszy niż długi namysł.</value>
+  </data>
+  <data name="IntroSubtitle" xml:space="preserve">
+    <value>Pięćdziesiąt stwierdzeń. Około dziesięciu minut. Nie ma dobrych odpowiedzi i nic tu nie jest oceniane.</value>
+  </data>
+  <data name="IntroTitle" xml:space="preserve">
+    <value>Kim jesteś, kiedy musisz zdecydować?</value>
+  </data>
+  <data name="IntroViewProfile" xml:space="preserve">
+    <value>Zobacz swój profil</value>
+  </data>
+  <data name="LoadingHeadline" xml:space="preserve">
+    <value>Czytam, kim jesteś, a nie tylko, o co pytasz.</value>
+  </data>
+  <data name="LoadingPrivacy" xml:space="preserve">
+    <value>Nic z tego, co wpisujesz, nie jest nigdzie zapisywane.</value>
+  </data>
+  <data name="LoadingReading" xml:space="preserve">
+    <value>CZYTAM</value>
+  </data>
+  <data name="OptionStrengthsRisksFormat" xml:space="preserve">
+    <value>{0} — mocne strony i ryzyka</value>
+  </data>
+  <data name="PersonaAskFormat" xml:space="preserve">
+    <value>Zapytaj: {0}</value>
+  </data>
+  <data name="PersonaOtherVoices" xml:space="preserve">
+    <value>INNE GŁOSY</value>
+  </data>
+  <data name="PersonaSubtitle" xml:space="preserve">
+    <value>Dobrany do tego, co mi opisujesz. Zmień, jeśli nie pasuje.</value>
+  </data>
+  <data name="PersonaSuggestedBadge" xml:space="preserve">
+    <value>PROPONOWANY</value>
+  </data>
+  <data name="PersonaSuggestedPrefix" xml:space="preserve">
+    <value>Proponuję, bo </value>
+  </data>
+  <data name="PersonaTitle" xml:space="preserve">
+    <value>Kto ma ci odpowiedzieć?</value>
+  </data>
+  <data name="ProfileAskMe" xml:space="preserve">
+    <value>Zapytaj mnie o coś</value>
+  </data>
+  <data name="ProfileGrantMessage" xml:space="preserve">
+    <value>Za ukończenie profilu dostajesz monety.</value>
+  </data>
+  <data name="ProfileHeadline" xml:space="preserve">
+    <value>Tak zwykle podejmujesz decyzje.</value>
+  </data>
+  <data name="ProfileKeptOnPhone" xml:space="preserve">
+    <value>Zapisane na tym telefonie. </value>
+  </data>
+  <data name="ProfileReadingHeading" xml:space="preserve">
+    <value>JEDNO Z MOŻLIWYCH ODCZYTAŃ RESZTY</value>
+  </data>
+  <data name="ProfileReadingIntro" xml:space="preserve">
+    <value>Nic poniżej nie jest dowiedzione. To jedno z możliwych odczytań wyniku albo fakt o ludziach w ogóle — nie coś, co zmierzono u ciebie.</value>
+  </data>
+  <data name="ProfileResearchHeading" xml:space="preserve">
+    <value>CO POTWIERDZAJĄ BADANIA</value>
+  </data>
+  <data name="ProfileResearchIntro" xml:space="preserve">
+    <value>Z dużych badań, z taką siłą, jaką te badania faktycznie wykazały.</value>
+  </data>
+  <data name="ProfileRetakeAnytime" xml:space="preserve">
+    <value>Możesz powtórzyć test, kiedy zechcesz.</value>
+  </data>
+  <data name="PromoAdded" xml:space="preserve">
+    <value>Dodano {0}. Saldo wynosi teraz {1}.</value>
+  </data>
+  <data name="PromoAlreadyUsed" xml:space="preserve">
+    <value>Ten kod został już użyty na tym urządzeniu.</value>
+  </data>
+  <data name="PromoExpired" xml:space="preserve">
+    <value>Ten kod wygasł.</value>
+  </data>
+  <data name="PromoGenericFailure" xml:space="preserve">
+    <value>Nie udało się wykorzystać tego kodu.</value>
+  </data>
+  <data name="PromoInvalid" xml:space="preserve">
+    <value>Nie rozpoznano tego kodu.</value>
+  </data>
+  <data name="PromoMalformed" xml:space="preserve">
+    <value>Ten kod jest nieprawidłowy.</value>
+  </data>
+  <data name="PromoRevoked" xml:space="preserve">
+    <value>Ten kod został unieważniony i nie można go już użyć.</value>
+  </data>
+  <data name="PurchaseAlreadyConsumed" xml:space="preserve">
+    <value>Ten zakup został już wykorzystany i nie można go zrealizować ponownie.</value>
+  </data>
+  <data name="PurchaseAlreadyRedeemed" xml:space="preserve">
+    <value>Ten zakup został już zrealizowany na innym urządzeniu.</value>
+  </data>
+  <data name="PurchaseCancelled" xml:space="preserve">
+    <value>Zakup został anulowany, więc nic nie pobrano.</value>
+  </data>
+  <data name="PurchaseGenericFailure" xml:space="preserve">
+    <value>Nie udało się tego dokończyć.</value>
+  </data>
+  <data name="PurchaseNotFound" xml:space="preserve">
+    <value>Nie udało się potwierdzić tego zakupu. Jeśli pobrano opłatę, zostanie automatycznie zwrócona.</value>
+  </data>
+  <data name="PurchasePending" xml:space="preserve">
+    <value>Płatność jeszcze nie przeszła. Niektóre metody płatności trwają dłużej, a niektóre wymagają od ciebie jeszcze jednego kroku — w razie wątpliwości zajrzyj do aplikacji płatniczej. Analizy zostaną dodane, gdy tylko płatność się zakończy.</value>
+  </data>
+  <data name="PurchaseUnknownProduct" xml:space="preserve">
+    <value>Ten produkt nie jest jeszcze u nas dostępny. Spróbuj ponownie później.</value>
+  </data>
+  <data name="RetakeBody" xml:space="preserve">
+    <value>To wyczyści pięćdziesiąt odpowiedzi — około dziesięciu minut pracy — żeby można było zacząć od nowa. Obecny profil zostaje bez zmian, dopóki nie skończysz nowego.</value>
+  </data>
+  <data name="RetakeConfirm" xml:space="preserve">
+    <value>Powtórz</value>
+  </data>
+  <data name="RetakeKeep" xml:space="preserve">
+    <value>Zostaw ten profil</value>
+  </data>
+  <data name="RetakeTitle" xml:space="preserve">
+    <value>Powtórzyć test?</value>
+  </data>
+  <data name="SettingsAbout" xml:space="preserve">
+    <value>O aplikacji</value>
+  </data>
+  <data name="SettingsAppearance" xml:space="preserve">
+    <value>Wygląd</value>
+  </data>
+  <data name="SettingsDark" xml:space="preserve">
+    <value>Ciemny</value>
+  </data>
+  <data name="SettingsLanguage" xml:space="preserve">
+    <value>Język</value>
+  </data>
+  <data name="SettingsLanguageNote" xml:space="preserve">
+    <value>Odpowiedzi dostajesz w języku wybranym tutaj, niezależnie od tego, w jakim języku pytasz.</value>
+  </data>
+  <data name="SettingsLanguageSystem" xml:space="preserve">
+    <value>Systemowy</value>
+  </data>
+  <data name="SettingsLight" xml:space="preserve">
+    <value>Jasny</value>
+  </data>
+  <data name="SettingsMode" xml:space="preserve">
+    <value>TRYB</value>
+  </data>
+  <data name="SettingsMorePalettes" xml:space="preserve">
+    <value>Z czasem pojawią się tu kolejne palety. Przy zmianie nic poza kolorami się nie zmienia — słowa, odstępy i krój pisma zostają takie same.</value>
+  </data>
+  <data name="SettingsPalette" xml:space="preserve">
+    <value>PALETA</value>
+  </data>
+  <data name="SettingsSystem" xml:space="preserve">
+    <value>Systemowy</value>
+  </data>
+  <data name="SettingsTheTest" xml:space="preserve">
+    <value>Test</value>
+  </data>
+  <data name="SettingsTitle" xml:space="preserve">
+    <value>Ustawienia</value>
+  </data>
+  <data name="TabAnswers" xml:space="preserve">
+    <value>Odpowiedzi</value>
+  </data>
+  <data name="TabAsk" xml:space="preserve">
+    <value>Zapytaj</value>
+  </data>
+  <data name="TabCoins" xml:space="preserve">
+    <value>Monety</value>
+  </data>
+  <data name="TabProfile" xml:space="preserve">
+    <value>Profil</value>
+  </data>
+  <data name="TabSettings" xml:space="preserve">
+    <value>Ustawienia</value>
+  </data>
+  <data name="TestBack" xml:space="preserve">
+    <value>‹ Wstecz</value>
+  </data>
+  <data name="TestHelpBody" xml:space="preserve">
+    <value>1 to „zupełnie nietrafnie”, 5 to „bardzo trafnie”, a 3 jest pełnoprawną odpowiedzią, a nie unikiem.
+
+Nic tu nie jest oceniane i nie ma dobrej odpowiedzi — jest tylko szczera.
+
+Odpowiadaj zgodnie z tym, jak zwykle się zachowujesz — nie z tym, jak czujesz się dziś, ani z tym, jak chcesz się widzieć.
+
+Idź za pierwszym odruchem. Zwykle jest trafniejszy niż długi namysł.
+
+Możesz przerwać w dowolnym momencie; zapamiętam dokładnie, na którym pytaniu skończysz.
+
+Polskie brzmienie stwierdzeń to nasze własne tłumaczenie oryginalnego testu IPIP.</value>
+  </data>
+  <data name="TestHelpDismiss" xml:space="preserve">
+    <value>Rozumiem</value>
+  </data>
+  <data name="TestHelpTitle" xml:space="preserve">
+    <value>Jak odpowiadać</value>
+  </data>
+  <data name="TestInstruction" xml:space="preserve">
+    <value>Na ile trafnie opisuje cię każde zdanie?</value>
+  </data>
+  <data name="TestNextThree" xml:space="preserve">
+    <value>Kolejne trzy</value>
+  </data>
+  <data name="TestPause" xml:space="preserve">
+    <value>Przerwij</value>
+  </data>
+  <data name="TestVeryAccurate" xml:space="preserve">
+    <value>Bardzo trafnie</value>
+  </data>
+  <data name="TestVeryInaccurate" xml:space="preserve">
+    <value>Zupełnie nietrafnie</value>
+  </data>
+  <data name="TraitAgreeableness" xml:space="preserve">
+    <value>Ugodowość</value>
+  </data>
+  <data name="TraitConscientiousness" xml:space="preserve">
+    <value>Sumienność</value>
+  </data>
+  <data name="TraitExtraversion" xml:space="preserve">
+    <value>Ekstrawersja</value>
+  </data>
+  <data name="TraitNeuroticism" xml:space="preserve">
+    <value>Neurotyczność</value>
+  </data>
+  <data name="TraitOpenness" xml:space="preserve">
+    <value>Otwartość</value>
+  </data>
+</root>

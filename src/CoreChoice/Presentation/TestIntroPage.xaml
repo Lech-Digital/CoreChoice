@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="clr-namespace:CoreChoice.Localization"
              xmlns:presentation="clr-namespace:CoreChoice.Presentation"
              xmlns:controls="clr-namespace:CoreChoice.Presentation.Controls"
              x:Class="CoreChoice.Presentation.TestIntroPage"
@@ -13,7 +14,7 @@
         <controls:PageShell.MainContent>
             <VerticalStackLayout Spacing="0">
 
-                <Label Text="Who are you when you have to decide?"
+                <Label Text="{loc:Translate IntroTitle}"
                        FontFamily="LoraMedium"
                        FontSize="30"
                        LineHeight="1.26"
@@ -21,7 +22,7 @@
                        TextColor="{DynamicResource Ink}"
                        Margin="0,0,0,14" />
 
-                <Label Text="Fifty statements. Around ten minutes. There are no right answers and nothing is being graded."
+                <Label Text="{loc:Translate IntroSubtitle}"
                        FontFamily="DMSans"
                        FontSize="15"
                        LineHeight="1.6"
@@ -35,8 +36,8 @@
                             <Label Grid.Column="2" FontFamily="DMSans" FontSize="14.5" LineHeight="1.5" TextColor="{DynamicResource Ink}" LineBreakMode="WordWrap">
                                 <Label.FormattedText>
                                     <FormattedString>
-                                        <Span Text="Your full result is free. " FontFamily="DMSansBold" />
-                                        <Span Text="Every trait, every score, permanently. No paywall at the end." />
+                                        <Span Text="{loc:Translate IntroFreeBold}" FontFamily="DMSansBold" />
+                                        <Span Text="{loc:Translate IntroFreeRest}" />
                                     </FormattedString>
                                 </Label.FormattedText>
                             </Label>
@@ -50,9 +51,9 @@
                             <Label Grid.Column="2" FontFamily="DMSans" FontSize="14.5" LineHeight="1.5" TextColor="{DynamicResource Ink}" LineBreakMode="WordWrap">
                                 <Label.FormattedText>
                                     <FormattedString>
-                                        <Span Text="Finishing adds " />
-                                        <Span Text="five more analyses" FontFamily="DMSansBold" />
-                                        <Span Text=" to your account." />
+                                        <Span Text="{loc:Translate IntroGrantPrefix}" />
+                                        <Span Text="{loc:Translate IntroGrantBold}" FontFamily="DMSansBold" />
+                                        <Span Text="{loc:Translate IntroGrantSuffix}" />
                                     </FormattedString>
                                 </Label.FormattedText>
                             </Label>
@@ -63,19 +64,19 @@
                 <VerticalStackLayout Spacing="16">
                     <Grid ColumnDefinitions="Auto,13,*" RowDefinitions="Auto">
                         <Label Grid.Column="0" Text="01" FontFamily="Lora" FontSize="15" LineHeight="1.5" TextColor="{DynamicResource Faint}" VerticalOptions="Start" />
-                        <Label Grid.Column="2" Text="You can stop anywhere. I remember the question you were on."
+                        <Label Grid.Column="2" Text="{loc:Translate IntroPoint1}"
                                FontFamily="DMSans" FontSize="14" LineHeight="1.55" TextColor="{DynamicResource Muted}"
                                LineBreakMode="WordWrap" />
                     </Grid>
                     <Grid ColumnDefinitions="Auto,13,*" RowDefinitions="Auto">
                         <Label Grid.Column="0" Text="02" FontFamily="Lora" FontSize="15" LineHeight="1.5" TextColor="{DynamicResource Faint}" VerticalOptions="Start" />
-                        <Label Grid.Column="2" Text="Your answers stay on this phone. They are never sent anywhere."
+                        <Label Grid.Column="2" Text="{loc:Translate IntroPoint2}"
                                FontFamily="DMSans" FontSize="14" LineHeight="1.55" TextColor="{DynamicResource Muted}"
                                LineBreakMode="WordWrap" />
                     </Grid>
                     <Grid ColumnDefinitions="Auto,13,*" RowDefinitions="Auto">
                         <Label Grid.Column="0" Text="03" FontFamily="Lora" FontSize="15" LineHeight="1.5" TextColor="{DynamicResource Faint}" VerticalOptions="Start" />
-                        <Label Grid.Column="2" Text="Answer quickly. First instinct is more accurate than a considered one."
+                        <Label Grid.Column="2" Text="{loc:Translate IntroPoint3}"
                                FontFamily="DMSans" FontSize="14" LineHeight="1.55" TextColor="{DynamicResource Muted}"
                                LineBreakMode="WordWrap" />
                     </Grid>
@@ -88,10 +89,10 @@
         <VerticalStackLayout Spacing="0" Margin="0,12,0,0">
             <Button x:Name="StartButton"
                     Style="{StaticResource PrimaryButton}"
-                    Text="Begin"
+                    Text="{loc:Translate IntroBegin}"
                     Clicked="OnStartClicked"
                     Margin="0,0,0,12" />
-            <Label Text="Not now — ask a question first"
+            <Label Text="{loc:Translate IntroNotNow}"
                    FontFamily="DMSans"
                    FontSize="14"
                    TextColor="{DynamicResource Muted}"

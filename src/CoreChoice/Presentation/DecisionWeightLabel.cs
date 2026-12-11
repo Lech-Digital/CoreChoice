@@ -1,3 +1,5 @@
+using CoreChoice.Localization;
+
 namespace CoreChoice.Presentation;
 
 /// <summary>
@@ -12,10 +14,10 @@ public static class DecisionWeightLabel
 {
     public static string For(int weight) => weight switch
     {
-        <= 1 => "Barely anything",
-        2 => "Not much",
-        3 => "A fair amount",
-        4 => "Quite a lot",
-        _ => "A great deal",
+        <= 1 => Lang.Pick("Barely anything", "Prawie nic"),
+        2 => Lang.Pick("Not much", "Niewiele"),
+        3 => Lang.Pick("A fair amount", "Sporo"),
+        4 => Lang.Pick("Quite a lot", "Dużo"),
+        _ => Lang.Pick("A great deal", "Bardzo dużo"),
     };
 }

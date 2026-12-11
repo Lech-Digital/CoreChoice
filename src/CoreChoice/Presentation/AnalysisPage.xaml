@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="clr-namespace:CoreChoice.Localization"
              xmlns:presentation="clr-namespace:CoreChoice.Presentation"
              xmlns:controls="clr-namespace:CoreChoice.Presentation.Controls"
              x:Class="CoreChoice.Presentation.AnalysisPage"
@@ -24,7 +25,7 @@
                             <Label Text="{Binding PersonaDisplayName}" FontFamily="DMSans" FontSize="13"
                                    TextColor="{DynamicResource Muted}" />
                         </HorizontalStackLayout>
-                        <Label Grid.Column="1" Text="{Binding Balance, StringFormat='{0} left'}"
+                        <Label Grid.Column="1" Text="{Binding Balance, StringFormat={loc:Translate AnalysisLeftFormat}}"
                                FontFamily="DMSans" FontSize="12" TextColor="{DynamicResource Faint}"
                                VerticalOptions="Center" />
                     </Grid>
@@ -45,7 +46,7 @@
 
         <controls:PageShell.Footer>
             <VerticalStackLayout Spacing="16" Margin="0,12,0,0">
-                <Label Text="You can sit with this. It will still be here whenever you come back to it."
+                <Label Text="{loc:Translate AnalysisSitWithIt}"
                        FontFamily="Lora" FontAttributes="Italic" FontSize="14" LineHeight="1.55"
                        TextColor="{DynamicResource Faint}" LineBreakMode="WordWrap" />
 
@@ -65,9 +66,9 @@
                         IsVisible="{Binding CanRevise}" Clicked="OnAnswerTheseClicked" />
 
                 <Grid ColumnDefinitions="*,1.2*" ColumnSpacing="10">
-                    <Button Grid.Column="0" Text="Both sides" Style="{StaticResource SecondaryButton}"
+                    <Button Grid.Column="0" Text="{loc:Translate AnalysisBothSides}" Style="{StaticResource SecondaryButton}"
                             Clicked="OnBothSidesClicked" />
-                    <Button Grid.Column="1" Text="That settles it" Style="{StaticResource PrimaryButton}"
+                    <Button Grid.Column="1" Text="{loc:Translate AnalysisSettled}" Style="{StaticResource PrimaryButton}"
                             Clicked="OnSettledClicked" />
                 </Grid>
             </VerticalStackLayout>
@@ -88,11 +89,11 @@
                        TextColor="{DynamicResource Ink}" LineBreakMode="WordWrap" />
             </VerticalStackLayout>
             <VerticalStackLayout Grid.Row="1" Spacing="10">
-                <Button Text="Try again" Style="{StaticResource PrimaryButton}"
+                <Button Text="{loc:Translate AnalysisTryAgain}" Style="{StaticResource PrimaryButton}"
                         IsVisible="{Binding CanRetry}" Clicked="OnRetryClicked" />
-                <Button Text="Get more coins" Style="{StaticResource PrimaryButton}"
+                <Button Text="{loc:Translate AnalysisGetCoins}" Style="{StaticResource PrimaryButton}"
                         IsVisible="{Binding IsOutOfCoins}" Clicked="OnGetCoinsClicked" />
-                <Button Text="Change the question" Style="{StaticResource SecondaryButton}"
+                <Button Text="{loc:Translate AnalysisChangeQuestion}" Style="{StaticResource SecondaryButton}"
                         Clicked="OnChangeQuestionClicked" />
             </VerticalStackLayout>
         </Grid>
