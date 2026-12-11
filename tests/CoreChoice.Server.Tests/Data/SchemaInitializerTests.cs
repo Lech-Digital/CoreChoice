@@ -315,6 +315,50 @@ public class SchemaInitializerTests
         await act.Should().ThrowAsync<DbUpdateException>();
     }
 
+    [Fact]
+    public async Task InitializeAsync_OnADatabaseThatPredatesPersonaTranslations_ShouldCreateAndSeedThem()
+    {
+        // Arrange — the live database already holds personas, so SeedAsync's empty-table check
+        // skips it; the translations must still arrive on the deploy that introduces them.
+        var factory = InMemoryDb.Create();
+        await SchemaInitializer.InitializeAsync(factory);
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            await db.Database.ExecuteSqlRawAsync("""DROP TABLE "PersonaTranslations";""");
+        }
+
+        // Act
+        await SchemaInitializer.InitializeAsync(factory);
+
+        // Assert
+        await using var check = await factory.CreateDbContextAsync();
+        var polish = await check.PersonaTranslations.Where(t => t.Language == "pl").ToListAsync();
+        polish.Select(t => t.PersonaId).Should().BeEquivalentTo(
+            await check.Personas.Select(p => p.Id).ToListAsync());
+    }
+
+    [Fact]
+    public async Task InitializeAsync_WhenRunTwice_ShouldKeepAHandEditedTranslation()
+    {
+        // Arrange
+        var factory = InMemoryDb.Create();
+        await SchemaInitializer.InitializeAsync(factory);
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                """UPDATE "PersonaTranslations" SET "DisplayName" = 'Zmienione' WHERE "PersonaId" = 'gut-check';""");
+        }
+
+        // Act
+        await SchemaInitializer.InitializeAsync(factory);
+
+        // Assert
+        await using var check = await factory.CreateDbContextAsync();
+        (await check.PersonaTranslations.CountAsync()).Should().Be(6);
+        (await check.PersonaTranslations.SingleAsync(t => t.PersonaId == "gut-check")).DisplayName
+            .Should().Be("Zmienione");
+    }
+
     private static async Task<IReadOnlyList<string>> ColumnsAsync(
         IDbContextFactory<ServerDbContext> factory, string table)
     {

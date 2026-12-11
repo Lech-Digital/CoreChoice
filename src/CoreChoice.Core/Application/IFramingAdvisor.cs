@@ -24,5 +24,9 @@ public sealed record FramedDilemma(
 /// </summary>
 public interface IFramingAdvisor
 {
-    Task<FramedDilemma> FrameAsync(string description, CancellationToken ct = default);
+    /// <param name="language">
+    /// The app's language code. A recognised one makes the drafted options and question come back
+    /// in that language; null or unknown keeps the behaviour from before languages existed.
+    /// </param>
+    Task<FramedDilemma> FrameAsync(string description, string? language = null, CancellationToken ct = default);
 }

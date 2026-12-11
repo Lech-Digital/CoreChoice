@@ -97,6 +97,20 @@ internal sealed class Persona
 }
 
 /// <summary>
+/// A persona's name and description in one language other than English. English stays on
+/// <see cref="Persona"/> itself, so every client that never asks for a language reads exactly what
+/// it always read. Data like the personas themselves: a wording change is an UPDATE, not a release.
+/// </summary>
+internal sealed class PersonaTranslation
+{
+    public string PersonaId { get; set; } = string.Empty;
+    /// <summary>Lower-case two-letter code, e.g. "pl".</summary>
+    public string Language { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+}
+
+/// <summary>
 /// Proof that a framing call was paid for, redeemable once for one analysis.
 ///
 /// Holds an id, a hashed device and the classification — never the description, the options or

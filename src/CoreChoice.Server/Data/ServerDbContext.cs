@@ -9,6 +9,7 @@ internal sealed class ServerDbContext(DbContextOptions<ServerDbContext> options)
     public DbSet<ProfileGrant> ProfileGrants => Set<ProfileGrant>();
     public DbSet<UsageLog> UsageLogs => Set<UsageLog>();
     public DbSet<Persona> Personas => Set<Persona>();
+    public DbSet<PersonaTranslation> PersonaTranslations => Set<PersonaTranslation>();
     public DbSet<PromptTemplate> PromptTemplates => Set<PromptTemplate>();
     public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
     public DbSet<PromoRedemption> PromoRedemptions => Set<PromoRedemption>();
@@ -55,6 +56,11 @@ internal sealed class ServerDbContext(DbContextOptions<ServerDbContext> options)
         {
             e.HasKey(x => x.Id);
             e.HasIndex(x => new { x.IsActive, x.SortOrder });
+        });
+
+        b.Entity<PersonaTranslation>(e =>
+        {
+            e.HasKey(x => new { x.PersonaId, x.Language });
         });
 
         b.Entity<PromptTemplate>(e =>

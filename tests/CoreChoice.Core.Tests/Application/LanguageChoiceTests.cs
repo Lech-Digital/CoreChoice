@@ -9,8 +9,11 @@ public class LanguageChoiceTests
     [InlineData("", "pl", "pl")]      // no stored choice, OS is one we ship -> follow the OS
     [InlineData("", "sv", "en")]      // no stored choice, OS is one we do not -> English
     [InlineData("", null, "en")]      // no stored choice, OS unknown -> English
-    [InlineData("de", "pl", "de")]    // explicit choice wins outright
-    [InlineData("de", null, "de")]
+    [InlineData("en", "pl", "en")]    // explicit choice wins outright
+    [InlineData("pl", null, "pl")]
+    [InlineData("pl", "en", "pl")]
+    [InlineData("", "de", "en")]      // a language we no longer ship falls back to English
+    [InlineData("de", "pl", "pl")]    // a stored code from an older build is ignored, not honoured
     [InlineData("xx", "pl", "pl")]    // stored junk is ignored, not honoured
     public void Resolve_ShouldFollowTheStatedRules(string? stored, string? os, string expected)
     {
@@ -33,22 +36,21 @@ public class LanguageChoiceTests
         // Act
         var resolved = LanguageChoice.Resolve(null, null);
 
-        // Assert — Resolve always lands on one of the seven real languages.
+        // Assert — Resolve always lands on one of the real languages.
         realCodes.Should().Contain(resolved);
     }
 
     [Fact]
-    public void Supported_ShouldListSystemFirstThenSevenLanguages()
+    public void Supported_ShouldListSystemFirstThenEnglishAndPolish()
     {
         // Act
         var supported = LanguageChoice.Supported;
 
         // Assert — System is a real, selectable entry (empty code = "follow the OS"),
-        // followed by the seven shipped languages.
-        supported.Should().HaveCount(8);
+        // followed by the shipped languages, in the order the picker shows them.
+        supported.Should().HaveCount(3);
         supported[0].Code.Should().BeEmpty();
-        supported.Skip(1).Select(l => l.Code).Should().BeEquivalentTo(
-            "en", "de", "fr", "es", "it", "pl", "nl");
+        supported.Skip(1).Select(l => l.Code).Should().Equal("en", "pl");
     }
 
     [Fact]
@@ -59,22 +61,12 @@ public class LanguageChoiceTests
 
         // Assert — someone hunting for their own language hunts for the word they call it.
         supported.Single(l => l.Code == "pl").NativeName.Should().Be("Polski");
-        supported.Single(l => l.Code == "de").NativeName.Should().Be("Deutsch");
-        supported.Single(l => l.Code == "nl").NativeName.Should().Be("Nederlands");
-        supported.Single(l => l.Code == "fr").NativeName.Should().Be("Français");
-        supported.Single(l => l.Code == "es").NativeName.Should().Be("Español");
-        supported.Single(l => l.Code == "it").NativeName.Should().Be("Italiano");
         supported.Single(l => l.Code == "en").NativeName.Should().Be("English");
     }
 
     [Theory]
     [InlineData("pl", "pl-PL")]
     [InlineData("en", "en-GB")]
-    [InlineData("de", "de-DE")]
-    [InlineData("nl", "nl-NL")]
-    [InlineData("it", "it-IT")]
-    [InlineData("es", "es-ES")]
-    [InlineData("fr", "fr-FR")]
     public void ToSpeechTag_ShouldRegionQualify(string code, string expected)
     {
         // Act
@@ -108,6 +100,7 @@ public class LanguageChoiceTests
     [InlineData("pl", true)]
     [InlineData("PL", true)]      // case-insensitive
     [InlineData("xx", false)]
+    [InlineData("de", false)]     // no longer shipped
     [InlineData(null, false)]
     [InlineData("", false)]
     public void IsSupported_ShouldReflectTheSupportedLanguageCodes(string? code, bool expected)

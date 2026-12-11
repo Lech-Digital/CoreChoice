@@ -87,6 +87,59 @@ internal static class ContentSeed
                    + "\n\n" + PromptAssembler.DomainPlaceholder),
     ];
 
+    private sealed record TranslationSeed(string Id, string Language, string Name, string Description);
+
+    /// <summary>
+    /// Polish names and descriptions for the six launch personas. Written for the picker, in the
+    /// app's own register (informal "ty"), not as a word-for-word rendering of the English.
+    /// </summary>
+    private static readonly TranslationSeed[] Translations =
+    [
+        new("devils-advocate", "pl", "Adwokat diabła",
+            "Atakuje opcję, ku której się skłaniasz, tak mocno, jak tylko potrafi."),
+        new("warm-support", "pl", "Ciepłe wsparcie",
+            "Empatyczne i dodające otuchy. Nazywa uczucie, które kryje się pod dylematem."),
+        new("pure-logic", "pl", "Czysta logika",
+            "Bez emocji. Fakty, kompromisy, wartość oczekiwana. Zero pocieszania."),
+        new("the-pragmatist", "pl", "Pragmatyk",
+            "Koszt, czas, wysiłek i to, jak łatwo każdą opcję da się odwrócić."),
+        new("the-long-view", "pl", "Z perspektywy lat",
+            "Odpowiada jako osoba, którą będziesz za dziesięć lat."),
+        new("gut-check", "pl", "Głos intuicji",
+            "Krótko i stanowczo. Jedna rekomendacja, bez asekuracji."),
+    ];
+
+    /// <summary>
+    /// Adds any missing translation row, and never overwrites one that exists: a wording someone
+    /// changed by hand in production survives every later boot. Runs independently of
+    /// <see cref="SeedAsync"/>'s empty-table check, so a live database that already holds personas
+    /// still receives the translations on the deploy that introduces them.
+    /// </summary>
+    public static async Task SeedTranslationsAsync(
+        IDbContextFactory<ServerDbContext> factory, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+
+        var existing = await db.PersonaTranslations.AsNoTracking()
+            .Select(t => new { t.PersonaId, t.Language })
+            .ToListAsync(ct);
+
+        foreach (var seed in Translations)
+        {
+            if (existing.Any(e => e.PersonaId == seed.Id && e.Language == seed.Language)) continue;
+
+            db.PersonaTranslations.Add(new PersonaTranslation
+            {
+                PersonaId = seed.Id,
+                Language = seed.Language,
+                DisplayName = seed.Name,
+                Description = seed.Description,
+            });
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
     public static async Task SeedAsync(IDbContextFactory<ServerDbContext> factory, CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);

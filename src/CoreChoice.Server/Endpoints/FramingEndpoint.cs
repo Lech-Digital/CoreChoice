@@ -74,7 +74,7 @@ internal static class FramingEndpoint
         var compensated = false;
         try
         {
-            var framed = await advisor.FrameAsync(description, ct);
+            var framed = await advisor.FrameAsync(description, request.Language, ct);
 
             // Logged before the branch below: the advisor call really happened and really cost
             // tokens, whichever way it goes. Refusing to return the draft is a product decision;

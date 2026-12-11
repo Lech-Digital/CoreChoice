@@ -120,8 +120,23 @@ internal static class SchemaInitializer
             );
             """, ct);
 
+        // Persona names and descriptions in languages other than English, added for 1.5.0. Same
+        // reasoning as every table above: EnsureCreated does nothing for a database that already
+        // exists. The composite key is what makes the seed below safe to run on every boot.
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TABLE IF NOT EXISTS "PersonaTranslations" (
+                "PersonaId"   TEXT NOT NULL,
+                "Language"    TEXT NOT NULL,
+                "DisplayName" TEXT NOT NULL,
+                "Description" TEXT NOT NULL,
+                CONSTRAINT "PK_PersonaTranslations" PRIMARY KEY ("PersonaId", "Language")
+            );
+            """, ct);
+
         // Content the application cannot run without. Idempotent: does nothing when rows exist.
         await ContentSeed.SeedAsync(factory, ct);
+        await ContentSeed.SeedTranslationsAsync(factory, ct);
     }
 
     /// <summary>

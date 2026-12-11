@@ -29,7 +29,7 @@ public class FramingUsageLogPrivacyTests
     {
         // Arrange
         var advisor = Substitute.For<IFramingAdvisor>();
-        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(
             new FramedDilemma(
                 ["Leave", "Stay"], RelationshipContext.DeepEntanglement, HarmDirection.Unclear,
                 false, null, new TokenUsage(40, 30, 70)));
@@ -67,7 +67,7 @@ public class FramingUsageLogPrivacyTests
         // Arrange — the 502 branch is the one that logs on purpose ("Malformed framing response."),
         // so it is the most plausible place for someone to one day add "and here's what they asked".
         var advisor = Substitute.For<IFramingAdvisor>();
-        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new MalformedAdvisorResponseException("nope"));
 
         var baseFactory = new CoreChoiceAppFactory(Substitute.For<IGeminiClient>());

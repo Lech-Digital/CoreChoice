@@ -22,27 +22,27 @@ public static class LanguageChoice
 
     /// <summary>
     /// System first (a real, selectable entry — empty <see cref="AppLanguage.Code"/> means
-    /// "follow the OS"), then the seven shipped languages, each labelled with its own native
-    /// name so a person can find the word they call their own language by.
+    /// "follow the OS"), then the shipped languages, each labelled with its own native name so a
+    /// person can find the word they call their own language by.
+    ///
+    /// English and Polish are the languages the whole app is translated into (interface, test
+    /// items, composed text, store listing). Adding a language here without its resx satellite,
+    /// its composer tables and its test items would make the picker offer a half-translated app,
+    /// and the completeness tests driven by this list fail loudly when that happens.
     /// </summary>
     public static IReadOnlyList<AppLanguage> Supported { get; } =
     [
         new("", "System"),
         new("en", "English"),
-        new("de", "Deutsch"),
-        new("fr", "Français"),
-        new("es", "Español"),
-        new("it", "Italiano"),
         new("pl", "Polski"),
-        new("nl", "Nederlands"),
     ];
 
-    /// <summary>The seven real language codes, without the "System" entry.</summary>
+    /// <summary>The real language codes, without the "System" entry.</summary>
     public static IReadOnlyList<string> Codes { get; } =
         Supported.Skip(1).Select(l => l.Code).ToList();
 
     /// <summary>
-    /// True when <paramref name="code"/> is one of the seven shipped languages (case-insensitive).
+    /// True when <paramref name="code"/> is one of the shipped languages (case-insensitive).
     /// The empty "System" sentinel and any unrecognised code are both <c>false</c> — this checks
     /// membership in the real, resolvable set, not "is this a valid stored value".
     /// </summary>
@@ -56,7 +56,7 @@ public static class LanguageChoice
     /// ignored rather than honoured, or a corrupted preference would permanently pin someone to
     /// a language that does not exist — an empty/unrecognised stored code follows the OS
     /// language when we ship it, and falls back to <see cref="Fallback"/> otherwise. Never
-    /// returns anything but one of the seven real codes.
+    /// returns anything but one of the real codes.
     /// </summary>
     public static string Resolve(string? storedCode, string? osTwoLetterCode)
     {
@@ -74,12 +74,7 @@ public static class LanguageChoice
     private static readonly IReadOnlyDictionary<string, string> SpeechTags = new Dictionary<string, string>
     {
         ["en"] = "en-GB",
-        ["de"] = "de-DE",
-        ["fr"] = "fr-FR",
-        ["es"] = "es-ES",
-        ["it"] = "it-IT",
         ["pl"] = "pl-PL",
-        ["nl"] = "nl-NL",
     };
 
     /// <summary>Region-qualifies a shipped language code for speech recognition.</summary>

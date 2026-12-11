@@ -68,7 +68,7 @@ internal static class ReviseEndpoint
         // otherwise — so the prompt is assembled the same way the typed path's is: with no prior
         // classification. The analysis model's own report is the only classification there is.
         var assembled = PromptAssembler.Assemble(
-            prompt.Template, profile, weight, dilemma, RelationshipContext.None);
+            prompt.Template, profile, weight, dilemma, RelationshipContext.None, request.Language);
 
         // ---- 2. Call Gemini FIRST. The token is not touched until this returns. -----------------
         DecisionResult result;

@@ -596,7 +596,7 @@ public class DecisionEndpointTests
             .Throws(new DecisionUnavailableException("down"));
 
         var advisor = Substitute.For<IFramingAdvisor>();
-        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(new FramedDilemma(
                 ["Take the job", "Stay put"], RelationshipContext.None, HarmDirection.Unclear, false, null, TokenUsage.Empty));
 
@@ -788,7 +788,7 @@ public class DecisionEndpointTests
         }
 
         var advisor = Substitute.For<IFramingAdvisor>();
-        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(new FramedDilemma(
                 ["Take the job", "Stay put"],
                 interpersonal ? RelationshipContext.DeepEntanglement : RelationshipContext.None,

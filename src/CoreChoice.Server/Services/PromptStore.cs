@@ -12,6 +12,13 @@ internal interface IPromptStore
 {
     Task<IReadOnlyList<PersonaView>> GetActivePersonasAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// The active personas with their name and description in <paramref name="language"/> where a
+    /// translation exists, field by field, and in English where it does not. A null language is
+    /// exactly <see cref="GetActivePersonasAsync(CancellationToken)"/>.
+    /// </summary>
+    Task<IReadOnlyList<PersonaView>> GetActivePersonasAsync(string? language, CancellationToken ct = default);
+
     /// <summary>The active template for a persona, or null when the persona is unknown or inactive.</summary>
     Task<ActivePrompt?> GetActivePromptAsync(PersonaId persona, CancellationToken ct = default);
 }
@@ -28,6 +35,28 @@ internal sealed class SqlitePromptStore(IDbContextFactory<ServerDbContext> facto
             .OrderBy(p => p.SortOrder)
             .Select(p => new PersonaView(p.Id, p.DisplayName, p.Description, p.SortOrder))
             .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<PersonaView>> GetActivePersonasAsync(
+        string? language, CancellationToken ct = default)
+    {
+        var personas = await GetActivePersonasAsync(ct);
+        if (language is null) return personas;
+
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var translations = await db.PersonaTranslations.AsNoTracking()
+            .Where(t => t.Language == language)
+            .ToDictionaryAsync(t => t.PersonaId, ct);
+
+        return personas
+            .Select(p => translations.TryGetValue(p.Id, out var t)
+                ? p with
+                {
+                    DisplayName = string.IsNullOrWhiteSpace(t.DisplayName) ? p.DisplayName : t.DisplayName,
+                    Description = string.IsNullOrWhiteSpace(t.Description) ? p.Description : t.Description,
+                }
+                : p)
+            .ToList();
     }
 
     public async Task<ActivePrompt?> GetActivePromptAsync(PersonaId persona, CancellationToken ct = default)

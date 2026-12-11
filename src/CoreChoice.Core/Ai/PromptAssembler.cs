@@ -124,9 +124,14 @@ public static class PromptAssembler
         under fifteen words, answerable in a sentence.
         """;
 
+    /// <param name="language">
+    /// The language the person reads the app in, as the client sent it. Only a code
+    /// <see cref="ResponseLanguage"/> recognises adds an instruction; null or anything else leaves
+    /// the prompt exactly as it was before languages existed.
+    /// </param>
     public static AssembledPrompt Assemble(
         string template, OceanProfile profile, DecisionWeight weight, Dilemma dilemma,
-        RelationshipContext context)
+        RelationshipContext context, string? language = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(template);
         ArgumentNullException.ThrowIfNull(profile);
@@ -148,6 +153,11 @@ public static class PromptAssembler
             .Replace(ProfilePlaceholder, DescribeProfile(profile), StringComparison.Ordinal)
             .Replace(WeightPlaceholder, weight.Description, StringComparison.Ordinal)
             .Replace(DomainPlaceholder, domain, StringComparison.Ordinal);
+
+        // Appended last, after the persona's stance and the classification legend, so it is the
+        // final word on language and sits beside the codes it tells the model not to translate.
+        if (ResponseLanguage.AnalysisInstruction(language) is { } languageInstruction)
+            systemPrompt = systemPrompt.TrimEnd() + "\n\n" + languageInstruction;
 
         return new AssembledPrompt(systemPrompt, BuildUserBlock(dilemma), profile.IsPresent);
     }

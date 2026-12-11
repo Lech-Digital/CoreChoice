@@ -106,7 +106,7 @@ internal static class DecisionEndpoint
                 : redemption.RelationshipContext;
 
             var assembled = PromptAssembler.Assemble(
-                prompt.Template, profile, weight, dilemma, promptContext);
+                prompt.Template, profile, weight, dilemma, promptContext, request.Language);
 
             var result = await gemini.AnalyseAsync(
                 assembled.SystemPrompt, assembled.UserBlock, assembled.Personalized, ct);

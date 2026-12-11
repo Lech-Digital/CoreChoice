@@ -25,7 +25,7 @@ public class FramingEndpointTests
     {
         // Arrange
         var advisor = Substitute.For<IFramingAdvisor>();
-        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Drafted());
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Drafted());
         var (client, device) = await BuildAndSeedAsync(advisor);
         var before = await BalanceAsync(client, device);
 
@@ -44,7 +44,7 @@ public class FramingEndpointTests
     {
         // Arrange
         var advisor = Substitute.For<IFramingAdvisor>();
-        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Throws(new DecisionUnavailableException("down"));
         var (client, device) = await BuildAndSeedAsync(advisor);
         var before = await BalanceAsync(client, device);
@@ -67,7 +67,7 @@ public class FramingEndpointTests
         // CompensationGuard (same one DecisionEndpoint uses) must preserve the original status and
         // log the compensation failure loudly instead of swallowing it silently.
         var advisor = Substitute.For<IFramingAdvisor>();
-        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Throws(new DecisionUnavailableException("down"));
 
         var baseFactory = new CoreChoiceAppFactory(Substitute.For<IGeminiClient>());
@@ -128,7 +128,7 @@ public class FramingEndpointTests
         // throw — e.g. a locked or failed SQLite file. Before the fix that fell into the catch-all,
         // which called RefundAsync a SECOND time, minting a coin nobody paid for.
         var advisor = Substitute.For<IFramingAdvisor>();
-        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(
             new FramedDilemma(["Leave now", "Stay"], RelationshipContext.HarmOrCoercion,
                 HarmDirection.Unclear, false, null, new TokenUsage(40, 30, 70)));
 
@@ -221,7 +221,7 @@ public class FramingEndpointTests
     {
         // Arrange
         var advisor = Substitute.For<IFramingAdvisor>();
-        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Drafted());
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Drafted());
         var (client, device) = await BuildAndDrainAsync(advisor);
 
         // Act
@@ -230,7 +230,7 @@ public class FramingEndpointTests
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.PaymentRequired);
-        await advisor.DidNotReceive().FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await advisor.DidNotReceive().FrameAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -329,7 +329,7 @@ public class FramingEndpointTests
         // Arrange — catching it here is the cheap path: the person never picks a persona and never
         // reaches the analysis call at all.
         var advisor = Substitute.For<IFramingAdvisor>();
-        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(
             new FramedDilemma(["Leave now", "Stay"], RelationshipContext.HarmOrCoercion,
                 HarmDirection.Unclear, false, null, new TokenUsage(40, 30, 70)));
         var factory = BuildFactory(advisor);
@@ -356,7 +356,7 @@ public class FramingEndpointTests
         // Arrange — the drafted options are the thing being refused; handing them back would let
         // the person carry them straight to the typed path.
         var advisor = Substitute.For<IFramingAdvisor>();
-        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(
             new FramedDilemma(["Leave now", "Stay"], RelationshipContext.HarmOrCoercion,
                 HarmDirection.TowardUser, true, "How long has this been going on?",
                 new TokenUsage(40, 30, 70)));
@@ -381,7 +381,7 @@ public class FramingEndpointTests
     {
         // Arrange
         var advisor = Substitute.For<IFramingAdvisor>();
-        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Drafted());
+        advisor.FrameAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Drafted());
         var (client, device) = await BuildAndSeedAsync(advisor);
 
         // Act

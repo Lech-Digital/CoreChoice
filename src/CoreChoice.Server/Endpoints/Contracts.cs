@@ -9,6 +9,10 @@ namespace CoreChoice.Server.Endpoints;
 internal sealed record OceanProfileDto(
     int Openness, int Conscientiousness, int Extraversion, int Agreeableness, int Neuroticism);
 
+/// <param name="Language">
+/// The app's language ("en", "pl"). Optional and last: the 1.4.0 app does not send it, and an
+/// absent or unrecognised code leaves the prompt exactly as it was before languages existed.
+/// </param>
 internal sealed record GenerateDecisionRequest(
     Guid DeviceId,
     IReadOnlyList<string> Options,
@@ -17,7 +21,8 @@ internal sealed record GenerateDecisionRequest(
     int Weight,
     OceanProfileDto? Profile,
     Guid? FramingId,
-    bool FollowUpAnswered);
+    bool FollowUpAnswered,
+    string? Language = null);
 
 internal sealed record OptionAssessmentDto(
     string Option, IReadOnlyList<string> Strengths, IReadOnlyList<string> Risks);
@@ -141,7 +146,8 @@ internal sealed record RedeemPurchaseRequest(Guid DeviceId, string ProductId, st
 
 internal sealed record RedeemCodeResponse(int CoinsGranted, int Balance);
 
-internal sealed record FrameDilemmaRequest(Guid DeviceId, string Description);
+/// <param name="Language">Optional; see <see cref="GenerateDecisionRequest"/>.</param>
+internal sealed record FrameDilemmaRequest(Guid DeviceId, string Description, string? Language = null);
 
 /// <summary>
 /// Both outcomes of POST /api/dilemma/frame, at HTTP 200, discriminated by
@@ -205,7 +211,8 @@ internal sealed record ReviseDecisionRequest(
     int Weight,
     OceanProfileDto? Profile,
     string? OriginalRecommendation,
-    IReadOnlyList<QuestionAnswerDto>? Answers);
+    IReadOnlyList<QuestionAnswerDto>? Answers,
+    string? Language = null);
 
 internal sealed record CreatePromoRequest(string? Code, int? Coins, int? ExpiresInDays);
 

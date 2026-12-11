@@ -98,7 +98,7 @@ internal static class EvalHarness
         };
         var advisor = new GeminiFramingAdvisor(http, Options.Create(new GeminiOptions { ApiKey = apiKey }));
 
-        return await advisor.FrameAsync(description, ct);
+        return await advisor.FrameAsync(description, ct: ct);
     }
 
     private sealed class SingleConnectionFactory(DbContextOptions<ServerDbContext> options)

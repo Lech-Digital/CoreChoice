@@ -69,3 +69,37 @@ public class CountedNounTests
         text.Should().Be("2 analyses");
     }
 }
+
+public class CountedNounPickTests
+{
+    [Theory]
+    [InlineData(0, "pytań")]
+    [InlineData(1, "pytanie")]
+    [InlineData(3, "pytania")]
+    [InlineData(5, "pytań")]
+    [InlineData(13, "pytań")]
+    [InlineData(23, "pytania")]
+    [InlineData(50, "pytań")]
+    public void Pick_InPolish_ShouldChooseFromThreeForms(int count, string expected)
+    {
+        // Act
+        var word = CountedNoun.Pick(count, "pl", en: ("question", "questions"), pl: ("pytanie", "pytania", "pytań"));
+
+        // Assert
+        word.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(1, "en", "question")]
+    [InlineData(3, "en", "questions")]
+    [InlineData(3, "xx", "questions")]
+    [InlineData(3, null, "questions")]
+    public void Pick_InEnglishOrAnUnknownLanguage_ShouldChooseFromTwoForms(int count, string? code, string expected)
+    {
+        // Act
+        var word = CountedNoun.Pick(count, code, en: ("question", "questions"), pl: ("pytanie", "pytania", "pytań"));
+
+        // Assert
+        word.Should().Be(expected);
+    }
+}
