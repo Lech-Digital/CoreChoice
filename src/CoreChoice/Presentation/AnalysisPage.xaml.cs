@@ -1,4 +1,5 @@
 using CoreChoice.Application;
+using CoreChoice.Services;
 
 namespace CoreChoice.Presentation;
 
@@ -19,13 +20,15 @@ namespace CoreChoice.Presentation;
 public partial class AnalysisPage : ContentPage, IQueryAttributable
 {
     private readonly AnalysisViewModel _viewModel;
+    private readonly StoreReviewTrigger _review;
     private DecisionRequest? _request;
     private bool _hasAsked;
 
-    public AnalysisPage(AnalysisViewModel viewModel)
+    public AnalysisPage(AnalysisViewModel viewModel, StoreReviewTrigger review)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _review = review;
         BindingContext = viewModel;
     }
 
@@ -73,6 +76,10 @@ public partial class AnalysisPage : ContentPage, IQueryAttributable
 
         _hasAsked = true;
         await _viewModel.AskAsync(_request);
+
+        // Only a real answer counts towards the in-app review: never a refusal or an error.
+        if (_viewModel.HasAnalysis)
+            await _review.NoteAnswerReceivedAsync();
 
         // A refusal discovered only once the request was already built and sent — the analysis
         // call classified it, not the framing call. Navigate straight to the support screen rather
@@ -124,6 +131,10 @@ public partial class AnalysisPage : ContentPage, IQueryAttributable
         _viewModel.Settle();
         await Shell.Current.GoToAsync($"//{nameof(DilemmaPage)}");
         await Shell.Current.GoToAsync($"//{nameof(AnswersPage)}");
+
+        // "That settles it": the person is done with an answer that helped. The one moment in the
+        // ask flow where Play's review may be shown (ReviewPolicy decides whether it is).
+        _ = _review.MaybeAskAsync();
     }
 
     /// <summary>"Get more coins" — switches to the Coins tab (<see cref="CoinsPage"/>).

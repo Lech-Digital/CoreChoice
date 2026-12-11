@@ -118,6 +118,9 @@ public static class MauiProgram
         builder.Services.AddTransient<AnswerDetailViewModel>();
         builder.Services.AddTransient<AnswerDetailPage>();
 
+        // Google Play's in-app review, asked only at the good moments the answer pages report.
+        builder.Services.AddSingleton<StoreReviewTrigger>();
+
         // The analyses/coins store. Real Google Play Billing on Android; buying itself is
         // disabled for now (see CoinsViewModel's own doc) since there is no backend endpoint yet
         // to redeem a purchase.

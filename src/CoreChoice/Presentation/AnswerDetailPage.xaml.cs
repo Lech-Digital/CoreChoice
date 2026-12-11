@@ -1,4 +1,5 @@
 using CoreChoice.Localization;
+using CoreChoice.Services;
 
 namespace CoreChoice.Presentation;
 
@@ -13,12 +14,14 @@ namespace CoreChoice.Presentation;
 public partial class AnswerDetailPage : ContentPage, IQueryAttributable
 {
     private readonly AnswerDetailViewModel _viewModel;
+    private readonly StoreReviewTrigger _review;
     private long _id;
 
-    public AnswerDetailPage(AnswerDetailViewModel viewModel)
+    public AnswerDetailPage(AnswerDetailViewModel viewModel, StoreReviewTrigger review)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _review = review;
         BindingContext = viewModel;
     }
 
@@ -32,6 +35,11 @@ public partial class AnswerDetailPage : ContentPage, IQueryAttributable
     {
         base.OnAppearing();
         await _viewModel.LoadAsync(_id);
+
+        // Coming back to a saved answer is a sign it was worth having: a moment Play's review may
+        // be shown (ReviewPolicy decides whether it is).
+        if (_viewModel.Decision is not null)
+            _ = _review.MaybeAskAsync();
     }
 
     private async void OnBackTapped(object? sender, EventArgs e) =>
