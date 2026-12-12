@@ -11,8 +11,8 @@
 
     <ApplicationTitle>CoreChoice</ApplicationTitle>
     <ApplicationId>com.adziusmaster.corechoice</ApplicationId>
-    <ApplicationDisplayVersion>1.5.0</ApplicationDisplayVersion>
-    <ApplicationVersion>7</ApplicationVersion>
+    <ApplicationDisplayVersion>1.5.1</ApplicationDisplayVersion>
+    <ApplicationVersion>8</ApplicationVersion>
 
     <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
   </PropertyGroup>

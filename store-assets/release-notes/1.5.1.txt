@@ -1,0 +1,10 @@
+<en-US>
+Small improvements and fixes.
+
+• After a few answers, CoreChoice may ask what you think of it on Google Play. Once per version at most, and never in the middle of a question.
+</en-US>
+<pl-PL>
+Drobne usprawnienia i poprawki.
+
+• Po kilku odpowiedziach CoreChoice może zapytać, jak ci się podoba, w Google Play. Najwyżej raz na wersję i nigdy w trakcie pytania.
+</pl-PL>
